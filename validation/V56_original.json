@@ -1,0 +1,247 @@
+{
+  "version": "V56_TESTE",
+  "date": "2026-12-03",
+  "tested_delivered_copy": true,
+  "compiled": [
+    "luau/main.luau",
+    "luau/factories.luau",
+    "luau/module_loader.luau",
+    "luau/feature_order.luau",
+    "luau/runtime_bindings.luau",
+    "luau/sterling_main.luau",
+    "luau/core/config.luau",
+    "luau/core/env.luau",
+    "luau/core/floatbtn.luau",
+    "luau/core/hooks.luau",
+    "luau/core/inventory.luau",
+    "luau/core/items.luau",
+    "luau/core/knit.luau",
+    "luau/core/maid.luau",
+    "luau/core/roster.luau",
+    "luau/core/textwatch.luau",
+    "luau/core/ui.luau",
+    "luau/core/util.luau",
+    "luau/features/airmovement.luau",
+    "luau/features/animations.luau",
+    "luau/features/attributes.luau",
+    "luau/features/autocorner.luau",
+    "luau/features/autoreceive.luau",
+    "luau/features/autoshiftlock.luau",
+    "luau/features/avatar.luau",
+    "luau/features/ball.luau",
+    "luau/features/ballesp.luau",
+    "luau/features/ballprediction.luau",
+    "luau/features/characterlines.luau",
+    "luau/features/configs.luau",
+    "luau/features/data.luau",
+    "luau/features/hitbox.luau",
+    "luau/features/jersey.luau",
+    "luau/features/jumpesp.luau",
+    "luau/features/maxserve.luau",
+    "luau/features/movement.luau",
+    "luau/features/playercard.luau",
+    "luau/features/protect.luau",
+    "luau/features/scoreeffect.luau",
+    "luau/features/spikesettings.luau",
+    "luau/features/spikesettings2.luau",
+    "luau/features/spikesettings2_ui.luau",
+    "luau/features/spins_engine.luau",
+    "luau/features/uisettings.luau",
+    "luau/features/visuallevel.luau",
+    "luau/ui/sterling_settings.luau",
+    "luau/ui/sterling_bindings.luau",
+    "luau/ui/mobile_device.luau",
+    "luau/core/rotation.luau",
+    "luau/features/tsh_bar_lock.luau",
+    "luau/features/tsh_bar_visual.luau",
+    "luau/ui/winds_original_menu.luau",
+    "luau/ui/winds_original_vendor.luau",
+    "luau/ui/winds_control_layout.luau",
+    "luau/features/desync_rotation_guard.luau",
+    "luau/features/lag_switch.luau",
+    "luau/features/tsh_bar_lock_legit.luau",
+    "luau/features/corner_trajectory.luau",
+    "luau/sterling_bundle.luau",
+    "Sterling_Remix_V56_TESTE.lua"
+  ],
+  "tests": [
+    {
+      "name": "test_corner_trajectory_v56",
+      "checks": 610,
+      "mismatches": 0
+    },
+    {
+      "name": "test_corner_v56",
+      "checks": 196,
+      "mismatches": 0
+    },
+    {
+      "name": "test_corner_dispatch_v56",
+      "checks": 44,
+      "mismatches": 0
+    },
+    {
+      "name": "test_corner_calibration_v56",
+      "checks": 9,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_fluid_v55",
+      "checks": 60,
+      "mismatches": 0
+    },
+    {
+      "name": "test_serve_send_v55",
+      "checks": 60,
+      "mismatches": 0
+    },
+    {
+      "name": "test_lag_bridge_v55",
+      "checks": 7,
+      "mismatches": 0
+    },
+    {
+      "name": "test_settings_layout_v55",
+      "checks": 136,
+      "mismatches": 0
+    },
+    {
+      "name": "test_desync_shift_v55",
+      "checks": 9,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_modes_v55",
+      "checks": 12,
+      "mismatches": 0
+    },
+    {
+      "name": "test_new_state_v55",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_toggle_repro_v53",
+      "checks": 2,
+      "mismatches": 0
+    },
+    {
+      "name": "test_character_cards_v53",
+      "checks": 22,
+      "mismatches": 0
+    },
+    {
+      "name": "test_last_state_v51",
+      "checks": 41,
+      "mismatches": 0
+    },
+    {
+      "name": "test_winds_clicks_v55",
+      "checks": 2024,
+      "mismatches": 0
+    },
+    {
+      "name": "test_winds_scope_v55",
+      "checks": 449,
+      "mismatches": 0
+    },
+    {
+      "name": "test_winds_last_session_v55",
+      "checks": 11,
+      "mismatches": 0
+    },
+    {
+      "name": "test_winds_features_v55",
+      "checks": 1836,
+      "mismatches": 0
+    },
+    {
+      "name": "test_winds_bindings_v55",
+      "checks": 64,
+      "mismatches": 0
+    },
+    {
+      "name": "test_winds_controls_v55",
+      "checks": 44,
+      "mismatches": 0
+    },
+    {
+      "name": "test_winds_integration_v55",
+      "checks": 184,
+      "mismatches": 0
+    },
+    {
+      "name": "test_winds_regressions_v55",
+      "checks": 156,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_bar_lock",
+      "checks": 161,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_always_v47",
+      "checks": 164,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_visual_v48",
+      "checks": 9406,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_binding_v46",
+      "checks": 746,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_spike_v45",
+      "checks": 76,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_serve_v44",
+      "checks": 100,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spike_compat_v42",
+      "checks": 276,
+      "mismatches": 0
+    },
+    {
+      "name": "test_winds_values_v56",
+      "checks": 374,
+      "mismatches": 0
+    },
+    {
+      "name": "test_winds_bundle_v56",
+      "checks": 15,
+      "mismatches": 0
+    }
+  ],
+  "total_luau_checks": 17304,
+  "mismatches": 0,
+  "modified_sources": [
+    "luau/features/autocorner.luau"
+  ],
+  "added_sources": [
+    "luau/features/corner_trajectory.luau"
+  ],
+  "all_other_sources_byte_identical_to": "V55",
+  "physics_compared_against_both_original_place_modules": true,
+  "server_call_dispatcher_tested": true,
+  "serve_and_server_identity_fields_preserved": true,
+  "fixed_downward_pitch_removed": true,
+  "bootstrap_speed_studs_per_second": 100,
+  "accepted_local_hits_calibrate_speed_and_gravity": true,
+  "model_landing_tolerance_studs": 0.012,
+  "live_roblox_or_delta_tested": false,
+  "limits": [
+    "Model landings match the original physics under supplied launch parameters; this is not proof of the final server shot.",
+    "Full server spike/special velocity formula absent. Initial 100 studs/s is estimated and live calibration depends on replicated state and latency.",
+    "Only LookVector/Direction change. Native MoveDirection/TiltDirection/power/charge/identity/time remain unchanged; the live server can reinterpret the aim.",
+    "Curved/homing or unreachable predictions preserve the native shot. Actual precision and higher arcs require playtesting."
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "source_version": "V56_TESTE",
+  "features_modified": false,
+  "original_bundle_sha256": "cf7d42024d41689d25ad89a27fa2b64f4babf94a5dcdad231d9f0cc73bc557f0",
+  "published_bundle_sha256": "70952eb385becb5f4632efbe4fd1cb9b617e910b6044184ea3853aec34b30f0f",
+  "only_bundle_change": "CRLF normalized to LF",
+  "source_modules_equivalent": 58,
+  "all_production_sources_equivalent_after_newline_normalization": true
+}
