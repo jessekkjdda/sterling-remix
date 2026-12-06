@@ -1,7 +1,7 @@
 {
-  "version": "V56_TESTE",
+  "version": "V57_TESTE",
   "channel": "test",
-  "previous_version": "V55",
+  "previous_version": "V56_TESTE",
   "loader_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
   "entrypoint": "remix.lua",
   "modules": [
@@ -62,10 +62,12 @@
     "luau/features/desync_rotation_guard.luau",
     "luau/features/lag_switch.luau",
     "luau/features/tsh_bar_lock_legit.luau",
-    "luau/features/corner_trajectory.luau"
+    "luau/features/corner_trajectory.luau",
+    "luau/features/receive_native.luau"
   ],
-  "bundle_header": "-- sterling remix V56 TESTE | Variable back-corner trajectory; initial speed estimate is experimental.",
-  "sha256": "70952eb385becb5f4632efbe4fd1cb9b617e910b6044184ea3853aec34b30f0f",
+  "bundle_header": "-- sterling remix V57 TESTE | Native hitbox Auto Receive, opponent ownership, chrome gray UI. Auto Corner remains experimental.",
+  "sha256": "7b18b2dee968476b856a968d84f9bed11e3f82b00e2f8d09908126d9261bb0be",
   "historical_luau_checks": 17304,
-  "historical_validation": "validation/V56_original.json"
+  "historical_validation": "validation/V56_original.json",
+  "release_date": "2026-12-06"
 }

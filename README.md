@@ -9,9 +9,10 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/jessekkjdda/sterling-
 Use sempre esse mesmo comando. Quando uma atualização for publicada, a próxima execução
 carregará o novo `remix.lua`. Uma sessão que já está aberta continua com o código que carregou.
 
-A versão inicial deste repositório é **V56_TESTE**, preservada integralmente da entrega atual.
-O Auto Corner dessa versão é experimental. A V55 está guardada em `versions/V55.lua`.
-Os 58 módulos mantêm a inicialização, interface, configurações e funcionalidades existentes.
+A versão atual é **V57_TESTE**. O Auto Receive usa a hitbox nativa e a expansão configurada,
+sem sliders próprios de range ou lead time, e considera apenas toques adversários.
+A UI mantém sua estrutura, com cores em cinza cromado. Veja `CHANGELOG.md`.
+O Auto Corner permanece experimental e inalterado da V56. As versões anteriores estão em `versions/`.
 
 ## Estrutura
 

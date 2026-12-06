@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V56_TESTE",
+  "version": "V57_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -40,6 +40,7 @@
     "luau/features/movement.luau",
     "luau/features/playercard.luau",
     "luau/features/protect.luau",
+    "luau/features/receive_native.luau",
     "luau/features/scoreeffect.luau",
     "luau/features/spikesettings.luau",
     "luau/features/spikesettings2.luau",
@@ -63,13 +64,45 @@
     "remix.lua",
     "loader.lua",
     "versions/V55.lua",
+    "versions/V56_TESTE.lua",
+    "tests/support/receive_fixture.luau",
+    "tests/support/test_async_fixture.luau",
+    "tests/support/test_black_fixture.luau",
+    "tests/support/test_feature_fixture.luau",
+    "tests/support/test_fixture.luau",
+    "tests/support/test_gui_fixture.luau",
+    "tests/support/test_gui_signal_identity_fixture.luau",
+    "tests/support/test_physics_fixture.luau",
+    "tests/support/test_winds_fixture.luau",
+    "tests/support/test_winds_original_fixture.luau",
+    "tests/test_autoreceive_v57.luau",
+    "tests/test_receive_geometry_v57.luau",
+    "tests/test_ui_clicks_v57.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 62,
+  "compiled_count": 77,
   "loader_checks": 48,
+  "feature_suites": [
+    {
+      "name": "test_autoreceive_v57",
+      "checks": 94,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_geometry_v57",
+      "checks": 17,
+      "mismatches": 0
+    },
+    {
+      "name": "test_ui_clicks_v57",
+      "checks": 2024,
+      "mismatches": 0
+    }
+  ],
+  "feature_checks": 2135,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "70952eb385becb5f4632efbe4fd1cb9b617e910b6044184ea3853aec34b30f0f",
+  "bundle_sha256": "7b18b2dee968476b856a968d84f9bed11e3f82b00e2f8d09908126d9261bb0be",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

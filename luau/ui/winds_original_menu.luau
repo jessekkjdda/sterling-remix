@@ -104,8 +104,8 @@ return function(runtime)
    if not item._suppress and not owner.dead and type(item.Config.callback)=='function' then item.Config.callback(value) end
   end
   local function bindStyle(frame,label)
-   frame.BackgroundColor3=runtime.Color3.fromRGB(22,24,32);frame.BackgroundTransparency=.1
-   if label then label.TextColor3=runtime.Color3.fromRGB(235,235,245) end
+   frame.BackgroundColor3=runtime.Color3.fromRGB(25,27,30);frame.BackgroundTransparency=.1
+   if label then label.TextColor3=runtime.Color3.fromRGB(235,238,242) end
   end
   function window:CreateTab(cfg)
    local icons={Main='rbxassetid://10734951847',Character='rbxassetid://10734952036',Visuals='rbxassetid://10734887784',Configs='rbxassetid://10734941499',['UI Settings']='rbxassetid://10734950309'}
@@ -260,18 +260,18 @@ return function(runtime)
      end end
      if item.KeyLabel then bindStyle(item.KeyLabel,item.KeyLabel) end
      if panel.Tab.Name=='UI Settings' then
-      item.Button.BackgroundColor3=runtime.Color3.fromRGB(26,22,40)
-      item.Button.TextColor3=runtime.Color3.fromRGB(235,235,245)
+      item.Button.BackgroundColor3=runtime.Color3.fromRGB(32,35,40)
+      item.Button.TextColor3=runtime.Color3.fromRGB(235,238,242)
       item.Button.TextTransparency=0;item.Button.BorderSizePixel=0;item.Button.BackgroundTransparency=.1
       local corner=runtime.Instance.new('UICorner');owner.instances[#owner.instances+1]=corner
       corner.CornerRadius=runtime.UDim.new(0,4);corner.Parent=item.Button
       local outline=runtime.Instance.new('UIStroke');owner.instances[#owner.instances+1]=outline
-      outline.Color=runtime.Color3.fromRGB(139,92,246);outline.Transparency=.65;outline.Thickness=1
+      outline.Color=runtime.Color3.fromRGB(184,190,198);outline.Transparency=.65;outline.Thickness=1
       outline.ApplyStrokeMode=runtime.Enum.ApplyStrokeMode.Border;outline.Parent=item.Button
       if item.KeyLabel then
-       item.KeyLabel.BackgroundColor3=runtime.Color3.fromRGB(26,22,40)
+       item.KeyLabel.BackgroundColor3=runtime.Color3.fromRGB(32,35,40)
        local stroke=item.KeyLabel:FindFirstChildOfClass('UIStroke')
-       if stroke then stroke.Color=runtime.Color3.fromRGB(139,92,246);stroke.Transparency=.55 end
+       if stroke then stroke.Color=runtime.Color3.fromRGB(184,190,198);stroke.Transparency=.55 end
       end
       local extra=22-item.Frame.Size.Y.Offset
       item.Frame.Size=runtime.UDim2.fromOffset(207,22);native._size+=extra

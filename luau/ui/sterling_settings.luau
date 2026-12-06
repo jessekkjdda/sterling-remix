@@ -19,17 +19,17 @@ return function(runtime)
             local mobile=isMobile(runtime)
             for _,gui in ipairs(guis) do if gui.Parent then gui.Enabled=mobile end end
             for _,button in ipairs(buttons) do if button.Parent then
-                button.Visible=mobile;button.BackgroundColor3=runtime.Color3.fromRGB(22,24,32)
+                button.Visible=mobile;button.BackgroundColor3=runtime.Color3.fromRGB(25,27,30)
                 button.Size=runtime.UDim2.fromOffset(180,44)
                 button.BackgroundTransparency=.05;button.Image=''
                 for _,child in ipairs(button:GetChildren()) do
                     if child:IsA('TextLabel') then
-                        child.Text='sterling remix';child.TextColor3=runtime.Color3.fromRGB(235,235,245)
+                        child.Text='sterling remix';child.TextColor3=runtime.Color3.fromRGB(235,238,242)
                         child.Size=runtime.UDim2.new(1,-16,1,0);child.Position=runtime.UDim2.fromOffset(8,0)
                         child.TextSize=13;child.TextScaled=false;child.TextWrapped=false;child.TextTruncate=runtime.Enum.TextTruncate.None
                     end
                     if child:IsA('UICorner') then child.CornerRadius=runtime.UDim.new(0,12) end
-                    if child:IsA('UIStroke') then child.Color=runtime.Color3.fromRGB(139,92,246) end
+                    if child:IsA('UIStroke') then child.Color=runtime.Color3.fromRGB(184,190,198) end
                 end
                 if not tracked[button] then
                     tracked[button]=true

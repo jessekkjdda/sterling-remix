@@ -1,5 +1,5 @@
 local hub=(function()
--- sterling remix V56 TESTE | Variable back-corner trajectory; initial speed estimate is experimental.
+-- sterling remix V57 TESTE | Native hitbox Auto Receive, opponent ownership, chrome gray UI. Auto Corner remains experimental.
 local modules,cache,loading={},{},{}
 local function requireBundled(name)
  if cache[name]~=nil then return cache[name] end
@@ -1263,7 +1263,7 @@ return function(runtime)
             return save(api.options, id, config, option)
         end
         function Group:AddColorPicker(id, config)
-            local option = state(id, config, config.default or runtime.Color3.fromRGB(96, 205, 255))
+            local option = state(id, config, config.default or runtime.Color3.fromRGB(184,190,198))
             local control = self.panel:CreateColorPicker({id = id, name = config.text or id, description = config.tip,
                 color = option.Value, callback = changed(option, config)})
             bind(option, config, control, true)
@@ -1919,89 +1919,153 @@ end
 
 -- Module: features/autoreceive
 modules["features/autoreceive"]=function(__bundleRequire)
--- Initializer 608; helpers 1306-1317 and 5686.
+-- Hitbox-driven receive. The game owns the receive animation, cooldown and Interact call.
+local createNative=__bundleRequire("features/receive_native")
 return function(runtime)
     return function(context)
         local services,ui,player=context.S,context.ui,context.LP
-        local workspace,run=services.Workspace,services.RunService
+        local storage,run,collection=services.ReplicatedStorage,services.RunService,services.CollectionService
+        local native=createNative(runtime)(context)
+        local enabled,stepping,warned,generation=false,false,false,0
+        local entries,hits={},{};local serial=0;local hitConnection
+        local maid=context.Maid.new()
         ui.registerNotify('autoreceive','Auto Receive')
-        local state={enabled=false,radius=20,leadTime=.3,nearRadius=7,rearmDelta=30,cooldown=.35,lastFire=0}
-        local balls={};local maid=context.Maid.new()
-        local function part(ball) return ball.PrimaryPart or ball:FindFirstChildWhichIsA('BasePart',true) end
-        local function track(ball)
-            if balls[ball] or not ball:IsA('Model') or not ball.Name:match('^CLIENT_BALL_%d+$') then return end
-            balls[ball]={part=nil,pos=nil,t=0,vel=runtime.Vector3.zero,handled=false}
-        end
-        local function reset() for _,entry in pairs(balls) do entry.handled=false end end
+        local function notify(message) ui.notify(message,5,'autoreceive') end
         local function grounded(character)
             local hum=character and character:FindFirstChildOfClass('Humanoid')
-            if not hum then return false end
-            local current=hum:GetState()
-            if current==runtime.Enum.HumanoidStateType.Jumping or current==runtime.Enum.HumanoidStateType.Freefall or hum.Jump then return false end
+            if not hum or hum.Health<=0 or hum.Jump then return false end
+            local state=hum:GetState()
             return hum.FloorMaterial~=runtime.Enum.Material.Air
+                and state~=runtime.Enum.HumanoidStateType.Jumping and state~=runtime.Enum.HumanoidStateType.Freefall
         end
-        local function receive()
-            local move=context.knit.remote('BallService','RE','DoMove')
-            local emotes=context.knit.remote('AnimationService','RE','StopAllEmotes')
-            local fire=context.env.firesignal
-            if not fire then return false end
-            if move then fire(move.OnClientEvent,'Set',false,false) end
-            if emotes then fire(emotes.OnClientEvent) end
-            return true
-        end
-        local function step()
-            if not state.enabled or next(balls)==nil then return end
-            local character=player.Character
-            local root=character and character:FindFirstChild('HumanoidRootPart')
-            if not root then return end
-            if not grounded(character) then reset();return end
-            local now=runtime.os.clock();local position=root.Position;local ready
-            for ball,entry in pairs(balls) do
-                local current=entry.part
-                if not current or not current.Parent then current=part(ball);entry.part=current;entry.pos=nil end
-                if current then
-                    local pos=current.Position;local difference=position-pos;local distance=difference.Magnitude;local velocity=entry.vel
-                    if entry.pos then
-                        local dt=now-entry.t
-                        if dt>.0005 then
-                            velocity=(pos-entry.pos)/dt
-                            if (velocity-entry.vel).Magnitude>state.rearmDelta then entry.handled=false end
-                        end
-                    end
-                    entry.pos=pos;entry.t=now;entry.vel=velocity
-                    local closing=distance>.01 and velocity:Dot(difference/distance) or 0
-                    if distance>state.radius then entry.handled=false
-                    else
-                        if closing < -2 then entry.handled=false end
-                        if not entry.handled and (distance<=state.nearRadius or closing>1 and distance/closing<=state.leadTime) then
-                            ready=ready or {};ready[#ready+1]=entry
-                        end
-                    end
+        local function collect()
+            local balls,seen={},{}
+            -- The native controller tags a ball before parenting/naming it. Sampling its
+            -- live collection also catches spawns renamed after Workspace.ChildAdded.
+            for _,ball in ipairs(collection:GetTagged('Ball')) do
+                if ball:IsA('Model') and ball.Parent and ball.Name:match('^CLIENT_BALL_%d+$') then
+                    balls[#balls+1]=ball;seen[ball]=true
+                    if not entries[ball] then entries[ball]={handled=false,id=ball:GetAttribute('ServerId')} end
                 end
             end
-            if not ready or now-state.lastFire<state.cooldown then return end
-            if receive() then
-                state.lastFire=runtime.os.clock()
-                for _,entry in ipairs(ready) do entry.handled=true end
+            for ball,entry in pairs(entries) do
+                if not seen[ball] then
+                    if entry.id~=nil then hits[entry.id]=nil end
+                    entries[ball]=nil
+                end
+            end
+            return balls
+        end
+        local function hit(ball,count)
+            local id=ball:GetAttribute('ServerId');local event=id~=nil and hits[id] or nil
+            -- LastHitTeam is the game's authoritative rally field. It is global,
+            -- so only apply it directly when exactly one native ball is present.
+            if count==1 then
+                local team=storage:GetAttribute('LastHitTeam')
+                local hitter=storage:GetAttribute('LastHitter')
+                local timestamp=storage:GetAttribute('LastHitTimestamp')
+                if type(team)=='string' and team~='' then
+                    local actor=type(hitter)=='string' and services.Players:FindFirstChild(hitter) or nil
+                    -- Attribute replication is not atomic. Wait if the hitter and team
+                    -- describe different teams instead of acting on a stale enemy flag.
+                    if actor and actor.Team and actor.Team.Name~=team then return nil end
+                    if event and event.pending then
+                        if team==event.team and hitter==event.hitter then event.pending=false
+                        elseif event.team==player.Team.Name then return event.team,event.serial,event.hitter end
+                    end
+                    if event and timestamp==event.observedStamp and hitter~=event.hitter then
+                        return event.team,event.serial,event.hitter
+                    end
+                    return team,timestamp,hitter
+                end
+                local serving=storage:GetAttribute('ServedByTeam')
+                if type(serving)=='string' and serving~='' then
+                    return serving,timestamp,storage:GetAttribute('ServedByPlayer')
+                end
+                if event then return event.team,event.serial,event.hitter end
+                return nil
+            end
+            -- Multiple balls must be associated with the actual BallTouched ServerId;
+            -- never copy another ball's global team attribute onto them.
+            if event then return event.team,event.serial,event.hitter end
+            return nil
+        end
+        local function touched(hitter,ballId)
+            if ballId==nil then return end
+            serial+=1
+            local team,name
+            local ok=pcall(function()
+                if hitter and hitter:IsA('Player') then team=hitter.Team;name=hitter.Name end
+            end)
+            hits[ballId]={team=ok and team and team.Name or nil,hitter=name,serial=serial,observedStamp=storage:GetAttribute('LastHitTimestamp'),pending=true}
+        end
+        local function bindHits()
+            if hitConnection and hitConnection.Connected then return end
+            local remote=context.knit.remote('BallService','RE','BallTouched')
+            if remote and remote.Parent and remote.OnClientEvent then
+                hitConnection=remote.OnClientEvent:Connect(touched);maid:Give(hitConnection)
             end
         end
-        local function stop() state.enabled=false;maid:Clean();table.clear(balls) end
+        local function receive()
+            local remote=context.knit.remote('BallService','RE','DoMove')
+            local fire=context.env.firesignal
+            if not remote or not remote.Parent or type(fire)~='function' then return false end
+            -- IsAlreadyHit=false and IgnoreServer=false preserve the native server send.
+            fire(remote.OnClientEvent,native.move,false,false)
+            local emotes=context.knit.remote('AnimationService','RE','StopAllEmotes')
+            if emotes and emotes.Parent then pcall(fire,emotes.OnClientEvent) end
+            return true
+        end
+        local function frame()
+            local cycle=generation;bindHits()
+            local character,team=player.Character,player.Team
+            if not team or not grounded(character) then return end
+            if storage:GetAttribute('IsBallInPlay')==false then return end
+            local balls=collect();if #balls==0 then return end
+            if not native.ready(character) or not enabled or cycle~=generation then return end
+            local contacts=native.contacts(character,balls)
+            if not contacts or not enabled or cycle~=generation then return end
+            local inside={};for _,ball in ipairs(contacts) do inside[ball]=true end
+            for _,ball in ipairs(balls) do
+                local entry=entries[ball]
+                local lastTeam,stamp,lastHitter=hit(ball,#balls)
+                local id=ball:GetAttribute('ServerId')
+                if entry.id~=id or entry.team~=lastTeam or entry.stamp~=stamp or entry.hitter~=lastHitter then
+                    entry.id=id;entry.team=lastTeam;entry.stamp=stamp;entry.hitter=lastHitter;entry.handled=false
+                end
+                if not inside[ball] then entry.handled=false
+                elseif lastTeam==nil or lastTeam==team.Name or lastHitter==player.Name then
+                    -- An ambiguous/own ball in the same volume could be selected first by
+                    -- the game's native query. Do not start an action that might hit it.
+                    return
+                end
+            end
+            -- One native action selects the first contact, not every ball in the volume.
+            local target=contacts[1];local entry=target and entries[target]
+            if not entry or entry.handled or not enabled or cycle~=generation or not native.canInteract(target) then return end
+            if receive() then entry.handled=true end
+        end
+        local function step()
+            if not enabled or stepping then return end
+            stepping=true;local ok,message=pcall(frame);stepping=false
+            if not ok and not warned and enabled then warned=true;notify('Auto Receive: '..tostring(message)) end
+        end
+        local function reset() generation+=1;table.clear(entries);table.clear(hits);native.close() end
+        local function stop()
+            enabled=false;generation+=1;maid:Clean();hitConnection=nil;reset()
+        end
         local function start()
-            if state.enabled then return end
-            state.enabled=true;state.lastFire=0
-            for _,child in ipairs(workspace:GetChildren()) do track(child) end
-            maid:Give(workspace.ChildAdded:Connect(track))
-            maid:Give(workspace.ChildRemoved:Connect(function(ball) balls[ball]=nil end))
+            if enabled then return end
+            enabled=true;generation+=1;warned=false
+            bindHits()
             maid:Give(player.CharacterAdded:Connect(reset))
             maid:Give(run.Heartbeat:Connect(step))
-            if not context.env.firesignal then ui.notify('Your executor has no firesignal, so Auto Receive cannot fire.',5,'autoreceive') end
+            if type(context.env.firesignal)~='function' then notify('Your executor has no firesignal, so Auto Receive cannot fire.') end
         end
         context.maid:Give(stop)
         local group=ui.group('Main','Auto Receive','Left')
-        local toggle=group:AddToggle('autoreceive',{text='Auto Receive',tip='Receive the ball automatically when you are grounded and it is about to reach you',default=false,
+        local toggle=group:AddToggle('autoreceive',{text='Auto Receive',tip='Receive opposing-team balls when they enter the current hitbox',default=false,
             callback=function(value) if value then start() else stop() end end})
-        group:AddSlider('autoreceiverange',{text='Receive Range',tip='Only balls inside this distance (studs) are considered',default=20,min=3,max=50,step=1,callback=function(value) state.radius=value end})
-        group:AddSlider('autoreceiveleadtime',{text='Receive Lead Time',tip='Seconds before arrival to receive. Raise if slow balls are late, lower if you receive too early',default=.3,min=.1,max=.8,step=.01,suffix='s',callback=function(value) state.leadTime=value end})
         group:AddKeybind('autoreceivekey',{text='Toggle key',tip='Press to switch Auto Receive on or off',default='X',callback=function()
             toggle:SetValue(not toggle.Value);ui.notify('Auto Receive '..(toggle.Value and 'ON' or 'OFF'),2,'autoreceive')
         end})
@@ -3743,6 +3807,150 @@ return function(runtime)
         end})
         ui.window.OnProtectToggle = function(value) toggle:SetValue(value) end
         refresh()
+    end
+end
+
+end
+
+-- Module: features/receive_native
+modules["features/receive_native"]=function(__bundleRequire)
+-- Native receive geometry/state adapter. No prediction radius, lead time or server payload edits.
+-- Bounds/query follow GameController.Actions.Move.DoMove.ClientHitbox in both supplied places.
+return function(runtime)
+    return function(context)
+        local services,player=context.S,context.LP
+        local workspace,storage=services.Workspace,services.ReplicatedStorage
+        local api={move='Set'}
+        local dependencies,loading,nextTry,epoch=nil,false,0,0
+        local probe,params
+        local function find(root,names)
+            local node=root
+            for _,name in ipairs(names) do node=node and node:FindFirstChild(name) end
+            return node
+        end
+        local function requireAt(root,names)
+            local node=find(root,names)
+            assert(node,'Native receive dependency is not ready')
+            return runtime.require(node)
+        end
+        local function resolve()
+            if dependencies then return dependencies end
+            local now=runtime.os.clock()
+            if loading or now<nextTry then return nil end
+            loading=true;nextTry=now+1
+            local ok,value=pcall(function()
+                local controller=find(services.ReplicatedFirst,{'Controllers','GameController'})
+                assert(controller,'GameController is not ready')
+                local result={
+                    hitbox=requireAt(storage,{'Tools','Hitbox'}),
+                    tilt=requireAt(storage,{'Tools','TiltJoint'}),
+                    physics=requireAt(storage,{'Common','Physics'}),
+                    state=requireAt(storage,{'Common','State'}),
+                    handlers=requireAt(controller,{'Handlers'}),
+                    orchestrator=requireAt(controller,{'Actions','Move','DoMove','Orchestrator'}),
+                }
+                result.special=context.knit.controller('SpecialController')
+                assert(result.special and type(result.hitbox.get)=='function'
+                    and type(result.physics.canInteract)=='function'
+                    and type(result.orchestrator.isOnCooldown)=='function','Native receive is not ready')
+                return result
+            end)
+            loading=false
+            if ok then dependencies=value end
+            return dependencies
+        end
+        local function aliveRoot(character)
+            local root=character and character.PrimaryPart
+            return root and root.Parent and root or nil
+        end
+        function api.ready(character)
+            local d=resolve();if not d or not aliveRoot(character) then return false end
+            local ok,value=pcall(function()
+                local states=d.handlers.States
+                return states.Character==character and states.IsPlaying() and not states.IsBusy()
+                    and not states.IsStunned() and not states.IsServing() and not states.IsJumping()
+                    and not d.orchestrator.isOnCooldown()
+            end)
+            return ok and value==true
+        end
+        function api.bounds(character)
+            local d=resolve();local root=aliveRoot(character)
+            if not d or not root then return nil end
+            local special=d.special.Special()
+            local definition=d.hitbox.get({Special=special,MoveId=api.move})
+            if not definition then return nil end
+            local offset,size=definition.Offset,definition.Size
+            local extraOffset,tiltFactor
+            if d.state.get(player,d.state.Id.Special,'ActivationState')==true and special
+                and (special.Type=='Action' or special.Type=='ActionActivatable')
+                and special.ActionMove==api.move and special.Metadata and special.Metadata.HitboxSize then
+                size=special.Metadata.HitboxSize;extraOffset=special.Metadata.HitboxOffset
+                tiltFactor=special.Metadata.TiltHitboxFactor
+            end
+            offset=offset+(extraOffset or runtime.Vector3.zero)
+            if definition.Custom and definition.Custom.AdjustBoundsLocal then
+                offset,size=definition.Custom.AdjustBoundsLocal(offset,size)
+            end
+            local c0=runtime.CFrame.identity
+            local joint=d.tilt.All and d.tilt.All[character]
+            if joint then c0=joint:GetC0()
+            else
+                local torso=character:FindFirstChild('LowerTorso');local motor=torso and torso:FindFirstChild('Root')
+                if motor and motor:IsA('Motor6D') then c0=motor.C0 end
+            end
+            local frame=root.CFrame*(runtime.CFrame.new(runtime.Vector3.zero)*c0-c0.Position)*offset
+            if tiltFactor and tiltFactor>0 then
+                local direction=d.handlers.Values.TiltDirection*runtime.Vector3.new(1,0,1)
+                if direction.Magnitude>0 then
+                    local look=character:GetPivot().LookVector
+                    local flat=runtime.Vector3.new(look.X,0,look.Z)
+                    if flat.Magnitude>0 then
+                        local forward=flat.Unit;local right=runtime.Vector3.new(forward.Z,0,-forward.X)
+                        local unit=direction.Unit
+                        local shift=forward*math.max(0,unit:Dot(forward))+right*unit:Dot(right)
+                        if shift.Magnitude>.1 then frame+=shift.Unit*tiltFactor end
+                    end
+                end
+            end
+            return frame,size
+        end
+        function api.contacts(character,balls)
+            local generation=epoch
+            local frame,size=api.bounds(character)
+            if generation~=epoch or not frame or not size then return nil end
+            if not probe or not probe.Parent then
+                probe=runtime.Instance.new('Part');probe.Name=context.tag..'_receive_query'
+                probe.Anchored=true;probe.CanCollide=false;probe.CanTouch=false;probe.CanQuery=false
+                probe.Transparency=1;probe.CastShadow=false;probe.Parent=workspace
+            end
+            if not params then
+                local class=runtime.OverlapParams or OverlapParams
+                params=class.new();params.FilterType=runtime.Enum.RaycastFilterType.Include
+                params.MaxParts=0
+            end
+            probe.CFrame=frame;probe.Size=size;params.FilterDescendantsInstances=balls
+            local parts=workspace:GetPartsInPart(probe,params)
+            local set,seen,result={},{},{}
+            for _,ball in ipairs(balls) do set[ball]=true end
+            for _,part in ipairs(parts) do
+                local node=part
+                while node and not set[node] do node=node.Parent end
+                if node and not seen[node] then seen[node]=true;result[#result+1]=node end
+            end
+            return result
+        end
+        function api.canInteract(ball)
+            local d=resolve();local root=ball and ball.PrimaryPart
+            if not d or not root or not root.Parent then return false end
+            local ok,value=pcall(d.physics.canInteract,player,api.move,root.Position)
+            return ok and value==true
+        end
+        function api.close()
+            epoch+=1
+            if probe then probe:Destroy();probe=nil end
+            params=nil
+        end
+        return api
     end
 end
 
@@ -5567,17 +5775,17 @@ return function(runtime)
             local mobile=isMobile(runtime)
             for _,gui in ipairs(guis) do if gui.Parent then gui.Enabled=mobile end end
             for _,button in ipairs(buttons) do if button.Parent then
-                button.Visible=mobile;button.BackgroundColor3=runtime.Color3.fromRGB(22,24,32)
+                button.Visible=mobile;button.BackgroundColor3=runtime.Color3.fromRGB(25,27,30)
                 button.Size=runtime.UDim2.fromOffset(180,44)
                 button.BackgroundTransparency=.05;button.Image=''
                 for _,child in ipairs(button:GetChildren()) do
                     if child:IsA('TextLabel') then
-                        child.Text='sterling remix';child.TextColor3=runtime.Color3.fromRGB(235,235,245)
+                        child.Text='sterling remix';child.TextColor3=runtime.Color3.fromRGB(235,238,242)
                         child.Size=runtime.UDim2.new(1,-16,1,0);child.Position=runtime.UDim2.fromOffset(8,0)
                         child.TextSize=13;child.TextScaled=false;child.TextWrapped=false;child.TextTruncate=runtime.Enum.TextTruncate.None
                     end
                     if child:IsA('UICorner') then child.CornerRadius=runtime.UDim.new(0,12) end
-                    if child:IsA('UIStroke') then child.Color=runtime.Color3.fromRGB(139,92,246) end
+                    if child:IsA('UIStroke') then child.Color=runtime.Color3.fromRGB(184,190,198) end
                 end
                 if not tracked[button] then
                     tracked[button]=true
@@ -5627,7 +5835,6 @@ local function children(parent,ids)
  for _,id in ipairs(ids) do layout.Parents[id]={id=parent,name=names[parent]} end
 end
 children('hitboxenable',{'hitboxsize','hitboxcolor'})
-children('autoreceive',{'autoreceiverange','autoreceiveleadtime'})
 children('autocorner',{'autocornerreach'})
 children('autocounter',{'autocountermove','autocounternetrange','autocounterlateral','autocounterdelay','autocounterjump'})
 children('kisukidive',{'kisukicharge','kisukiaim'})
@@ -5788,8 +5995,8 @@ return function(runtime)
    if not item._suppress and not owner.dead and type(item.Config.callback)=='function' then item.Config.callback(value) end
   end
   local function bindStyle(frame,label)
-   frame.BackgroundColor3=runtime.Color3.fromRGB(22,24,32);frame.BackgroundTransparency=.1
-   if label then label.TextColor3=runtime.Color3.fromRGB(235,235,245) end
+   frame.BackgroundColor3=runtime.Color3.fromRGB(25,27,30);frame.BackgroundTransparency=.1
+   if label then label.TextColor3=runtime.Color3.fromRGB(235,238,242) end
   end
   function window:CreateTab(cfg)
    local icons={Main='rbxassetid://10734951847',Character='rbxassetid://10734952036',Visuals='rbxassetid://10734887784',Configs='rbxassetid://10734941499',['UI Settings']='rbxassetid://10734950309'}
@@ -5944,18 +6151,18 @@ return function(runtime)
      end end
      if item.KeyLabel then bindStyle(item.KeyLabel,item.KeyLabel) end
      if panel.Tab.Name=='UI Settings' then
-      item.Button.BackgroundColor3=runtime.Color3.fromRGB(26,22,40)
-      item.Button.TextColor3=runtime.Color3.fromRGB(235,235,245)
+      item.Button.BackgroundColor3=runtime.Color3.fromRGB(32,35,40)
+      item.Button.TextColor3=runtime.Color3.fromRGB(235,238,242)
       item.Button.TextTransparency=0;item.Button.BorderSizePixel=0;item.Button.BackgroundTransparency=.1
       local corner=runtime.Instance.new('UICorner');owner.instances[#owner.instances+1]=corner
       corner.CornerRadius=runtime.UDim.new(0,4);corner.Parent=item.Button
       local outline=runtime.Instance.new('UIStroke');owner.instances[#owner.instances+1]=outline
-      outline.Color=runtime.Color3.fromRGB(139,92,246);outline.Transparency=.65;outline.Thickness=1
+      outline.Color=runtime.Color3.fromRGB(184,190,198);outline.Transparency=.65;outline.Thickness=1
       outline.ApplyStrokeMode=runtime.Enum.ApplyStrokeMode.Border;outline.Parent=item.Button
       if item.KeyLabel then
-       item.KeyLabel.BackgroundColor3=runtime.Color3.fromRGB(26,22,40)
+       item.KeyLabel.BackgroundColor3=runtime.Color3.fromRGB(32,35,40)
        local stroke=item.KeyLabel:FindFirstChildOfClass('UIStroke')
-       if stroke then stroke.Color=runtime.Color3.fromRGB(139,92,246);stroke.Transparency=.55 end
+       if stroke then stroke.Color=runtime.Color3.fromRGB(184,190,198);stroke.Transparency=.55 end
       end
       local extra=22-item.Frame.Size.Y.Offset
       item.Frame.Size=runtime.UDim2.fromOffset(207,22);native._size+=extra
@@ -6701,12 +6908,12 @@ UIListLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 UIListLayout.Padding = UDim.new(0, 12)
 UIListLayout.Parent = NotificationContainer
 
-local BG_CARD   = Color3.fromRGB(18, 18, 24)
-local STROKE    = Color3.fromRGB(50, 45, 65)
-local TEXT_MAIN = Color3.fromRGB(235, 235, 245)
-local TEXT_SUB  = Color3.fromRGB(160, 160, 180)
-local ACCENT_PRIMARY = Color3.fromRGB(139, 92, 246)
-local ACCENT_GLOW = Color3.fromRGB(167, 139, 250)
+local BG_CARD   = Color3.fromRGB(20,21,23)
+local STROKE    = Color3.fromRGB(58,62,68)
+local TEXT_MAIN = Color3.fromRGB(235,238,242)
+local TEXT_SUB  = Color3.fromRGB(158,164,172)
+local ACCENT_PRIMARY = Color3.fromRGB(184,190,198)
+local ACCENT_GLOW = Color3.fromRGB(219,224,230)
 
 function Library.SendNotification(settings)
 	local Notification = Instance.new("Frame")
@@ -6851,7 +7058,7 @@ function Library:create_ui()
 	Container.BorderColor3 = Color3.fromRGB(0, 0, 0)
 	Container.AnchorPoint = Vector2.new(0.5, 0.5)
 	Container.Name = 'Container'
-	Container.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
+	Container.BackgroundColor3 = Color3.fromRGB(13,14,16)
 	Container.Position = UDim2.new(0.5, 0, 0.5, 0)
 	Container.Size = UDim2.new(0, 0, 0, 0)
 	Container.Active = true
@@ -6868,7 +7075,7 @@ function Library:create_ui()
 	Handler.BorderColor3 = Color3.fromRGB(0, 0, 0)
 	Handler.Size = UDim2.new(0, 698, 0, 479)
 	Handler.BorderSizePixel = 0
-	Handler.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+	Handler.BackgroundColor3 = Color3.fromRGB(235,238,242)
 	Handler.Parent = Container
 
 	local SearchContainer = Instance.new("Frame")
@@ -6876,7 +7083,7 @@ function Library:create_ui()
 	SearchContainer.Size = UDim2.new(0, 240, 0, 34)
 	SearchContainer.Position = UDim2.new(0, 165, 0, 12)
 	SearchContainer.AnchorPoint = Vector2.new(0, 0)
-	SearchContainer.BackgroundColor3 = Color3.fromRGB(22,24,32)
+	SearchContainer.BackgroundColor3 = Color3.fromRGB(25,27,30)
 	SearchContainer.BackgroundTransparency = 0.1
 	SearchContainer.BorderSizePixel = 0
 	SearchContainer.Parent = Handler
@@ -6886,7 +7093,7 @@ function Library:create_ui()
 	SearchCorner.Parent = SearchContainer
 
 	local SearchStroke = Instance.new("UIStroke")
-	SearchStroke.Color = Color3.fromRGB(38,42,58)
+	SearchStroke.Color = Color3.fromRGB(49,53,59)
 	SearchStroke.Transparency = 0.5
 	SearchStroke.Parent = SearchContainer
 
@@ -6894,7 +7101,7 @@ function Library:create_ui()
 	SearchIcon.Size = UDim2.new(0, 18, 0, 18)
 	SearchIcon.Position = UDim2.new(0, 8, 0.5, 0)
 	SearchIcon.AnchorPoint = Vector2.new(0, 0.5)
-	SearchIcon.ImageColor3 = Color3.fromRGB(139, 92, 246)
+	SearchIcon.ImageColor3 = Color3.fromRGB(184,190,198)
 	SearchIcon.BackgroundTransparency = 1
 	SearchIcon.Image = "rbxassetid://117707949657765"
 	SearchIcon.Parent = SearchContainer
@@ -6908,7 +7115,7 @@ function Library:create_ui()
 	SearchBox.TextTransparency = 0
 	SearchBox.PlaceholderText = "Search Functions.."
 	SearchBox.PlaceholderColor3 = Color3.fromRGB(140,140,140)
-	SearchBox.TextColor3 = Color3.fromRGB(235,235,245)
+	SearchBox.TextColor3 = Color3.fromRGB(235,238,242)
 	SearchBox.FontFace = Font.new(
 		"rbxasset://fonts/families/GothamSSm.json",
 		Enum.FontWeight.Regular
@@ -6948,7 +7155,7 @@ function Library:create_ui()
 	Tabs.BackgroundTransparency = 1
 	Tabs.Position = UDim2.new(0.026097271591424942, 0, 0.16, 0)
 	Tabs.BorderColor3 = Color3.fromRGB(0, 0, 0)
-	Tabs.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+	Tabs.BackgroundColor3 = Color3.fromRGB(235,238,242)
 	Tabs.BorderSizePixel = 0
 	Tabs.CanvasSize = UDim2.new(0, 0, 0.5, 0)
 	Tabs.Parent = Handler
@@ -6957,7 +7164,7 @@ function Library:create_ui()
 	Divider.Name = "Divider"
 	Divider.BackgroundTransparency = 0.5
 	Divider.BorderSizePixel = 0
-	Divider.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+	Divider.BackgroundColor3 = Color3.fromRGB(184,190,198)
 
 	Divider.Position = UDim2.new(0.03, 0, 0.125, 0)
 	Divider.Size = UDim2.new(0, 650, 0, 1)
@@ -6976,7 +7183,7 @@ function Library:create_ui()
 	Divider.Name = "Divider"
 	Divider.BackgroundTransparency = 0.5
 	Divider.BorderSizePixel = 0
-	Divider.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+	Divider.BackgroundColor3 = Color3.fromRGB(184,190,198)
 
 	Divider.Position = UDim2.new(0, 0, 0.12, 0)
 	Divider.Size = UDim2.new(0, 150, 0, 1)
@@ -6999,7 +7206,7 @@ function Library:create_ui()
 
 	local ClientName = Instance.new('TextLabel')
 	ClientName.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-	ClientName.TextColor3 = Color3.fromRGB(139, 92, 246)
+	ClientName.TextColor3 = Color3.fromRGB(184,190,198)
 	ClientName.TextTransparency = 0.20000000298023224
 	ClientName.Text = 'sterling remix'
 	ClientName.Name = 'ClientName'
@@ -7011,14 +7218,14 @@ function Library:create_ui()
 	ClientName.BorderSizePixel = 0
 	ClientName.BorderColor3 = Color3.fromRGB(0, 0, 0)
 	ClientName.TextSize = 15
-	ClientName.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+	ClientName.BackgroundColor3 = Color3.fromRGB(235,238,242)
 	ClientName.Parent = Handler
 
 	local UIGradient = Instance.new("UIGradient")
 	UIGradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(139, 92, 246)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(184,190,198)),
 		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(0, 0, 0)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(139, 92, 246))
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(184,190,198))
 	})
 	UIGradient.Offset = Vector2.new(-1, 0)
 	UIGradient.Parent = ClientName
@@ -7044,7 +7251,7 @@ function Library:create_ui()
 	Pin.BorderColor3 = Color3.fromRGB(0, 0, 0)
 	Pin.Size = UDim2.new(0, 2, 0, 16)
 	Pin.BorderSizePixel = 0
-	Pin.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+	Pin.BackgroundColor3 = Color3.fromRGB(184,190,198)
 	Pin.Parent = Handler
 	Pin.Visible = false
 
@@ -7062,7 +7269,7 @@ function Library:create_ui()
 	Icon.Name = 'Icon'
 	Icon.Size = UDim2.new(0, 25, 0, 25)
 	Icon.BorderSizePixel = 0
-	Icon.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+	Icon.BackgroundColor3 = Color3.fromRGB(235,238,242)
 	Icon.Parent = Handler
 
 	local frame_size = 32
@@ -7099,7 +7306,7 @@ function Library:create_ui()
 	Minimize.Size = UDim2.new(0, 24, 0, 24)
 	Minimize.BorderSizePixel = 0
 	Minimize.TextSize = 14
-	Minimize.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+	Minimize.BackgroundColor3 = Color3.fromRGB(235,238,242)
 	Minimize.Parent = Handler
 
 	local PlayerSection = Instance.new("Frame")
@@ -7107,7 +7314,7 @@ function Library:create_ui()
 	PlayerSection.Size = UDim2.new(0, 140, 0, 40)
 	PlayerSection.AnchorPoint = Vector2.new(0, 1)
 	PlayerSection.Position = UDim2.new(0, 14, 1, -14)
-	PlayerSection.BackgroundColor3 = Color3.fromRGB(22,24,32)
+	PlayerSection.BackgroundColor3 = Color3.fromRGB(25,27,30)
 	PlayerSection.BackgroundTransparency = 0.05
 	PlayerSection.BorderSizePixel = 0
 	PlayerSection.Parent = Handler
@@ -7156,7 +7363,7 @@ function Library:create_ui()
 		Enum.FontWeight.SemiBold
 	)
 	Username.TextSize = 13
-	Username.TextColor3 = Color3.fromRGB(235, 235, 245)
+	Username.TextColor3 = Color3.fromRGB(235,238,242)
 	Username.Parent = TextHolder
 
 	local Role = Instance.new("TextLabel")
@@ -7182,7 +7389,7 @@ function Library:create_ui()
 	StatsCapsule.Size = UDim2.new(0, 150, 0, 32)
 	StatsCapsule.AnchorPoint = Vector2.new(1, 0)
 	StatsCapsule.Position = UDim2.new(1, -14, 0, 13)
-	StatsCapsule.BackgroundColor3 = Color3.fromRGB(22,24,32)
+	StatsCapsule.BackgroundColor3 = Color3.fromRGB(25,27,30)
 	StatsCapsule.BackgroundTransparency = 0.05
 	StatsCapsule.BorderSizePixel = 0
 	StatsCapsule.Parent = Handler
@@ -7364,7 +7571,7 @@ function Library:create_ui()
 
 					TweenService:Create(object.TextLabel, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 						TextTransparency = 0.2,
-						TextColor3 = Color3.fromRGB(139, 92, 246)
+						TextColor3 = Color3.fromRGB(184,190,198)
 					}):Play()
 
 					TweenService:Create(object.TextLabel.UIGradient, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
@@ -7373,7 +7580,7 @@ function Library:create_ui()
 
 					TweenService:Create(object.Icon, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 						ImageTransparency = 0.2,
-						ImageColor3 = Color3.fromRGB(139, 92, 246)
+						ImageColor3 = Color3.fromRGB(184,190,198)
 					}):Play()
 				end
 
@@ -7387,7 +7594,7 @@ function Library:create_ui()
 
 				TweenService:Create(object.TextLabel, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					TextTransparency = 0.35,
-					TextColor3 = Color3.fromRGB(235, 235, 245)
+					TextColor3 = Color3.fromRGB(235,238,242)
 				}):Play()
 
 				TweenService:Create(object.TextLabel.UIGradient, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
@@ -7396,7 +7603,7 @@ function Library:create_ui()
 
 				TweenService:Create(object.Icon, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					ImageTransparency = 0.4,
-					ImageColor3 = Color3.fromRGB(235, 235, 245)
+					ImageColor3 = Color3.fromRGB(235,238,242)
 				}):Play()
 			end
 		end
@@ -7439,7 +7646,7 @@ function Library:create_ui()
 		Tab.Size = UDim2.new(0, 129, 0, 38)
 		Tab.BorderSizePixel = 0
 		Tab.TextSize = 14
-		Tab.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+		Tab.BackgroundColor3 = Color3.fromRGB(23,25,28)
 		Tab.Parent = Tabs
 		Tab.LayoutOrder = self._tab
 
@@ -7449,7 +7656,7 @@ function Library:create_ui()
 
 		local TextLabel = Instance.new('TextLabel')
 		TextLabel.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-		TextLabel.TextColor3 = Color3.fromRGB(235, 235, 245)
+		TextLabel.TextColor3 = Color3.fromRGB(235,238,242)
 		TextLabel.TextTransparency = 0.35
 		TextLabel.Text = title
 		TextLabel.Size = UDim2.new(0, font_size.X, 0, 16)
@@ -7460,13 +7667,13 @@ function Library:create_ui()
 		TextLabel.BorderSizePixel = 0
 		TextLabel.BorderColor3 = Color3.fromRGB(0, 0, 0)
 		TextLabel.TextSize = 13
-		TextLabel.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+		TextLabel.BackgroundColor3 = Color3.fromRGB(235,238,242)
 		TextLabel.Parent = Tab
 
 		local UIGradient = Instance.new('UIGradient')
 		UIGradient.Color = ColorSequence.new{
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(235, 235, 245)),
-			ColorSequenceKeypoint.new(0.7, Color3.fromRGB(140, 150, 180)),
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(235,238,242)),
+			ColorSequenceKeypoint.new(0.7, Color3.fromRGB(163,170,180)),
 			ColorSequenceKeypoint.new(1, Color3.fromRGB(58, 58, 58))
 		}
 		UIGradient.Parent = TextLabel
@@ -7482,7 +7689,7 @@ function Library:create_ui()
 		Icon.Image = icon
 		Icon.Size = UDim2.new(0, 12, 0, 12)
 		Icon.BorderSizePixel = 0
-		Icon.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+		Icon.BackgroundColor3 = Color3.fromRGB(235,238,242)
 		Icon.Parent = Tab
 
 		local LeftSection = Instance.new('ScrollingFrame')
@@ -7496,7 +7703,7 @@ function Library:create_ui()
 		LeftSection.BackgroundTransparency = 1
 		LeftSection.Position = UDim2.new(0.23, 0, 0.16, 0)
 		LeftSection.BorderColor3 = Color3.fromRGB(0, 0, 0)
-		LeftSection.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+		LeftSection.BackgroundColor3 = Color3.fromRGB(235,238,242)
 		LeftSection.BorderSizePixel = 0
 		LeftSection.CanvasSize = UDim2.new(0, 0, 0.5, 0)
 		LeftSection.Visible = false
@@ -7523,7 +7730,7 @@ function Library:create_ui()
 		RightSection.BackgroundTransparency = 1
 		RightSection.Position = UDim2.new(0.6, 0, 0.16, 0)
 		RightSection.BorderColor3 = Color3.fromRGB(0, 0, 0)
-		RightSection.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+		RightSection.BackgroundColor3 = Color3.fromRGB(235,238,242)
 		RightSection.BorderSizePixel = 0
 		RightSection.CanvasSize = UDim2.new(0, 0, 0.5, 0)
 		RightSection.Visible = false
@@ -7575,7 +7782,7 @@ function Library:create_ui()
 			Module.Name = 'Module'
 			Module.Size = UDim2.new(1, -8, 0, 93)
 			Module.BorderSizePixel = 0
-			Module.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+			Module.BackgroundColor3 = Color3.fromRGB(20,21,23)
 			Module.Parent = settings.section
 
 			local UIListLayout = Instance.new('UIListLayout')
@@ -7587,7 +7794,7 @@ function Library:create_ui()
 			UICorner.Parent = Module
 
 			local UIStroke = Instance.new('UIStroke')
-			UIStroke.Color = Color3.fromRGB(38, 42, 58)
+			UIStroke.Color = Color3.fromRGB(49,53,59)
 			UIStroke.Transparency = 0.5
 			UIStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 			UIStroke.Parent = Module
@@ -7603,7 +7810,7 @@ function Library:create_ui()
 			Header.Size = UDim2.new(1, 0, 0, 93)
 			Header.BorderSizePixel = 0
 			Header.TextSize = 14
-			Header.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+			Header.BackgroundColor3 = Color3.fromRGB(235,238,242)
 			Header.Parent = Module
 
 			table.insert(Library._all_modules, {
@@ -7612,9 +7819,9 @@ function Library:create_ui()
 			})
 
 			local Icon = Instance.new('ImageLabel')
-			Icon.ImageColor3 = Color3.fromRGB(152, 181, 255)
+			Icon.ImageColor3 = Color3.fromRGB(195,202,212)
 			Icon.ScaleType = Enum.ScaleType.Fit
-			Icon.BorderColor3 = Color3.fromRGB(139, 92, 246)
+			Icon.BorderColor3 = Color3.fromRGB(184,190,198)
 			Icon.AnchorPoint = Vector2.new(0, 0.5)
 			Icon.Image = 'rbxassetid://79095934438045'
 			Icon.BackgroundTransparency = 1
@@ -7622,13 +7829,13 @@ function Library:create_ui()
 			Icon.Name = 'Icon'
 			Icon.Size = UDim2.new(0, 15, 0, 15)
 			Icon.BorderSizePixel = 0
-			Icon.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+			Icon.BackgroundColor3 = Color3.fromRGB(235,238,242)
 			Icon.Parent = Header
 			Icon.Visible = false
 
 			local ModuleName = Instance.new('TextLabel')
 			ModuleName.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-			ModuleName.TextColor3 = Color3.fromRGB(139, 92, 246)
+			ModuleName.TextColor3 = Color3.fromRGB(184,190,198)
 			ModuleName.TextTransparency = 0.20000000298023224
 			if not settings.rich then
 				ModuleName.Text = settings.title or "Skibidi"
@@ -7645,12 +7852,12 @@ function Library:create_ui()
 			ModuleName.BorderSizePixel = 0
 			ModuleName.BorderColor3 = Color3.fromRGB(0, 0, 0)
 			ModuleName.TextSize = 13
-			ModuleName.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+			ModuleName.BackgroundColor3 = Color3.fromRGB(235,238,242)
 			ModuleName.Parent = Header
 
 			local Description = Instance.new('TextLabel')
 			Description.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-			Description.TextColor3 = Color3.fromRGB(139, 92, 246)
+			Description.TextColor3 = Color3.fromRGB(184,190,198)
 			Description.TextTransparency = 0.699999988079071
 			Description.Text = settings.description
 			Description.Name = 'Description'
@@ -7662,7 +7869,7 @@ function Library:create_ui()
 			Description.BorderSizePixel = 0
 			Description.BorderColor3 = Color3.fromRGB(0, 0, 0)
 			Description.TextSize = 10
-			Description.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+			Description.BackgroundColor3 = Color3.fromRGB(235,238,242)
 			Description.Parent = Header
 
 			local Toggle = Instance.new('Frame')
@@ -7701,7 +7908,7 @@ function Library:create_ui()
 			Keybind.BorderColor3 = Color3.fromRGB(0, 0, 0)
 			Keybind.Size = UDim2.new(0, 33, 0, 15)
 			Keybind.BorderSizePixel = 0
-			Keybind.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+			Keybind.BackgroundColor3 = Color3.fromRGB(184,190,198)
 			Keybind.Parent = Header
 
 			local UICorner = Instance.new('UICorner')
@@ -7710,7 +7917,7 @@ function Library:create_ui()
 
 			local TextLabel = Instance.new('TextLabel')
 			TextLabel.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-			TextLabel.TextColor3 = Color3.fromRGB(209, 222, 255)
+			TextLabel.TextColor3 = Color3.fromRGB(223,228,235)
 			TextLabel.BorderColor3 = Color3.fromRGB(0, 0, 0)
 			TextLabel.Text = 'None'
 			TextLabel.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -7720,7 +7927,7 @@ function Library:create_ui()
 			TextLabel.Position = UDim2.new(0.5, 0, 0.5, 0)
 			TextLabel.BorderSizePixel = 0
 			TextLabel.TextSize = 10
-			TextLabel.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+			TextLabel.BackgroundColor3 = Color3.fromRGB(235,238,242)
 			TextLabel.Parent = Keybind
 
 			local Divider = Instance.new('Frame')
@@ -7731,7 +7938,7 @@ function Library:create_ui()
 			Divider.Name = 'Divider'
 			Divider.Size = UDim2.new(0, 241, 0, 1)
 			Divider.BorderSizePixel = 0
-			Divider.BackgroundColor3 = Color3.fromRGB(38, 42, 58)
+			Divider.BackgroundColor3 = Color3.fromRGB(49,53,59)
 			Divider.Parent = Header
 
 			local Divider = Instance.new('Frame')
@@ -7742,7 +7949,7 @@ function Library:create_ui()
 			Divider.Name = 'Divider'
 			Divider.Size = UDim2.new(0, 241, 0, 1)
 			Divider.BorderSizePixel = 0
-			Divider.BackgroundColor3 = Color3.fromRGB(38, 42, 58)
+			Divider.BackgroundColor3 = Color3.fromRGB(49,53,59)
 			Divider.Parent = Header
 
 			local Options = Instance.new('Frame')
@@ -7752,7 +7959,7 @@ function Library:create_ui()
 			Options.BorderColor3 = Color3.fromRGB(0, 0, 0)
 			Options.Size = UDim2.new(1, 0, 0, 8)
 			Options.BorderSizePixel = 0
-			Options.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+			Options.BackgroundColor3 = Color3.fromRGB(235,238,242)
 			Options.Parent = Module
 
 			local UIPadding = Instance.new('UIPadding')
@@ -7774,7 +7981,7 @@ function Library:create_ui()
 					}):Play()
 
 					TweenService:Create(Toggle, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-						BackgroundColor3 = Color3.fromRGB(99, 102, 241)
+						BackgroundColor3 = Color3.fromRGB(161,168,178)
 					}):Play()
 
 					TweenService:Create(Circle, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
@@ -7846,7 +8053,7 @@ function Library:create_ui()
 				ModuleManager._state = true
 				settings.callback(ModuleManager._state)
 
-				Toggle.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+				Toggle.BackgroundColor3 = Color3.fromRGB(184,190,198)
 				Circle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				Circle.Position = UDim2.new(1, -11, 0.5, 0)
 			end
@@ -7948,7 +8155,7 @@ function Library:create_ui()
 				Options.Size = UDim2.new(1, -8, 0, self._size)
 
 				local Paragraph = Instance.new('Frame')
-				Paragraph.BackgroundColor3 = Color3.fromRGB(22, 24, 32)
+				Paragraph.BackgroundColor3 = Color3.fromRGB(25,27,30)
 				Paragraph.BackgroundTransparency = 0.1
 				Paragraph.Size = UDim2.new(1, -16, 0, 30)
 				Paragraph.BorderSizePixel = 0
@@ -7963,7 +8170,7 @@ function Library:create_ui()
 
 				local Title = Instance.new('TextLabel')
 				Title.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-				Title.TextColor3 = Color3.fromRGB(225, 225, 240)
+				Title.TextColor3 = Color3.fromRGB(224,228,234)
 				Title.Text = settings.title or "Title"
 				Title.Size = UDim2.new(1, -10, 0, 20)
 				Title.Position = UDim2.new(0, 5, 0, 5)
@@ -7997,13 +8204,13 @@ function Library:create_ui()
 
 				ownedConnect(Paragraph.MouseEnter,function()
 					TweenService:Create(Paragraph, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-						BackgroundColor3 = Color3.fromRGB(42, 50, 66)
+						BackgroundColor3 = Color3.fromRGB(63,69,77)
 					}):Play()
 				end)
 
 				ownedConnect(Paragraph.MouseLeave,function()
 					TweenService:Create(Paragraph, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-						BackgroundColor3 = Color3.fromRGB(22, 24, 32)
+						BackgroundColor3 = Color3.fromRGB(25,27,30)
 					}):Play()
 				end)
 
@@ -8028,7 +8235,7 @@ function Library:create_ui()
 				Options.Size = UDim2.new(1, -8, 0, self._size)
 
 				local TextFrame = Instance.new('Frame')
-				TextFrame.BackgroundColor3 = Color3.fromRGB(22, 24, 32)
+				TextFrame.BackgroundColor3 = Color3.fromRGB(25,27,30)
 				TextFrame.BackgroundTransparency = 0.1
 				TextFrame.Size = UDim2.new(0, 207, 0, settings.CustomYSize)
 				TextFrame.BorderSizePixel = 0
@@ -8064,13 +8271,13 @@ function Library:create_ui()
 
 				ownedConnect(TextFrame.MouseEnter,function()
 					TweenService:Create(TextFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-						BackgroundColor3 = Color3.fromRGB(42, 50, 66)
+						BackgroundColor3 = Color3.fromRGB(63,69,77)
 					}):Play()
 				end)
 
 				ownedConnect(TextFrame.MouseLeave,function()
 					TweenService:Create(TextFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-						BackgroundColor3 = Color3.fromRGB(22, 24, 32)
+						BackgroundColor3 = Color3.fromRGB(25,27,30)
 					}):Play()
 				end)
 
@@ -8106,7 +8313,7 @@ function Library:create_ui()
 
 				local Label = Instance.new('TextLabel')
 				Label.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-				Label.TextColor3 = Color3.fromRGB(235, 235, 245)
+				Label.TextColor3 = Color3.fromRGB(235,238,242)
 				Label.TextTransparency = 0.2
 				Label.Text = settings.title or "Enter text"
 				Label.Size = UDim2.new(0, 207, 0, 13)
@@ -8121,7 +8328,7 @@ function Library:create_ui()
 
 				local Textbox = Instance.new('TextBox')
 				Textbox.FontFace = Font.new('rbxasset://fonts/families/SourceSansPro.json', Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-				Textbox.TextColor3 = Color3.fromRGB(235, 235, 245)
+				Textbox.TextColor3 = Color3.fromRGB(235,238,242)
 				Textbox.BorderColor3 = Color3.fromRGB(0, 0, 0)
 				Textbox.PlaceholderText = settings.placeholder or "Enter text..."
 				Textbox.Text = Library._config._flags[settings.flag] or ""
@@ -8129,7 +8336,7 @@ function Library:create_ui()
 				Textbox.Size = UDim2.new(0, 207, 0, 15)
 				Textbox.BorderSizePixel = 0
 				Textbox.TextSize = 10
-				Textbox.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+				Textbox.BackgroundColor3 = Color3.fromRGB(184,190,198)
 				Textbox.BackgroundTransparency = 0.9
 				Textbox.ClearTextOnFocus = false
 				Textbox.Parent = Options
@@ -8195,7 +8402,7 @@ function Library:create_ui()
 					TitleLabel.FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
 					TitleLabel.TextSize = 11
 				end
-				TitleLabel.TextColor3 = Color3.fromRGB(235, 235, 245)
+				TitleLabel.TextColor3 = Color3.fromRGB(235,238,242)
 				TitleLabel.TextTransparency = 0.2
 				TitleLabel.Text = settings.title or "Skibidi"
 				TitleLabel.Size = UDim2.new(0, 142, 0, 13)
@@ -8210,7 +8417,7 @@ function Library:create_ui()
 				KeybindBox.Size = UDim2.fromOffset(14, 14)
 				KeybindBox.Position = UDim2.new(1, -35, 0.5, 0)
 				KeybindBox.AnchorPoint = Vector2.new(0, 0.5)
-				KeybindBox.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+				KeybindBox.BackgroundColor3 = Color3.fromRGB(184,190,198)
 				KeybindBox.BorderSizePixel = 0
 				KeybindBox.Parent = Checkbox
 
@@ -8239,7 +8446,7 @@ function Library:create_ui()
 				Box.Name = "Box"
 				Box.Size = UDim2.new(0, 15, 0, 15)
 				Box.BorderSizePixel = 0
-				Box.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+				Box.BackgroundColor3 = Color3.fromRGB(184,190,198)
 				Box.Parent = Checkbox
 
 				local BoxCorner = Instance.new("UICorner")
@@ -8253,7 +8460,7 @@ function Library:create_ui()
 				Fill.BorderColor3 = Color3.fromRGB(0, 0, 0)
 				Fill.Name = "Fill"
 				Fill.BorderSizePixel = 0
-				Fill.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+				Fill.BackgroundColor3 = Color3.fromRGB(184,190,198)
 				Fill.Parent = Box
 
 				local FillCorner = Instance.new("UICorner")
@@ -8374,7 +8581,7 @@ function Library:create_ui()
 				if settings and settings.showtopic then
 					local TextLabel = Instance.new('TextLabel')
 					TextLabel.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-					TextLabel.TextColor3 = Color3.fromRGB(235, 235, 245)
+					TextLabel.TextColor3 = Color3.fromRGB(235,238,242)
 					TextLabel.TextTransparency = 0
 					TextLabel.Text = settings.title
 					TextLabel.Size = UDim2.new(0, 153, 0, 13)
@@ -8385,7 +8592,7 @@ function Library:create_ui()
 					TextLabel.AnchorPoint = Vector2.new(0.5,0.5)
 					TextLabel.BorderColor3 = Color3.fromRGB(0, 0, 0)
 					TextLabel.TextSize = 11
-					TextLabel.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+					TextLabel.BackgroundColor3 = Color3.fromRGB(235,238,242)
 					TextLabel.ZIndex = 3;
 					TextLabel.TextStrokeTransparency = 0;
 					TextLabel.Parent = OuterFrame
@@ -8395,7 +8602,7 @@ function Library:create_ui()
 
 					local Divider = Instance.new('Frame')
 					Divider.Size = UDim2.new(1, 0, 0, dividerHeight)
-					Divider.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+					Divider.BackgroundColor3 = Color3.fromRGB(235,238,242)
 					Divider.BorderSizePixel = 0
 					Divider.Name = 'Divider'
 					Divider.Parent = OuterFrame
@@ -8405,8 +8612,8 @@ function Library:create_ui()
 					local Gradient = Instance.new('UIGradient')
 					Gradient.Parent = Divider
 					Gradient.Color = ColorSequence.new({
-						ColorSequenceKeypoint.new(0, Color3.fromRGB(235, 235, 245)),
-						ColorSequenceKeypoint.new(0.5, Color3.fromRGB(235, 235, 245)),
+						ColorSequenceKeypoint.new(0, Color3.fromRGB(235,238,242)),
+						ColorSequenceKeypoint.new(0.5, Color3.fromRGB(235,238,242)),
 						ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255, 0))
 					})
 					Gradient.Transparency = NumberSequence.new({
@@ -8466,7 +8673,7 @@ function Library:create_ui()
 					TextLabel.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
 					TextLabel.TextSize = 11;
 				end;
-				TextLabel.TextColor3 = Color3.fromRGB(235, 235, 245)
+				TextLabel.TextColor3 = Color3.fromRGB(235,238,242)
 				TextLabel.TextTransparency = 0.20000000298023224
 				TextLabel.Text = settings.title
 				TextLabel.Size = UDim2.new(0, 153, 0, 13)
@@ -8475,7 +8682,7 @@ function Library:create_ui()
 				TextLabel.TextXAlignment = Enum.TextXAlignment.Left
 				TextLabel.BorderSizePixel = 0
 				TextLabel.BorderColor3 = Color3.fromRGB(0, 0, 0)
-				TextLabel.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+				TextLabel.BackgroundColor3 = Color3.fromRGB(235,238,242)
 				TextLabel.Parent = Slider
 
 				local Drag = Instance.new('Frame')
@@ -8486,7 +8693,7 @@ function Library:create_ui()
 				Drag.Name = 'Drag'
 				Drag.Size = UDim2.new(0, 207, 0, 4)
 				Drag.BorderSizePixel = 0
-				Drag.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+				Drag.BackgroundColor3 = Color3.fromRGB(184,190,198)
 				Drag.Parent = Slider
 
 				local UICorner = Instance.new('UICorner')
@@ -8501,7 +8708,7 @@ function Library:create_ui()
 				Fill.Name = 'Fill'
 				Fill.Size = UDim2.new(0, 103, 0, 4)
 				Fill.BorderSizePixel = 0
-				Fill.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+				Fill.BackgroundColor3 = Color3.fromRGB(184,190,198)
 				Fill.Parent = Drag
 
 				local UICorner = Instance.new('UICorner')
@@ -8510,8 +8717,8 @@ function Library:create_ui()
 
 				local UIGradient = Instance.new('UIGradient')
 				UIGradient.Color = ColorSequence.new{
-					ColorSequenceKeypoint.new(0, Color3.fromRGB(167, 139, 250)),
-					ColorSequenceKeypoint.new(1, Color3.fromRGB(109, 40, 217))
+					ColorSequenceKeypoint.new(0, Color3.fromRGB(219,224,230)),
+					ColorSequenceKeypoint.new(1, Color3.fromRGB(122,129,138))
 				}
 				UIGradient.Parent = Fill
 
@@ -8522,7 +8729,7 @@ function Library:create_ui()
 				Circle.BorderColor3 = Color3.fromRGB(0, 0, 0)
 				Circle.Size = UDim2.new(0, 6, 0, 6)
 				Circle.BorderSizePixel = 0
-				Circle.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+				Circle.BackgroundColor3 = Color3.fromRGB(235,238,242)
 				Circle.Parent = Fill
 
 				local UICorner = Instance.new('UICorner')
@@ -8531,7 +8738,7 @@ function Library:create_ui()
 
 				local Value = Instance.new('TextLabel')
 				Value.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-				Value.TextColor3 = Color3.fromRGB(235, 235, 245)
+				Value.TextColor3 = Color3.fromRGB(235,238,242)
 				Value.TextTransparency = 0.20000000298023224
 				Value.Text = '50'
 				Value.Name = 'Value'
@@ -8543,7 +8750,7 @@ function Library:create_ui()
 				Value.BorderSizePixel = 0
 				Value.BorderColor3 = Color3.fromRGB(0, 0, 0)
 				Value.TextSize = 10
-				Value.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+				Value.BackgroundColor3 = Color3.fromRGB(235,238,242)
 				Value.Parent = Slider
 
 				function SliderManager:set_percentage(percentage: number)
@@ -8662,7 +8869,7 @@ function ModuleManager:create_range_slider(settings: any)
         TextLabel.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
         TextLabel.TextSize = 11;
     end;
-    TextLabel.TextColor3 = Color3.fromRGB(235, 235, 245)
+    TextLabel.TextColor3 = Color3.fromRGB(235,238,242)
     TextLabel.TextTransparency = 0.20000000298023224
     TextLabel.Text = settings.title
     TextLabel.Size = UDim2.new(0, 153, 0, 13)
@@ -8671,7 +8878,7 @@ function ModuleManager:create_range_slider(settings: any)
     TextLabel.TextXAlignment = Enum.TextXAlignment.Left
     TextLabel.BorderSizePixel = 0
     TextLabel.BorderColor3 = Color3.fromRGB(0, 0, 0)
-    TextLabel.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+    TextLabel.BackgroundColor3 = Color3.fromRGB(235,238,242)
     TextLabel.Parent = Slider
 
     local Drag = Instance.new('Frame')
@@ -8682,7 +8889,7 @@ function ModuleManager:create_range_slider(settings: any)
     Drag.Name = 'Drag'
     Drag.Size = UDim2.new(0, 207, 0, 4)
     Drag.BorderSizePixel = 0
-    Drag.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+    Drag.BackgroundColor3 = Color3.fromRGB(184,190,198)
     Drag.Parent = Slider
     RangeSliderManager.drag = Drag
 
@@ -8698,7 +8905,7 @@ function ModuleManager:create_range_slider(settings: any)
     Fill.Name = 'Fill'
     Fill.Size = UDim2.new(0, 0, 0, 4)
     Fill.BorderSizePixel = 0
-    Fill.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+    Fill.BackgroundColor3 = Color3.fromRGB(184,190,198)
     Fill.Parent = Drag
     RangeSliderManager.fill = Fill
 
@@ -8708,8 +8915,8 @@ function ModuleManager:create_range_slider(settings: any)
 
     local UIGradient = Instance.new('UIGradient')
     UIGradient.Color = ColorSequence.new{
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(167, 139, 250)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(109, 40, 217))
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(219,224,230)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(122,129,138))
     }
     UIGradient.Parent = Fill
 
@@ -8720,7 +8927,7 @@ function ModuleManager:create_range_slider(settings: any)
     MinThumb.BorderColor3 = Color3.fromRGB(0, 0, 0)
     MinThumb.Size = UDim2.new(0, 6, 0, 6)
     MinThumb.BorderSizePixel = 0
-    MinThumb.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+    MinThumb.BackgroundColor3 = Color3.fromRGB(235,238,242)
     MinThumb.Parent = Drag
     RangeSliderManager.min_thumb = MinThumb
 
@@ -8735,7 +8942,7 @@ function ModuleManager:create_range_slider(settings: any)
     MaxThumb.BorderColor3 = Color3.fromRGB(0, 0, 0)
     MaxThumb.Size = UDim2.new(0, 6, 0, 6)
     MaxThumb.BorderSizePixel = 0
-    MaxThumb.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+    MaxThumb.BackgroundColor3 = Color3.fromRGB(235,238,242)
     MaxThumb.Parent = Drag
     RangeSliderManager.max_thumb = MaxThumb
 
@@ -8745,7 +8952,7 @@ function ModuleManager:create_range_slider(settings: any)
 
     local ValueDisplay = Instance.new('TextLabel')
     ValueDisplay.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-    ValueDisplay.TextColor3 = Color3.fromRGB(235, 235, 245)
+    ValueDisplay.TextColor3 = Color3.fromRGB(235,238,242)
     ValueDisplay.TextTransparency = 0.20000000298023224
     ValueDisplay.Text = string.format("%.3f, %.3f", RangeSliderManager.min_value, RangeSliderManager.max_value)
     ValueDisplay.Name = 'Value'
@@ -8757,7 +8964,7 @@ function ModuleManager:create_range_slider(settings: any)
     ValueDisplay.BorderSizePixel = 0
     ValueDisplay.BorderColor3 = Color3.fromRGB(0, 0, 0)
     ValueDisplay.TextSize = 10
-    ValueDisplay.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+    ValueDisplay.BackgroundColor3 = Color3.fromRGB(235,238,242)
     ValueDisplay.Parent = Slider
 
     function RangeSliderManager:update_positions(with_animation)
@@ -8938,7 +9145,7 @@ end
 					TextLabel.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal);
 					TextLabel.TextSize = 11;
 				end;
-				TextLabel.TextColor3 = Color3.fromRGB(235, 235, 245)
+				TextLabel.TextColor3 = Color3.fromRGB(235,238,242)
 				TextLabel.TextTransparency = 0.20000000298023224
 				TextLabel.Text = settings.title
 				TextLabel.Size = UDim2.new(0, 207, 0, 13)
@@ -8946,7 +9153,7 @@ end
 				TextLabel.TextXAlignment = Enum.TextXAlignment.Left
 				TextLabel.BorderSizePixel = 0
 				TextLabel.BorderColor3 = Color3.fromRGB(0, 0, 0)
-				TextLabel.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+				TextLabel.BackgroundColor3 = Color3.fromRGB(235,238,242)
 				TextLabel.Parent = Dropdown
 
 				local Box = Instance.new('Frame')
@@ -8958,7 +9165,7 @@ end
 				Box.Name = 'Box'
 				Box.Size = UDim2.new(0, 207, 0, 22)
 				Box.BorderSizePixel = 0
-				Box.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+				Box.BackgroundColor3 = Color3.fromRGB(184,190,198)
 				Box.Parent = TextLabel
 
 				local UICorner = Instance.new('UICorner')
@@ -8973,12 +9180,12 @@ end
 				Header.Name = 'Header'
 				Header.Size = UDim2.new(0, 207, 0, 22)
 				Header.BorderSizePixel = 0
-				Header.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+				Header.BackgroundColor3 = Color3.fromRGB(235,238,242)
 				Header.Parent = Box
 
 				local CurrentOption = Instance.new('TextLabel')
 				CurrentOption.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-				CurrentOption.TextColor3 = Color3.fromRGB(235, 235, 245)
+				CurrentOption.TextColor3 = Color3.fromRGB(235,238,242)
 				CurrentOption.TextTransparency = 0.20000000298023224
 				CurrentOption.Name = 'CurrentOption'
 				CurrentOption.Size = UDim2.new(0, 161, 0, 13)
@@ -8989,7 +9196,7 @@ end
 				CurrentOption.BorderSizePixel = 0
 				CurrentOption.BorderColor3 = Color3.fromRGB(0, 0, 0)
 				CurrentOption.TextSize = 10
-				CurrentOption.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+				CurrentOption.BackgroundColor3 = Color3.fromRGB(235,238,242)
 				CurrentOption.Parent = Header
 				local UIGradient = Instance.new('UIGradient')
 				UIGradient.Transparency = NumberSequence.new{
@@ -9007,7 +9214,7 @@ end
 					Enum.FontWeight.SemiBold
 				)
 				Arrow.TextSize = 10
-				Arrow.TextColor3 = Color3.fromRGB(235, 235, 245)
+				Arrow.TextColor3 = Color3.fromRGB(235,238,242)
 				Arrow.BackgroundTransparency = 1
 				Arrow.Size = UDim2.new(0, 10, 0, 10)
 				Arrow.Position = UDim2.new(0.91, 0, 0.5, 0)
@@ -9024,7 +9231,7 @@ end
 				Options.Size = UDim2.new(0, 207, 0, 0)
 				Options.BackgroundTransparency = 1
 				Options.Position = UDim2.new(0, 0, 1, 0)
-				Options.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+				Options.BackgroundColor3 = Color3.fromRGB(235,238,242)
 				Options.BorderColor3 = Color3.fromRGB(0, 0, 0)
 				Options.BorderSizePixel = 0
 				Options.CanvasSize = UDim2.new(0, 0, 0.5, 0)
@@ -9211,7 +9418,7 @@ end
 						Option.AnchorPoint = Vector2.new(0, 0.5)
 						Option.TextSize = 10
 						Option.Size = UDim2.new(0, 186, 0, 16)
-						Option.TextColor3 = Color3.fromRGB(235, 235, 245)
+						Option.TextColor3 = Color3.fromRGB(235,238,242)
 						Option.BorderColor3 = Color3.fromRGB(0, 0, 0)
 						Option.Text = (typeof(value) == "string" and value) or value.Name;
 						Option.AutoButtonColor = false
@@ -9221,7 +9428,7 @@ end
 						Option.Selectable = false
 						Option.Position = UDim2.new(0.04999988153576851, 0, 0.34210526943206787, 0)
 						Option.BorderSizePixel = 0
-						Option.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+						Option.BackgroundColor3 = Color3.fromRGB(235,238,242)
 						Option.Parent = Options
 
 						local UIGradient = Instance.new('UIGradient')
@@ -9311,8 +9518,8 @@ end
 				FeatureButton.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal);
 				FeatureButton.TextSize = 11;
 				FeatureButton.Size = UDim2.new(1, -35, 0, 16)
-				FeatureButton.BackgroundColor3 = Color3.fromRGB(22, 24, 32)
-				FeatureButton.TextColor3 = Color3.fromRGB(225, 225, 240)
+				FeatureButton.BackgroundColor3 = Color3.fromRGB(25,27,30)
+				FeatureButton.TextColor3 = Color3.fromRGB(224,228,234)
 				FeatureButton.Text = "    " .. settings.title or "    " .. "Feature"
 				FeatureButton.AutoButtonColor = false
 				FeatureButton.TextXAlignment = Enum.TextXAlignment.Left
@@ -9334,8 +9541,8 @@ end
 				local KeybindBox = Instance.new("TextLabel")
 				KeybindBox.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal);
 				KeybindBox.Size = UDim2.new(0, 15, 0, 15)
-				KeybindBox.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
-				KeybindBox.TextColor3 = Color3.fromRGB(235, 235, 245)
+				KeybindBox.BackgroundColor3 = Color3.fromRGB(184,190,198)
+				KeybindBox.TextColor3 = Color3.fromRGB(235,238,242)
 				KeybindBox.TextSize = 11
 				KeybindBox.BackgroundTransparency = 1
 				KeybindBox.LayoutOrder = 2;
@@ -9351,7 +9558,7 @@ end
 				CheckboxCorner.CornerRadius = UDim.new(0, 3)
 
 				local UIStroke = Instance.new("UIStroke", KeybindBox)
-				UIStroke.Color = Color3.fromRGB(139, 92, 246)
+				UIStroke.Color = Color3.fromRGB(184,190,198)
 				UIStroke.Thickness = 1
 				UIStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
@@ -9378,13 +9585,13 @@ end
 				if not settings.disablecheck then
 					local Checkbox = Instance.new("TextButton")
 					Checkbox.Size = UDim2.new(0, 15, 0, 15)
-					Checkbox.BackgroundColor3 = checked and Color3.fromRGB(139, 92, 246) or Color3.fromRGB(22, 24, 32)
+					Checkbox.BackgroundColor3 = checked and Color3.fromRGB(184,190,198) or Color3.fromRGB(25,27,30)
 					Checkbox.Text = ""
 					Checkbox.Parent = RightContainer
 					Checkbox.LayoutOrder = 1;
 
 					local UIStroke = Instance.new("UIStroke", Checkbox)
-					UIStroke.Color = Color3.fromRGB(139, 92, 246)
+					UIStroke.Color = Color3.fromRGB(184,190,198)
 					UIStroke.Thickness = 1
 					UIStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
@@ -9394,7 +9601,7 @@ end
 
 					local function toggleState()
 						checked = not checked
-						Checkbox.BackgroundColor3 = checked and Color3.fromRGB(139, 92, 246) or Color3.fromRGB(22, 24, 32)
+						Checkbox.BackgroundColor3 = checked and Color3.fromRGB(184,190,198) or Color3.fromRGB(25,27,30)
 						Library._config._flags[settings.flag].checked = checked
 						Config:save(game.GameId, Library._config)
 						if settings.callback then

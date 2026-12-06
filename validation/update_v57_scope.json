@@ -1,0 +1,106 @@
+{
+  "version": "V57_TESTE",
+  "modified_production_sources": [
+    "luau/core/ui.luau",
+    "luau/features/autoreceive.luau",
+    "luau/ui/sterling_settings.luau",
+    "luau/ui/winds_control_layout.luau",
+    "luau/ui/winds_original_menu.luau",
+    "luau/ui/winds_original_vendor.luau"
+  ],
+  "added_production_sources": [
+    "luau/features/receive_native.luau"
+  ],
+  "other_production_sources_unchanged": [
+    "luau/factories.luau",
+    "luau/feature_order.luau",
+    "luau/main.luau",
+    "luau/module_loader.luau",
+    "luau/runtime_bindings.luau",
+    "luau/sterling_main.luau",
+    "luau/core/config.luau",
+    "luau/core/env.luau",
+    "luau/core/floatbtn.luau",
+    "luau/core/hooks.luau",
+    "luau/core/inventory.luau",
+    "luau/core/items.luau",
+    "luau/core/knit.luau",
+    "luau/core/maid.luau",
+    "luau/core/roster.luau",
+    "luau/core/rotation.luau",
+    "luau/core/textwatch.luau",
+    "luau/core/util.luau",
+    "luau/features/airmovement.luau",
+    "luau/features/animations.luau",
+    "luau/features/attributes.luau",
+    "luau/features/autocorner.luau",
+    "luau/features/autoshiftlock.luau",
+    "luau/features/avatar.luau",
+    "luau/features/ball.luau",
+    "luau/features/ballesp.luau",
+    "luau/features/ballprediction.luau",
+    "luau/features/characterlines.luau",
+    "luau/features/configs.luau",
+    "luau/features/corner_trajectory.luau",
+    "luau/features/data.luau",
+    "luau/features/desync_rotation_guard.luau",
+    "luau/features/hitbox.luau",
+    "luau/features/jersey.luau",
+    "luau/features/jumpesp.luau",
+    "luau/features/lag_switch.luau",
+    "luau/features/maxserve.luau",
+    "luau/features/movement.luau",
+    "luau/features/playercard.luau",
+    "luau/features/protect.luau",
+    "luau/features/scoreeffect.luau",
+    "luau/features/spikesettings.luau",
+    "luau/features/spikesettings2.luau",
+    "luau/features/spikesettings2_ui.luau",
+    "luau/features/spins_engine.luau",
+    "luau/features/tsh_bar_lock.luau",
+    "luau/features/tsh_bar_lock_legit.luau",
+    "luau/features/tsh_bar_visual.luau",
+    "luau/features/uisettings.luau",
+    "luau/features/visuallevel.luau",
+    "luau/ui/mobile_device.luau",
+    "luau/ui/sterling_bindings.luau"
+  ],
+  "ui_palette_only": [
+    {
+      "file": "luau/ui/winds_original_vendor.luau",
+      "only_rgb_literals_changed": true,
+      "structure_sha256": "6b5a80467950f464a7f2033a6d9dc9e5b58caa18562f0390da2396ed5070ebd4"
+    },
+    {
+      "file": "luau/ui/winds_original_menu.luau",
+      "only_rgb_literals_changed": true,
+      "structure_sha256": "9fd38d247faca22623fc5752c648bca0391eb2c12a90839628a14b537c3291d4"
+    },
+    {
+      "file": "luau/ui/sterling_settings.luau",
+      "only_rgb_literals_changed": true,
+      "structure_sha256": "7669d1f09f22daff7bb2b248e3724ab6701fcfbfe01561a838f8922e6e38c4e2"
+    },
+    {
+      "file": "luau/core/ui.luau",
+      "only_rgb_literals_changed": true,
+      "structure_sha256": "73f579c9095f0ee43722defd4508f3eb5d1856350bdd0532af8b5fa1a0e95dd2"
+    }
+  ],
+  "removed_ui_options": [
+    "autoreceiverange",
+    "autoreceiveleadtime"
+  ],
+  "native_receive_action": "Set,false,false (unchanged)",
+  "native_hitbox_collision": "GetPartsInPart with current game receive geometry and actual ball parts",
+  "independent_receive_radius_or_lead_time": false,
+  "native_cooldown_and_server_constraints_preserved": true,
+  "team_fields": [
+    "LastHitTeam",
+    "LastHitter",
+    "LastHitTimestamp",
+    "ServedByTeam",
+    "BallTouched ServerId"
+  ],
+  "live_roblox_tested": false
+}

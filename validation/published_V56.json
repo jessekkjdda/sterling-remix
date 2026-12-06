@@ -1,0 +1,27 @@
+{
+  "repository": "jessekkjdda/sterling-remix",
+  "tested_commit": "f51806d245b96b7eeb4ecee6cda44b4022a75c05",
+  "tested_tree": "2d86b024c97ec5562416ed32904ff345f125028a",
+  "version": "V56_TESTE",
+  "source_files_verified": 76,
+  "public_urls": [
+    {
+      "file": "loader.lua",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
+      "status": 200,
+      "bytes": 1251,
+      "sha256": "f175925dee874c371d1dc2ec3c5427f1233c0d283acae46b57f1925a32bfc0d6"
+    },
+    {
+      "file": "remix.lua",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/remix.lua",
+      "status": 200,
+      "bytes": 452951,
+      "sha256": "70952eb385becb5f4632efbe4fd1cb9b617e910b6044184ea3853aec34b30f0f"
+    }
+  ],
+  "luau_files_compiled": 62,
+  "loader_checks": 48,
+  "features_modified": false,
+  "line_endings_normalized_to_lf": true
+}

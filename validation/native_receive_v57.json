@@ -1,0 +1,23 @@
+{
+  "version": "V57_TESTE",
+  "checks": 566,
+  "mismatches": 0,
+  "places": [
+    {
+      "place": "real",
+      "native_physics_sha256": "477d530c265f5c720a084641779468a1c19f3cf2d5dcba2a70c20afe5f077f47",
+      "native_hitbox_sha256": "fbbe93b6c9f96232ba420b1d8cc0403fb84e48eaeb1e0e317f3e1f672792c9b0",
+      "physics_functions_body_unchanged": true,
+      "client_hitbox_module_body_unchanged": true
+    },
+    {
+      "place": "download",
+      "native_physics_sha256": "fd338653067beecd21a61f9a298ff29ac1991aa2dcf08437872f4f8de9d272b9",
+      "native_hitbox_sha256": "9365f5b03670e84b92ea915dfae165819722dab61bc667220aa4a989d127bc35",
+      "physics_functions_body_unchanged": true,
+      "client_hitbox_module_body_unchanged": true
+    }
+  ],
+  "original_code_executed_in_isolated_fixtures": true,
+  "live_roblox_tested": false
+}

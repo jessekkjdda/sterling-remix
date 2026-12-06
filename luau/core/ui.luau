@@ -110,7 +110,7 @@ return function(runtime)
             return save(api.options, id, config, option)
         end
         function Group:AddColorPicker(id, config)
-            local option = state(id, config, config.default or runtime.Color3.fromRGB(96, 205, 255))
+            local option = state(id, config, config.default or runtime.Color3.fromRGB(184,190,198))
             local control = self.panel:CreateColorPicker({id = id, name = config.text or id, description = config.tip,
                 color = option.Value, callback = changed(option, config)})
             bind(option, config, control, true)

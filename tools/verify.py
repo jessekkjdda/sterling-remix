@@ -15,14 +15,20 @@ def main():
  loader=(ROOT/'loader.lua').read_text(encoding='utf-8')
  fixture=(ROOT/'tools/test_loader_template.txt').read_text(encoding='utf-8')
  test=ROOT/'tools/test_loader.luau';test.write_text(fixture.replace('-- INSERT_ACTUAL_LOADER_HERE',loader),encoding='utf-8',newline='\n')
- sources=sorted(ROOT.glob('luau/**/*.luau'))+[ROOT/'remix.lua',ROOT/'loader.lua',ROOT/'versions/V55.lua',test]
+ sources=sorted(ROOT.glob('luau/**/*.luau'))+[ROOT/'remix.lua',ROOT/'loader.lua']+sorted(ROOT.glob('versions/*.lua'))+sorted(ROOT.glob('tests/**/*.luau'))+[test]
  run([compiler,'--null',*sources])
  log=run([runner,test]);count=int(re.search(r'GITHUB_LOADER_CHECKS\s+(\d+)\s+MISMATCH\s+0',log)[1])
  (ROOT/'validation/loader.log').write_text(log,encoding='utf-8',newline='\n')
  meta=json.loads((ROOT/'release.json').read_text(encoding='utf-8'))
+ suites=[]
+ for name,marker in [('test_autoreceive_v57','AUTORECEIVE_V57_CHECKS'),('test_receive_geometry_v57','RECEIVE_GEOMETRY_V57_CHECKS'),('test_ui_clicks_v57','WINDS_CLICKS_V57_CHECKS')]:
+  output=run([runner,ROOT/'tests'/(name+'.luau')])
+  checked=int(re.search(marker+r'\s+(\d+)\s+MISMATCH\s+0',output)[1])
+  suites.append({'name':name,'checks':checked,'mismatches':0})
+  (ROOT/'validation'/(name+'.log')).write_text(output,encoding='utf-8',newline='\n')
  report={'passed':True,'version':meta['version'],'compiled':[str(p.relative_to(ROOT)).replace('\\','/') for p in sources],
- 'compiled_count':len(sources),'loader_checks':count,'mismatches':0,'bundle_matches_source':True,'bundle_sha256':meta['sha256'],
+ 'compiled_count':len(sources),'loader_checks':count,'feature_suites':suites,'feature_checks':sum(item['checks'] for item in suites),'mismatches':0,'bundle_matches_source':True,'bundle_sha256':meta['sha256'],
  'historical_checks':meta['historical_luau_checks'],'historical_checks_rerun':False,'live_roblox_execution':False,'public_url_verified':False}
  (ROOT/'validation/github_package.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8',newline='\n')
- print(json.dumps({'passed':True,'compiled':len(sources),'loader_checks':count,'bundle_sha256':meta['sha256']}))
+ print(json.dumps({'passed':True,'compiled':len(sources),'loader_checks':count,'feature_checks':sum(item['checks'] for item in suites),'bundle_sha256':meta['sha256']}))
 if __name__=='__main__':main()

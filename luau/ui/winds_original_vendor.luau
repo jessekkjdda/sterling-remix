@@ -434,12 +434,12 @@ UIListLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 UIListLayout.Padding = UDim.new(0, 12)
 UIListLayout.Parent = NotificationContainer
 
-local BG_CARD   = Color3.fromRGB(18, 18, 24)
-local STROKE    = Color3.fromRGB(50, 45, 65)
-local TEXT_MAIN = Color3.fromRGB(235, 235, 245)
-local TEXT_SUB  = Color3.fromRGB(160, 160, 180)
-local ACCENT_PRIMARY = Color3.fromRGB(139, 92, 246)
-local ACCENT_GLOW = Color3.fromRGB(167, 139, 250)
+local BG_CARD   = Color3.fromRGB(20,21,23)
+local STROKE    = Color3.fromRGB(58,62,68)
+local TEXT_MAIN = Color3.fromRGB(235,238,242)
+local TEXT_SUB  = Color3.fromRGB(158,164,172)
+local ACCENT_PRIMARY = Color3.fromRGB(184,190,198)
+local ACCENT_GLOW = Color3.fromRGB(219,224,230)
 
 function Library.SendNotification(settings)
 	local Notification = Instance.new("Frame")
@@ -584,7 +584,7 @@ function Library:create_ui()
 	Container.BorderColor3 = Color3.fromRGB(0, 0, 0)
 	Container.AnchorPoint = Vector2.new(0.5, 0.5)
 	Container.Name = 'Container'
-	Container.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
+	Container.BackgroundColor3 = Color3.fromRGB(13,14,16)
 	Container.Position = UDim2.new(0.5, 0, 0.5, 0)
 	Container.Size = UDim2.new(0, 0, 0, 0)
 	Container.Active = true
@@ -601,7 +601,7 @@ function Library:create_ui()
 	Handler.BorderColor3 = Color3.fromRGB(0, 0, 0)
 	Handler.Size = UDim2.new(0, 698, 0, 479)
 	Handler.BorderSizePixel = 0
-	Handler.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+	Handler.BackgroundColor3 = Color3.fromRGB(235,238,242)
 	Handler.Parent = Container
 
 	local SearchContainer = Instance.new("Frame")
@@ -609,7 +609,7 @@ function Library:create_ui()
 	SearchContainer.Size = UDim2.new(0, 240, 0, 34)
 	SearchContainer.Position = UDim2.new(0, 165, 0, 12)
 	SearchContainer.AnchorPoint = Vector2.new(0, 0)
-	SearchContainer.BackgroundColor3 = Color3.fromRGB(22,24,32)
+	SearchContainer.BackgroundColor3 = Color3.fromRGB(25,27,30)
 	SearchContainer.BackgroundTransparency = 0.1
 	SearchContainer.BorderSizePixel = 0
 	SearchContainer.Parent = Handler
@@ -619,7 +619,7 @@ function Library:create_ui()
 	SearchCorner.Parent = SearchContainer
 
 	local SearchStroke = Instance.new("UIStroke")
-	SearchStroke.Color = Color3.fromRGB(38,42,58)
+	SearchStroke.Color = Color3.fromRGB(49,53,59)
 	SearchStroke.Transparency = 0.5
 	SearchStroke.Parent = SearchContainer
 
@@ -627,7 +627,7 @@ function Library:create_ui()
 	SearchIcon.Size = UDim2.new(0, 18, 0, 18)
 	SearchIcon.Position = UDim2.new(0, 8, 0.5, 0)
 	SearchIcon.AnchorPoint = Vector2.new(0, 0.5)
-	SearchIcon.ImageColor3 = Color3.fromRGB(139, 92, 246)
+	SearchIcon.ImageColor3 = Color3.fromRGB(184,190,198)
 	SearchIcon.BackgroundTransparency = 1
 	SearchIcon.Image = "rbxassetid://117707949657765"
 	SearchIcon.Parent = SearchContainer
@@ -641,7 +641,7 @@ function Library:create_ui()
 	SearchBox.TextTransparency = 0
 	SearchBox.PlaceholderText = "Search Functions.."
 	SearchBox.PlaceholderColor3 = Color3.fromRGB(140,140,140)
-	SearchBox.TextColor3 = Color3.fromRGB(235,235,245)
+	SearchBox.TextColor3 = Color3.fromRGB(235,238,242)
 	SearchBox.FontFace = Font.new(
 		"rbxasset://fonts/families/GothamSSm.json",
 		Enum.FontWeight.Regular
@@ -681,7 +681,7 @@ function Library:create_ui()
 	Tabs.BackgroundTransparency = 1
 	Tabs.Position = UDim2.new(0.026097271591424942, 0, 0.16, 0)
 	Tabs.BorderColor3 = Color3.fromRGB(0, 0, 0)
-	Tabs.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+	Tabs.BackgroundColor3 = Color3.fromRGB(235,238,242)
 	Tabs.BorderSizePixel = 0
 	Tabs.CanvasSize = UDim2.new(0, 0, 0.5, 0)
 	Tabs.Parent = Handler
@@ -690,7 +690,7 @@ function Library:create_ui()
 	Divider.Name = "Divider"
 	Divider.BackgroundTransparency = 0.5
 	Divider.BorderSizePixel = 0
-	Divider.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+	Divider.BackgroundColor3 = Color3.fromRGB(184,190,198)
 
 	Divider.Position = UDim2.new(0.03, 0, 0.125, 0)
 	Divider.Size = UDim2.new(0, 650, 0, 1)
@@ -709,7 +709,7 @@ function Library:create_ui()
 	Divider.Name = "Divider"
 	Divider.BackgroundTransparency = 0.5
 	Divider.BorderSizePixel = 0
-	Divider.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+	Divider.BackgroundColor3 = Color3.fromRGB(184,190,198)
 
 	Divider.Position = UDim2.new(0, 0, 0.12, 0)
 	Divider.Size = UDim2.new(0, 150, 0, 1)
@@ -732,7 +732,7 @@ function Library:create_ui()
 
 	local ClientName = Instance.new('TextLabel')
 	ClientName.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-	ClientName.TextColor3 = Color3.fromRGB(139, 92, 246)
+	ClientName.TextColor3 = Color3.fromRGB(184,190,198)
 	ClientName.TextTransparency = 0.20000000298023224
 	ClientName.Text = 'sterling remix'
 	ClientName.Name = 'ClientName'
@@ -744,14 +744,14 @@ function Library:create_ui()
 	ClientName.BorderSizePixel = 0
 	ClientName.BorderColor3 = Color3.fromRGB(0, 0, 0)
 	ClientName.TextSize = 15
-	ClientName.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+	ClientName.BackgroundColor3 = Color3.fromRGB(235,238,242)
 	ClientName.Parent = Handler
 
 	local UIGradient = Instance.new("UIGradient")
 	UIGradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(139, 92, 246)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(184,190,198)),
 		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(0, 0, 0)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(139, 92, 246))
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(184,190,198))
 	})
 	UIGradient.Offset = Vector2.new(-1, 0)
 	UIGradient.Parent = ClientName
@@ -777,7 +777,7 @@ function Library:create_ui()
 	Pin.BorderColor3 = Color3.fromRGB(0, 0, 0)
 	Pin.Size = UDim2.new(0, 2, 0, 16)
 	Pin.BorderSizePixel = 0
-	Pin.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+	Pin.BackgroundColor3 = Color3.fromRGB(184,190,198)
 	Pin.Parent = Handler
 	Pin.Visible = false
 
@@ -795,7 +795,7 @@ function Library:create_ui()
 	Icon.Name = 'Icon'
 	Icon.Size = UDim2.new(0, 25, 0, 25)
 	Icon.BorderSizePixel = 0
-	Icon.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+	Icon.BackgroundColor3 = Color3.fromRGB(235,238,242)
 	Icon.Parent = Handler
 
 	local frame_size = 32
@@ -832,7 +832,7 @@ function Library:create_ui()
 	Minimize.Size = UDim2.new(0, 24, 0, 24)
 	Minimize.BorderSizePixel = 0
 	Minimize.TextSize = 14
-	Minimize.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+	Minimize.BackgroundColor3 = Color3.fromRGB(235,238,242)
 	Minimize.Parent = Handler
 
 	local PlayerSection = Instance.new("Frame")
@@ -840,7 +840,7 @@ function Library:create_ui()
 	PlayerSection.Size = UDim2.new(0, 140, 0, 40)
 	PlayerSection.AnchorPoint = Vector2.new(0, 1)
 	PlayerSection.Position = UDim2.new(0, 14, 1, -14)
-	PlayerSection.BackgroundColor3 = Color3.fromRGB(22,24,32)
+	PlayerSection.BackgroundColor3 = Color3.fromRGB(25,27,30)
 	PlayerSection.BackgroundTransparency = 0.05
 	PlayerSection.BorderSizePixel = 0
 	PlayerSection.Parent = Handler
@@ -889,7 +889,7 @@ function Library:create_ui()
 		Enum.FontWeight.SemiBold
 	)
 	Username.TextSize = 13
-	Username.TextColor3 = Color3.fromRGB(235, 235, 245)
+	Username.TextColor3 = Color3.fromRGB(235,238,242)
 	Username.Parent = TextHolder
 
 	local Role = Instance.new("TextLabel")
@@ -915,7 +915,7 @@ function Library:create_ui()
 	StatsCapsule.Size = UDim2.new(0, 150, 0, 32)
 	StatsCapsule.AnchorPoint = Vector2.new(1, 0)
 	StatsCapsule.Position = UDim2.new(1, -14, 0, 13)
-	StatsCapsule.BackgroundColor3 = Color3.fromRGB(22,24,32)
+	StatsCapsule.BackgroundColor3 = Color3.fromRGB(25,27,30)
 	StatsCapsule.BackgroundTransparency = 0.05
 	StatsCapsule.BorderSizePixel = 0
 	StatsCapsule.Parent = Handler
@@ -1097,7 +1097,7 @@ function Library:create_ui()
 
 					TweenService:Create(object.TextLabel, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 						TextTransparency = 0.2,
-						TextColor3 = Color3.fromRGB(139, 92, 246)
+						TextColor3 = Color3.fromRGB(184,190,198)
 					}):Play()
 
 					TweenService:Create(object.TextLabel.UIGradient, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
@@ -1106,7 +1106,7 @@ function Library:create_ui()
 
 					TweenService:Create(object.Icon, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 						ImageTransparency = 0.2,
-						ImageColor3 = Color3.fromRGB(139, 92, 246)
+						ImageColor3 = Color3.fromRGB(184,190,198)
 					}):Play()
 				end
 
@@ -1120,7 +1120,7 @@ function Library:create_ui()
 
 				TweenService:Create(object.TextLabel, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					TextTransparency = 0.35,
-					TextColor3 = Color3.fromRGB(235, 235, 245)
+					TextColor3 = Color3.fromRGB(235,238,242)
 				}):Play()
 
 				TweenService:Create(object.TextLabel.UIGradient, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
@@ -1129,7 +1129,7 @@ function Library:create_ui()
 
 				TweenService:Create(object.Icon, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					ImageTransparency = 0.4,
-					ImageColor3 = Color3.fromRGB(235, 235, 245)
+					ImageColor3 = Color3.fromRGB(235,238,242)
 				}):Play()
 			end
 		end
@@ -1172,7 +1172,7 @@ function Library:create_ui()
 		Tab.Size = UDim2.new(0, 129, 0, 38)
 		Tab.BorderSizePixel = 0
 		Tab.TextSize = 14
-		Tab.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+		Tab.BackgroundColor3 = Color3.fromRGB(23,25,28)
 		Tab.Parent = Tabs
 		Tab.LayoutOrder = self._tab
 
@@ -1182,7 +1182,7 @@ function Library:create_ui()
 
 		local TextLabel = Instance.new('TextLabel')
 		TextLabel.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-		TextLabel.TextColor3 = Color3.fromRGB(235, 235, 245)
+		TextLabel.TextColor3 = Color3.fromRGB(235,238,242)
 		TextLabel.TextTransparency = 0.35
 		TextLabel.Text = title
 		TextLabel.Size = UDim2.new(0, font_size.X, 0, 16)
@@ -1193,13 +1193,13 @@ function Library:create_ui()
 		TextLabel.BorderSizePixel = 0
 		TextLabel.BorderColor3 = Color3.fromRGB(0, 0, 0)
 		TextLabel.TextSize = 13
-		TextLabel.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+		TextLabel.BackgroundColor3 = Color3.fromRGB(235,238,242)
 		TextLabel.Parent = Tab
 
 		local UIGradient = Instance.new('UIGradient')
 		UIGradient.Color = ColorSequence.new{
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(235, 235, 245)),
-			ColorSequenceKeypoint.new(0.7, Color3.fromRGB(140, 150, 180)),
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(235,238,242)),
+			ColorSequenceKeypoint.new(0.7, Color3.fromRGB(163,170,180)),
 			ColorSequenceKeypoint.new(1, Color3.fromRGB(58, 58, 58))
 		}
 		UIGradient.Parent = TextLabel
@@ -1215,7 +1215,7 @@ function Library:create_ui()
 		Icon.Image = icon
 		Icon.Size = UDim2.new(0, 12, 0, 12)
 		Icon.BorderSizePixel = 0
-		Icon.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+		Icon.BackgroundColor3 = Color3.fromRGB(235,238,242)
 		Icon.Parent = Tab
 
 		local LeftSection = Instance.new('ScrollingFrame')
@@ -1229,7 +1229,7 @@ function Library:create_ui()
 		LeftSection.BackgroundTransparency = 1
 		LeftSection.Position = UDim2.new(0.23, 0, 0.16, 0)
 		LeftSection.BorderColor3 = Color3.fromRGB(0, 0, 0)
-		LeftSection.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+		LeftSection.BackgroundColor3 = Color3.fromRGB(235,238,242)
 		LeftSection.BorderSizePixel = 0
 		LeftSection.CanvasSize = UDim2.new(0, 0, 0.5, 0)
 		LeftSection.Visible = false
@@ -1256,7 +1256,7 @@ function Library:create_ui()
 		RightSection.BackgroundTransparency = 1
 		RightSection.Position = UDim2.new(0.6, 0, 0.16, 0)
 		RightSection.BorderColor3 = Color3.fromRGB(0, 0, 0)
-		RightSection.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+		RightSection.BackgroundColor3 = Color3.fromRGB(235,238,242)
 		RightSection.BorderSizePixel = 0
 		RightSection.CanvasSize = UDim2.new(0, 0, 0.5, 0)
 		RightSection.Visible = false
@@ -1308,7 +1308,7 @@ function Library:create_ui()
 			Module.Name = 'Module'
 			Module.Size = UDim2.new(1, -8, 0, 93)
 			Module.BorderSizePixel = 0
-			Module.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+			Module.BackgroundColor3 = Color3.fromRGB(20,21,23)
 			Module.Parent = settings.section
 
 			local UIListLayout = Instance.new('UIListLayout')
@@ -1320,7 +1320,7 @@ function Library:create_ui()
 			UICorner.Parent = Module
 
 			local UIStroke = Instance.new('UIStroke')
-			UIStroke.Color = Color3.fromRGB(38, 42, 58)
+			UIStroke.Color = Color3.fromRGB(49,53,59)
 			UIStroke.Transparency = 0.5
 			UIStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 			UIStroke.Parent = Module
@@ -1336,7 +1336,7 @@ function Library:create_ui()
 			Header.Size = UDim2.new(1, 0, 0, 93)
 			Header.BorderSizePixel = 0
 			Header.TextSize = 14
-			Header.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+			Header.BackgroundColor3 = Color3.fromRGB(235,238,242)
 			Header.Parent = Module
 
 			table.insert(Library._all_modules, {
@@ -1345,9 +1345,9 @@ function Library:create_ui()
 			})
 
 			local Icon = Instance.new('ImageLabel')
-			Icon.ImageColor3 = Color3.fromRGB(152, 181, 255)
+			Icon.ImageColor3 = Color3.fromRGB(195,202,212)
 			Icon.ScaleType = Enum.ScaleType.Fit
-			Icon.BorderColor3 = Color3.fromRGB(139, 92, 246)
+			Icon.BorderColor3 = Color3.fromRGB(184,190,198)
 			Icon.AnchorPoint = Vector2.new(0, 0.5)
 			Icon.Image = 'rbxassetid://79095934438045'
 			Icon.BackgroundTransparency = 1
@@ -1355,13 +1355,13 @@ function Library:create_ui()
 			Icon.Name = 'Icon'
 			Icon.Size = UDim2.new(0, 15, 0, 15)
 			Icon.BorderSizePixel = 0
-			Icon.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+			Icon.BackgroundColor3 = Color3.fromRGB(235,238,242)
 			Icon.Parent = Header
 			Icon.Visible = false
 
 			local ModuleName = Instance.new('TextLabel')
 			ModuleName.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-			ModuleName.TextColor3 = Color3.fromRGB(139, 92, 246)
+			ModuleName.TextColor3 = Color3.fromRGB(184,190,198)
 			ModuleName.TextTransparency = 0.20000000298023224
 			if not settings.rich then
 				ModuleName.Text = settings.title or "Skibidi"
@@ -1378,12 +1378,12 @@ function Library:create_ui()
 			ModuleName.BorderSizePixel = 0
 			ModuleName.BorderColor3 = Color3.fromRGB(0, 0, 0)
 			ModuleName.TextSize = 13
-			ModuleName.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+			ModuleName.BackgroundColor3 = Color3.fromRGB(235,238,242)
 			ModuleName.Parent = Header
 
 			local Description = Instance.new('TextLabel')
 			Description.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-			Description.TextColor3 = Color3.fromRGB(139, 92, 246)
+			Description.TextColor3 = Color3.fromRGB(184,190,198)
 			Description.TextTransparency = 0.699999988079071
 			Description.Text = settings.description
 			Description.Name = 'Description'
@@ -1395,7 +1395,7 @@ function Library:create_ui()
 			Description.BorderSizePixel = 0
 			Description.BorderColor3 = Color3.fromRGB(0, 0, 0)
 			Description.TextSize = 10
-			Description.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+			Description.BackgroundColor3 = Color3.fromRGB(235,238,242)
 			Description.Parent = Header
 
 			local Toggle = Instance.new('Frame')
@@ -1434,7 +1434,7 @@ function Library:create_ui()
 			Keybind.BorderColor3 = Color3.fromRGB(0, 0, 0)
 			Keybind.Size = UDim2.new(0, 33, 0, 15)
 			Keybind.BorderSizePixel = 0
-			Keybind.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+			Keybind.BackgroundColor3 = Color3.fromRGB(184,190,198)
 			Keybind.Parent = Header
 
 			local UICorner = Instance.new('UICorner')
@@ -1443,7 +1443,7 @@ function Library:create_ui()
 
 			local TextLabel = Instance.new('TextLabel')
 			TextLabel.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-			TextLabel.TextColor3 = Color3.fromRGB(209, 222, 255)
+			TextLabel.TextColor3 = Color3.fromRGB(223,228,235)
 			TextLabel.BorderColor3 = Color3.fromRGB(0, 0, 0)
 			TextLabel.Text = 'None'
 			TextLabel.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -1453,7 +1453,7 @@ function Library:create_ui()
 			TextLabel.Position = UDim2.new(0.5, 0, 0.5, 0)
 			TextLabel.BorderSizePixel = 0
 			TextLabel.TextSize = 10
-			TextLabel.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+			TextLabel.BackgroundColor3 = Color3.fromRGB(235,238,242)
 			TextLabel.Parent = Keybind
 
 			local Divider = Instance.new('Frame')
@@ -1464,7 +1464,7 @@ function Library:create_ui()
 			Divider.Name = 'Divider'
 			Divider.Size = UDim2.new(0, 241, 0, 1)
 			Divider.BorderSizePixel = 0
-			Divider.BackgroundColor3 = Color3.fromRGB(38, 42, 58)
+			Divider.BackgroundColor3 = Color3.fromRGB(49,53,59)
 			Divider.Parent = Header
 
 			local Divider = Instance.new('Frame')
@@ -1475,7 +1475,7 @@ function Library:create_ui()
 			Divider.Name = 'Divider'
 			Divider.Size = UDim2.new(0, 241, 0, 1)
 			Divider.BorderSizePixel = 0
-			Divider.BackgroundColor3 = Color3.fromRGB(38, 42, 58)
+			Divider.BackgroundColor3 = Color3.fromRGB(49,53,59)
 			Divider.Parent = Header
 
 			local Options = Instance.new('Frame')
@@ -1485,7 +1485,7 @@ function Library:create_ui()
 			Options.BorderColor3 = Color3.fromRGB(0, 0, 0)
 			Options.Size = UDim2.new(1, 0, 0, 8)
 			Options.BorderSizePixel = 0
-			Options.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+			Options.BackgroundColor3 = Color3.fromRGB(235,238,242)
 			Options.Parent = Module
 
 			local UIPadding = Instance.new('UIPadding')
@@ -1507,7 +1507,7 @@ function Library:create_ui()
 					}):Play()
 
 					TweenService:Create(Toggle, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-						BackgroundColor3 = Color3.fromRGB(99, 102, 241)
+						BackgroundColor3 = Color3.fromRGB(161,168,178)
 					}):Play()
 
 					TweenService:Create(Circle, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
@@ -1579,7 +1579,7 @@ function Library:create_ui()
 				ModuleManager._state = true
 				settings.callback(ModuleManager._state)
 
-				Toggle.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+				Toggle.BackgroundColor3 = Color3.fromRGB(184,190,198)
 				Circle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				Circle.Position = UDim2.new(1, -11, 0.5, 0)
 			end
@@ -1681,7 +1681,7 @@ function Library:create_ui()
 				Options.Size = UDim2.new(1, -8, 0, self._size)
 
 				local Paragraph = Instance.new('Frame')
-				Paragraph.BackgroundColor3 = Color3.fromRGB(22, 24, 32)
+				Paragraph.BackgroundColor3 = Color3.fromRGB(25,27,30)
 				Paragraph.BackgroundTransparency = 0.1
 				Paragraph.Size = UDim2.new(1, -16, 0, 30)
 				Paragraph.BorderSizePixel = 0
@@ -1696,7 +1696,7 @@ function Library:create_ui()
 
 				local Title = Instance.new('TextLabel')
 				Title.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-				Title.TextColor3 = Color3.fromRGB(225, 225, 240)
+				Title.TextColor3 = Color3.fromRGB(224,228,234)
 				Title.Text = settings.title or "Title"
 				Title.Size = UDim2.new(1, -10, 0, 20)
 				Title.Position = UDim2.new(0, 5, 0, 5)
@@ -1730,13 +1730,13 @@ function Library:create_ui()
 
 				ownedConnect(Paragraph.MouseEnter,function()
 					TweenService:Create(Paragraph, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-						BackgroundColor3 = Color3.fromRGB(42, 50, 66)
+						BackgroundColor3 = Color3.fromRGB(63,69,77)
 					}):Play()
 				end)
 
 				ownedConnect(Paragraph.MouseLeave,function()
 					TweenService:Create(Paragraph, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-						BackgroundColor3 = Color3.fromRGB(22, 24, 32)
+						BackgroundColor3 = Color3.fromRGB(25,27,30)
 					}):Play()
 				end)
 
@@ -1761,7 +1761,7 @@ function Library:create_ui()
 				Options.Size = UDim2.new(1, -8, 0, self._size)
 
 				local TextFrame = Instance.new('Frame')
-				TextFrame.BackgroundColor3 = Color3.fromRGB(22, 24, 32)
+				TextFrame.BackgroundColor3 = Color3.fromRGB(25,27,30)
 				TextFrame.BackgroundTransparency = 0.1
 				TextFrame.Size = UDim2.new(0, 207, 0, settings.CustomYSize)
 				TextFrame.BorderSizePixel = 0
@@ -1797,13 +1797,13 @@ function Library:create_ui()
 
 				ownedConnect(TextFrame.MouseEnter,function()
 					TweenService:Create(TextFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-						BackgroundColor3 = Color3.fromRGB(42, 50, 66)
+						BackgroundColor3 = Color3.fromRGB(63,69,77)
 					}):Play()
 				end)
 
 				ownedConnect(TextFrame.MouseLeave,function()
 					TweenService:Create(TextFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-						BackgroundColor3 = Color3.fromRGB(22, 24, 32)
+						BackgroundColor3 = Color3.fromRGB(25,27,30)
 					}):Play()
 				end)
 
@@ -1839,7 +1839,7 @@ function Library:create_ui()
 
 				local Label = Instance.new('TextLabel')
 				Label.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-				Label.TextColor3 = Color3.fromRGB(235, 235, 245)
+				Label.TextColor3 = Color3.fromRGB(235,238,242)
 				Label.TextTransparency = 0.2
 				Label.Text = settings.title or "Enter text"
 				Label.Size = UDim2.new(0, 207, 0, 13)
@@ -1854,7 +1854,7 @@ function Library:create_ui()
 
 				local Textbox = Instance.new('TextBox')
 				Textbox.FontFace = Font.new('rbxasset://fonts/families/SourceSansPro.json', Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-				Textbox.TextColor3 = Color3.fromRGB(235, 235, 245)
+				Textbox.TextColor3 = Color3.fromRGB(235,238,242)
 				Textbox.BorderColor3 = Color3.fromRGB(0, 0, 0)
 				Textbox.PlaceholderText = settings.placeholder or "Enter text..."
 				Textbox.Text = Library._config._flags[settings.flag] or ""
@@ -1862,7 +1862,7 @@ function Library:create_ui()
 				Textbox.Size = UDim2.new(0, 207, 0, 15)
 				Textbox.BorderSizePixel = 0
 				Textbox.TextSize = 10
-				Textbox.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+				Textbox.BackgroundColor3 = Color3.fromRGB(184,190,198)
 				Textbox.BackgroundTransparency = 0.9
 				Textbox.ClearTextOnFocus = false
 				Textbox.Parent = Options
@@ -1928,7 +1928,7 @@ function Library:create_ui()
 					TitleLabel.FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
 					TitleLabel.TextSize = 11
 				end
-				TitleLabel.TextColor3 = Color3.fromRGB(235, 235, 245)
+				TitleLabel.TextColor3 = Color3.fromRGB(235,238,242)
 				TitleLabel.TextTransparency = 0.2
 				TitleLabel.Text = settings.title or "Skibidi"
 				TitleLabel.Size = UDim2.new(0, 142, 0, 13)
@@ -1943,7 +1943,7 @@ function Library:create_ui()
 				KeybindBox.Size = UDim2.fromOffset(14, 14)
 				KeybindBox.Position = UDim2.new(1, -35, 0.5, 0)
 				KeybindBox.AnchorPoint = Vector2.new(0, 0.5)
-				KeybindBox.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+				KeybindBox.BackgroundColor3 = Color3.fromRGB(184,190,198)
 				KeybindBox.BorderSizePixel = 0
 				KeybindBox.Parent = Checkbox
 
@@ -1972,7 +1972,7 @@ function Library:create_ui()
 				Box.Name = "Box"
 				Box.Size = UDim2.new(0, 15, 0, 15)
 				Box.BorderSizePixel = 0
-				Box.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+				Box.BackgroundColor3 = Color3.fromRGB(184,190,198)
 				Box.Parent = Checkbox
 
 				local BoxCorner = Instance.new("UICorner")
@@ -1986,7 +1986,7 @@ function Library:create_ui()
 				Fill.BorderColor3 = Color3.fromRGB(0, 0, 0)
 				Fill.Name = "Fill"
 				Fill.BorderSizePixel = 0
-				Fill.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+				Fill.BackgroundColor3 = Color3.fromRGB(184,190,198)
 				Fill.Parent = Box
 
 				local FillCorner = Instance.new("UICorner")
@@ -2107,7 +2107,7 @@ function Library:create_ui()
 				if settings and settings.showtopic then
 					local TextLabel = Instance.new('TextLabel')
 					TextLabel.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-					TextLabel.TextColor3 = Color3.fromRGB(235, 235, 245)
+					TextLabel.TextColor3 = Color3.fromRGB(235,238,242)
 					TextLabel.TextTransparency = 0
 					TextLabel.Text = settings.title
 					TextLabel.Size = UDim2.new(0, 153, 0, 13)
@@ -2118,7 +2118,7 @@ function Library:create_ui()
 					TextLabel.AnchorPoint = Vector2.new(0.5,0.5)
 					TextLabel.BorderColor3 = Color3.fromRGB(0, 0, 0)
 					TextLabel.TextSize = 11
-					TextLabel.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+					TextLabel.BackgroundColor3 = Color3.fromRGB(235,238,242)
 					TextLabel.ZIndex = 3;
 					TextLabel.TextStrokeTransparency = 0;
 					TextLabel.Parent = OuterFrame
@@ -2128,7 +2128,7 @@ function Library:create_ui()
 
 					local Divider = Instance.new('Frame')
 					Divider.Size = UDim2.new(1, 0, 0, dividerHeight)
-					Divider.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+					Divider.BackgroundColor3 = Color3.fromRGB(235,238,242)
 					Divider.BorderSizePixel = 0
 					Divider.Name = 'Divider'
 					Divider.Parent = OuterFrame
@@ -2138,8 +2138,8 @@ function Library:create_ui()
 					local Gradient = Instance.new('UIGradient')
 					Gradient.Parent = Divider
 					Gradient.Color = ColorSequence.new({
-						ColorSequenceKeypoint.new(0, Color3.fromRGB(235, 235, 245)),
-						ColorSequenceKeypoint.new(0.5, Color3.fromRGB(235, 235, 245)),
+						ColorSequenceKeypoint.new(0, Color3.fromRGB(235,238,242)),
+						ColorSequenceKeypoint.new(0.5, Color3.fromRGB(235,238,242)),
 						ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255, 0))
 					})
 					Gradient.Transparency = NumberSequence.new({
@@ -2199,7 +2199,7 @@ function Library:create_ui()
 					TextLabel.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
 					TextLabel.TextSize = 11;
 				end;
-				TextLabel.TextColor3 = Color3.fromRGB(235, 235, 245)
+				TextLabel.TextColor3 = Color3.fromRGB(235,238,242)
 				TextLabel.TextTransparency = 0.20000000298023224
 				TextLabel.Text = settings.title
 				TextLabel.Size = UDim2.new(0, 153, 0, 13)
@@ -2208,7 +2208,7 @@ function Library:create_ui()
 				TextLabel.TextXAlignment = Enum.TextXAlignment.Left
 				TextLabel.BorderSizePixel = 0
 				TextLabel.BorderColor3 = Color3.fromRGB(0, 0, 0)
-				TextLabel.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+				TextLabel.BackgroundColor3 = Color3.fromRGB(235,238,242)
 				TextLabel.Parent = Slider
 
 				local Drag = Instance.new('Frame')
@@ -2219,7 +2219,7 @@ function Library:create_ui()
 				Drag.Name = 'Drag'
 				Drag.Size = UDim2.new(0, 207, 0, 4)
 				Drag.BorderSizePixel = 0
-				Drag.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+				Drag.BackgroundColor3 = Color3.fromRGB(184,190,198)
 				Drag.Parent = Slider
 
 				local UICorner = Instance.new('UICorner')
@@ -2234,7 +2234,7 @@ function Library:create_ui()
 				Fill.Name = 'Fill'
 				Fill.Size = UDim2.new(0, 103, 0, 4)
 				Fill.BorderSizePixel = 0
-				Fill.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+				Fill.BackgroundColor3 = Color3.fromRGB(184,190,198)
 				Fill.Parent = Drag
 
 				local UICorner = Instance.new('UICorner')
@@ -2243,8 +2243,8 @@ function Library:create_ui()
 
 				local UIGradient = Instance.new('UIGradient')
 				UIGradient.Color = ColorSequence.new{
-					ColorSequenceKeypoint.new(0, Color3.fromRGB(167, 139, 250)),
-					ColorSequenceKeypoint.new(1, Color3.fromRGB(109, 40, 217))
+					ColorSequenceKeypoint.new(0, Color3.fromRGB(219,224,230)),
+					ColorSequenceKeypoint.new(1, Color3.fromRGB(122,129,138))
 				}
 				UIGradient.Parent = Fill
 
@@ -2255,7 +2255,7 @@ function Library:create_ui()
 				Circle.BorderColor3 = Color3.fromRGB(0, 0, 0)
 				Circle.Size = UDim2.new(0, 6, 0, 6)
 				Circle.BorderSizePixel = 0
-				Circle.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+				Circle.BackgroundColor3 = Color3.fromRGB(235,238,242)
 				Circle.Parent = Fill
 
 				local UICorner = Instance.new('UICorner')
@@ -2264,7 +2264,7 @@ function Library:create_ui()
 
 				local Value = Instance.new('TextLabel')
 				Value.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-				Value.TextColor3 = Color3.fromRGB(235, 235, 245)
+				Value.TextColor3 = Color3.fromRGB(235,238,242)
 				Value.TextTransparency = 0.20000000298023224
 				Value.Text = '50'
 				Value.Name = 'Value'
@@ -2276,7 +2276,7 @@ function Library:create_ui()
 				Value.BorderSizePixel = 0
 				Value.BorderColor3 = Color3.fromRGB(0, 0, 0)
 				Value.TextSize = 10
-				Value.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+				Value.BackgroundColor3 = Color3.fromRGB(235,238,242)
 				Value.Parent = Slider
 
 				function SliderManager:set_percentage(percentage: number)
@@ -2395,7 +2395,7 @@ function ModuleManager:create_range_slider(settings: any)
         TextLabel.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
         TextLabel.TextSize = 11;
     end;
-    TextLabel.TextColor3 = Color3.fromRGB(235, 235, 245)
+    TextLabel.TextColor3 = Color3.fromRGB(235,238,242)
     TextLabel.TextTransparency = 0.20000000298023224
     TextLabel.Text = settings.title
     TextLabel.Size = UDim2.new(0, 153, 0, 13)
@@ -2404,7 +2404,7 @@ function ModuleManager:create_range_slider(settings: any)
     TextLabel.TextXAlignment = Enum.TextXAlignment.Left
     TextLabel.BorderSizePixel = 0
     TextLabel.BorderColor3 = Color3.fromRGB(0, 0, 0)
-    TextLabel.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+    TextLabel.BackgroundColor3 = Color3.fromRGB(235,238,242)
     TextLabel.Parent = Slider
 
     local Drag = Instance.new('Frame')
@@ -2415,7 +2415,7 @@ function ModuleManager:create_range_slider(settings: any)
     Drag.Name = 'Drag'
     Drag.Size = UDim2.new(0, 207, 0, 4)
     Drag.BorderSizePixel = 0
-    Drag.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+    Drag.BackgroundColor3 = Color3.fromRGB(184,190,198)
     Drag.Parent = Slider
     RangeSliderManager.drag = Drag
 
@@ -2431,7 +2431,7 @@ function ModuleManager:create_range_slider(settings: any)
     Fill.Name = 'Fill'
     Fill.Size = UDim2.new(0, 0, 0, 4)
     Fill.BorderSizePixel = 0
-    Fill.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+    Fill.BackgroundColor3 = Color3.fromRGB(184,190,198)
     Fill.Parent = Drag
     RangeSliderManager.fill = Fill
 
@@ -2441,8 +2441,8 @@ function ModuleManager:create_range_slider(settings: any)
 
     local UIGradient = Instance.new('UIGradient')
     UIGradient.Color = ColorSequence.new{
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(167, 139, 250)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(109, 40, 217))
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(219,224,230)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(122,129,138))
     }
     UIGradient.Parent = Fill
 
@@ -2453,7 +2453,7 @@ function ModuleManager:create_range_slider(settings: any)
     MinThumb.BorderColor3 = Color3.fromRGB(0, 0, 0)
     MinThumb.Size = UDim2.new(0, 6, 0, 6)
     MinThumb.BorderSizePixel = 0
-    MinThumb.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+    MinThumb.BackgroundColor3 = Color3.fromRGB(235,238,242)
     MinThumb.Parent = Drag
     RangeSliderManager.min_thumb = MinThumb
 
@@ -2468,7 +2468,7 @@ function ModuleManager:create_range_slider(settings: any)
     MaxThumb.BorderColor3 = Color3.fromRGB(0, 0, 0)
     MaxThumb.Size = UDim2.new(0, 6, 0, 6)
     MaxThumb.BorderSizePixel = 0
-    MaxThumb.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+    MaxThumb.BackgroundColor3 = Color3.fromRGB(235,238,242)
     MaxThumb.Parent = Drag
     RangeSliderManager.max_thumb = MaxThumb
 
@@ -2478,7 +2478,7 @@ function ModuleManager:create_range_slider(settings: any)
 
     local ValueDisplay = Instance.new('TextLabel')
     ValueDisplay.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-    ValueDisplay.TextColor3 = Color3.fromRGB(235, 235, 245)
+    ValueDisplay.TextColor3 = Color3.fromRGB(235,238,242)
     ValueDisplay.TextTransparency = 0.20000000298023224
     ValueDisplay.Text = string.format("%.3f, %.3f", RangeSliderManager.min_value, RangeSliderManager.max_value)
     ValueDisplay.Name = 'Value'
@@ -2490,7 +2490,7 @@ function ModuleManager:create_range_slider(settings: any)
     ValueDisplay.BorderSizePixel = 0
     ValueDisplay.BorderColor3 = Color3.fromRGB(0, 0, 0)
     ValueDisplay.TextSize = 10
-    ValueDisplay.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+    ValueDisplay.BackgroundColor3 = Color3.fromRGB(235,238,242)
     ValueDisplay.Parent = Slider
 
     function RangeSliderManager:update_positions(with_animation)
@@ -2671,7 +2671,7 @@ end
 					TextLabel.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal);
 					TextLabel.TextSize = 11;
 				end;
-				TextLabel.TextColor3 = Color3.fromRGB(235, 235, 245)
+				TextLabel.TextColor3 = Color3.fromRGB(235,238,242)
 				TextLabel.TextTransparency = 0.20000000298023224
 				TextLabel.Text = settings.title
 				TextLabel.Size = UDim2.new(0, 207, 0, 13)
@@ -2679,7 +2679,7 @@ end
 				TextLabel.TextXAlignment = Enum.TextXAlignment.Left
 				TextLabel.BorderSizePixel = 0
 				TextLabel.BorderColor3 = Color3.fromRGB(0, 0, 0)
-				TextLabel.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+				TextLabel.BackgroundColor3 = Color3.fromRGB(235,238,242)
 				TextLabel.Parent = Dropdown
 
 				local Box = Instance.new('Frame')
@@ -2691,7 +2691,7 @@ end
 				Box.Name = 'Box'
 				Box.Size = UDim2.new(0, 207, 0, 22)
 				Box.BorderSizePixel = 0
-				Box.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
+				Box.BackgroundColor3 = Color3.fromRGB(184,190,198)
 				Box.Parent = TextLabel
 
 				local UICorner = Instance.new('UICorner')
@@ -2706,12 +2706,12 @@ end
 				Header.Name = 'Header'
 				Header.Size = UDim2.new(0, 207, 0, 22)
 				Header.BorderSizePixel = 0
-				Header.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+				Header.BackgroundColor3 = Color3.fromRGB(235,238,242)
 				Header.Parent = Box
 
 				local CurrentOption = Instance.new('TextLabel')
 				CurrentOption.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-				CurrentOption.TextColor3 = Color3.fromRGB(235, 235, 245)
+				CurrentOption.TextColor3 = Color3.fromRGB(235,238,242)
 				CurrentOption.TextTransparency = 0.20000000298023224
 				CurrentOption.Name = 'CurrentOption'
 				CurrentOption.Size = UDim2.new(0, 161, 0, 13)
@@ -2722,7 +2722,7 @@ end
 				CurrentOption.BorderSizePixel = 0
 				CurrentOption.BorderColor3 = Color3.fromRGB(0, 0, 0)
 				CurrentOption.TextSize = 10
-				CurrentOption.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+				CurrentOption.BackgroundColor3 = Color3.fromRGB(235,238,242)
 				CurrentOption.Parent = Header
 				local UIGradient = Instance.new('UIGradient')
 				UIGradient.Transparency = NumberSequence.new{
@@ -2740,7 +2740,7 @@ end
 					Enum.FontWeight.SemiBold
 				)
 				Arrow.TextSize = 10
-				Arrow.TextColor3 = Color3.fromRGB(235, 235, 245)
+				Arrow.TextColor3 = Color3.fromRGB(235,238,242)
 				Arrow.BackgroundTransparency = 1
 				Arrow.Size = UDim2.new(0, 10, 0, 10)
 				Arrow.Position = UDim2.new(0.91, 0, 0.5, 0)
@@ -2757,7 +2757,7 @@ end
 				Options.Size = UDim2.new(0, 207, 0, 0)
 				Options.BackgroundTransparency = 1
 				Options.Position = UDim2.new(0, 0, 1, 0)
-				Options.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+				Options.BackgroundColor3 = Color3.fromRGB(235,238,242)
 				Options.BorderColor3 = Color3.fromRGB(0, 0, 0)
 				Options.BorderSizePixel = 0
 				Options.CanvasSize = UDim2.new(0, 0, 0.5, 0)
@@ -2944,7 +2944,7 @@ end
 						Option.AnchorPoint = Vector2.new(0, 0.5)
 						Option.TextSize = 10
 						Option.Size = UDim2.new(0, 186, 0, 16)
-						Option.TextColor3 = Color3.fromRGB(235, 235, 245)
+						Option.TextColor3 = Color3.fromRGB(235,238,242)
 						Option.BorderColor3 = Color3.fromRGB(0, 0, 0)
 						Option.Text = (typeof(value) == "string" and value) or value.Name;
 						Option.AutoButtonColor = false
@@ -2954,7 +2954,7 @@ end
 						Option.Selectable = false
 						Option.Position = UDim2.new(0.04999988153576851, 0, 0.34210526943206787, 0)
 						Option.BorderSizePixel = 0
-						Option.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+						Option.BackgroundColor3 = Color3.fromRGB(235,238,242)
 						Option.Parent = Options
 
 						local UIGradient = Instance.new('UIGradient')
@@ -3044,8 +3044,8 @@ end
 				FeatureButton.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal);
 				FeatureButton.TextSize = 11;
 				FeatureButton.Size = UDim2.new(1, -35, 0, 16)
-				FeatureButton.BackgroundColor3 = Color3.fromRGB(22, 24, 32)
-				FeatureButton.TextColor3 = Color3.fromRGB(225, 225, 240)
+				FeatureButton.BackgroundColor3 = Color3.fromRGB(25,27,30)
+				FeatureButton.TextColor3 = Color3.fromRGB(224,228,234)
 				FeatureButton.Text = "    " .. settings.title or "    " .. "Feature"
 				FeatureButton.AutoButtonColor = false
 				FeatureButton.TextXAlignment = Enum.TextXAlignment.Left
@@ -3067,8 +3067,8 @@ end
 				local KeybindBox = Instance.new("TextLabel")
 				KeybindBox.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal);
 				KeybindBox.Size = UDim2.new(0, 15, 0, 15)
-				KeybindBox.BackgroundColor3 = Color3.fromRGB(139, 92, 246)
-				KeybindBox.TextColor3 = Color3.fromRGB(235, 235, 245)
+				KeybindBox.BackgroundColor3 = Color3.fromRGB(184,190,198)
+				KeybindBox.TextColor3 = Color3.fromRGB(235,238,242)
 				KeybindBox.TextSize = 11
 				KeybindBox.BackgroundTransparency = 1
 				KeybindBox.LayoutOrder = 2;
@@ -3084,7 +3084,7 @@ end
 				CheckboxCorner.CornerRadius = UDim.new(0, 3)
 
 				local UIStroke = Instance.new("UIStroke", KeybindBox)
-				UIStroke.Color = Color3.fromRGB(139, 92, 246)
+				UIStroke.Color = Color3.fromRGB(184,190,198)
 				UIStroke.Thickness = 1
 				UIStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
@@ -3111,13 +3111,13 @@ end
 				if not settings.disablecheck then
 					local Checkbox = Instance.new("TextButton")
 					Checkbox.Size = UDim2.new(0, 15, 0, 15)
-					Checkbox.BackgroundColor3 = checked and Color3.fromRGB(139, 92, 246) or Color3.fromRGB(22, 24, 32)
+					Checkbox.BackgroundColor3 = checked and Color3.fromRGB(184,190,198) or Color3.fromRGB(25,27,30)
 					Checkbox.Text = ""
 					Checkbox.Parent = RightContainer
 					Checkbox.LayoutOrder = 1;
 
 					local UIStroke = Instance.new("UIStroke", Checkbox)
-					UIStroke.Color = Color3.fromRGB(139, 92, 246)
+					UIStroke.Color = Color3.fromRGB(184,190,198)
 					UIStroke.Thickness = 1
 					UIStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
@@ -3127,7 +3127,7 @@ end
 
 					local function toggleState()
 						checked = not checked
-						Checkbox.BackgroundColor3 = checked and Color3.fromRGB(139, 92, 246) or Color3.fromRGB(22, 24, 32)
+						Checkbox.BackgroundColor3 = checked and Color3.fromRGB(184,190,198) or Color3.fromRGB(25,27,30)
 						Library._config._flags[settings.flag].checked = checked
 						Config:save(game.GameId, Library._config)
 						if settings.callback then

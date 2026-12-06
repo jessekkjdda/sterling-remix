@@ -1,86 +1,150 @@
--- Initializer 608; helpers 1306-1317 and 5686.
+-- Hitbox-driven receive. The game owns the receive animation, cooldown and Interact call.
+local createNative=require('./receive_native')
 return function(runtime)
     return function(context)
         local services,ui,player=context.S,context.ui,context.LP
-        local workspace,run=services.Workspace,services.RunService
+        local storage,run,collection=services.ReplicatedStorage,services.RunService,services.CollectionService
+        local native=createNative(runtime)(context)
+        local enabled,stepping,warned,generation=false,false,false,0
+        local entries,hits={},{};local serial=0;local hitConnection
+        local maid=context.Maid.new()
         ui.registerNotify('autoreceive','Auto Receive')
-        local state={enabled=false,radius=20,leadTime=.3,nearRadius=7,rearmDelta=30,cooldown=.35,lastFire=0}
-        local balls={};local maid=context.Maid.new()
-        local function part(ball) return ball.PrimaryPart or ball:FindFirstChildWhichIsA('BasePart',true) end
-        local function track(ball)
-            if balls[ball] or not ball:IsA('Model') or not ball.Name:match('^CLIENT_BALL_%d+$') then return end
-            balls[ball]={part=nil,pos=nil,t=0,vel=runtime.Vector3.zero,handled=false}
-        end
-        local function reset() for _,entry in pairs(balls) do entry.handled=false end end
+        local function notify(message) ui.notify(message,5,'autoreceive') end
         local function grounded(character)
             local hum=character and character:FindFirstChildOfClass('Humanoid')
-            if not hum then return false end
-            local current=hum:GetState()
-            if current==runtime.Enum.HumanoidStateType.Jumping or current==runtime.Enum.HumanoidStateType.Freefall or hum.Jump then return false end
+            if not hum or hum.Health<=0 or hum.Jump then return false end
+            local state=hum:GetState()
             return hum.FloorMaterial~=runtime.Enum.Material.Air
+                and state~=runtime.Enum.HumanoidStateType.Jumping and state~=runtime.Enum.HumanoidStateType.Freefall
         end
-        local function receive()
-            local move=context.knit.remote('BallService','RE','DoMove')
-            local emotes=context.knit.remote('AnimationService','RE','StopAllEmotes')
-            local fire=context.env.firesignal
-            if not fire then return false end
-            if move then fire(move.OnClientEvent,'Set',false,false) end
-            if emotes then fire(emotes.OnClientEvent) end
-            return true
-        end
-        local function step()
-            if not state.enabled or next(balls)==nil then return end
-            local character=player.Character
-            local root=character and character:FindFirstChild('HumanoidRootPart')
-            if not root then return end
-            if not grounded(character) then reset();return end
-            local now=runtime.os.clock();local position=root.Position;local ready
-            for ball,entry in pairs(balls) do
-                local current=entry.part
-                if not current or not current.Parent then current=part(ball);entry.part=current;entry.pos=nil end
-                if current then
-                    local pos=current.Position;local difference=position-pos;local distance=difference.Magnitude;local velocity=entry.vel
-                    if entry.pos then
-                        local dt=now-entry.t
-                        if dt>.0005 then
-                            velocity=(pos-entry.pos)/dt
-                            if (velocity-entry.vel).Magnitude>state.rearmDelta then entry.handled=false end
-                        end
-                    end
-                    entry.pos=pos;entry.t=now;entry.vel=velocity
-                    local closing=distance>.01 and velocity:Dot(difference/distance) or 0
-                    if distance>state.radius then entry.handled=false
-                    else
-                        if closing < -2 then entry.handled=false end
-                        if not entry.handled and (distance<=state.nearRadius or closing>1 and distance/closing<=state.leadTime) then
-                            ready=ready or {};ready[#ready+1]=entry
-                        end
-                    end
+        local function collect()
+            local balls,seen={},{}
+            -- The native controller tags a ball before parenting/naming it. Sampling its
+            -- live collection also catches spawns renamed after Workspace.ChildAdded.
+            for _,ball in ipairs(collection:GetTagged('Ball')) do
+                if ball:IsA('Model') and ball.Parent and ball.Name:match('^CLIENT_BALL_%d+$') then
+                    balls[#balls+1]=ball;seen[ball]=true
+                    if not entries[ball] then entries[ball]={handled=false,id=ball:GetAttribute('ServerId')} end
                 end
             end
-            if not ready or now-state.lastFire<state.cooldown then return end
-            if receive() then
-                state.lastFire=runtime.os.clock()
-                for _,entry in ipairs(ready) do entry.handled=true end
+            for ball,entry in pairs(entries) do
+                if not seen[ball] then
+                    if entry.id~=nil then hits[entry.id]=nil end
+                    entries[ball]=nil
+                end
+            end
+            return balls
+        end
+        local function hit(ball,count)
+            local id=ball:GetAttribute('ServerId');local event=id~=nil and hits[id] or nil
+            -- LastHitTeam is the game's authoritative rally field. It is global,
+            -- so only apply it directly when exactly one native ball is present.
+            if count==1 then
+                local team=storage:GetAttribute('LastHitTeam')
+                local hitter=storage:GetAttribute('LastHitter')
+                local timestamp=storage:GetAttribute('LastHitTimestamp')
+                if type(team)=='string' and team~='' then
+                    local actor=type(hitter)=='string' and services.Players:FindFirstChild(hitter) or nil
+                    -- Attribute replication is not atomic. Wait if the hitter and team
+                    -- describe different teams instead of acting on a stale enemy flag.
+                    if actor and actor.Team and actor.Team.Name~=team then return nil end
+                    if event and event.pending then
+                        if team==event.team and hitter==event.hitter then event.pending=false
+                        elseif event.team==player.Team.Name then return event.team,event.serial,event.hitter end
+                    end
+                    if event and timestamp==event.observedStamp and hitter~=event.hitter then
+                        return event.team,event.serial,event.hitter
+                    end
+                    return team,timestamp,hitter
+                end
+                local serving=storage:GetAttribute('ServedByTeam')
+                if type(serving)=='string' and serving~='' then
+                    return serving,timestamp,storage:GetAttribute('ServedByPlayer')
+                end
+                if event then return event.team,event.serial,event.hitter end
+                return nil
+            end
+            -- Multiple balls must be associated with the actual BallTouched ServerId;
+            -- never copy another ball's global team attribute onto them.
+            if event then return event.team,event.serial,event.hitter end
+            return nil
+        end
+        local function touched(hitter,ballId)
+            if ballId==nil then return end
+            serial+=1
+            local team,name
+            local ok=pcall(function()
+                if hitter and hitter:IsA('Player') then team=hitter.Team;name=hitter.Name end
+            end)
+            hits[ballId]={team=ok and team and team.Name or nil,hitter=name,serial=serial,observedStamp=storage:GetAttribute('LastHitTimestamp'),pending=true}
+        end
+        local function bindHits()
+            if hitConnection and hitConnection.Connected then return end
+            local remote=context.knit.remote('BallService','RE','BallTouched')
+            if remote and remote.Parent and remote.OnClientEvent then
+                hitConnection=remote.OnClientEvent:Connect(touched);maid:Give(hitConnection)
             end
         end
-        local function stop() state.enabled=false;maid:Clean();table.clear(balls) end
+        local function receive()
+            local remote=context.knit.remote('BallService','RE','DoMove')
+            local fire=context.env.firesignal
+            if not remote or not remote.Parent or type(fire)~='function' then return false end
+            -- IsAlreadyHit=false and IgnoreServer=false preserve the native server send.
+            fire(remote.OnClientEvent,native.move,false,false)
+            local emotes=context.knit.remote('AnimationService','RE','StopAllEmotes')
+            if emotes and emotes.Parent then pcall(fire,emotes.OnClientEvent) end
+            return true
+        end
+        local function frame()
+            local cycle=generation;bindHits()
+            local character,team=player.Character,player.Team
+            if not team or not grounded(character) then return end
+            if storage:GetAttribute('IsBallInPlay')==false then return end
+            local balls=collect();if #balls==0 then return end
+            if not native.ready(character) or not enabled or cycle~=generation then return end
+            local contacts=native.contacts(character,balls)
+            if not contacts or not enabled or cycle~=generation then return end
+            local inside={};for _,ball in ipairs(contacts) do inside[ball]=true end
+            for _,ball in ipairs(balls) do
+                local entry=entries[ball]
+                local lastTeam,stamp,lastHitter=hit(ball,#balls)
+                local id=ball:GetAttribute('ServerId')
+                if entry.id~=id or entry.team~=lastTeam or entry.stamp~=stamp or entry.hitter~=lastHitter then
+                    entry.id=id;entry.team=lastTeam;entry.stamp=stamp;entry.hitter=lastHitter;entry.handled=false
+                end
+                if not inside[ball] then entry.handled=false
+                elseif lastTeam==nil or lastTeam==team.Name or lastHitter==player.Name then
+                    -- An ambiguous/own ball in the same volume could be selected first by
+                    -- the game's native query. Do not start an action that might hit it.
+                    return
+                end
+            end
+            -- One native action selects the first contact, not every ball in the volume.
+            local target=contacts[1];local entry=target and entries[target]
+            if not entry or entry.handled or not enabled or cycle~=generation or not native.canInteract(target) then return end
+            if receive() then entry.handled=true end
+        end
+        local function step()
+            if not enabled or stepping then return end
+            stepping=true;local ok,message=pcall(frame);stepping=false
+            if not ok and not warned and enabled then warned=true;notify('Auto Receive: '..tostring(message)) end
+        end
+        local function reset() generation+=1;table.clear(entries);table.clear(hits);native.close() end
+        local function stop()
+            enabled=false;generation+=1;maid:Clean();hitConnection=nil;reset()
+        end
         local function start()
-            if state.enabled then return end
-            state.enabled=true;state.lastFire=0
-            for _,child in ipairs(workspace:GetChildren()) do track(child) end
-            maid:Give(workspace.ChildAdded:Connect(track))
-            maid:Give(workspace.ChildRemoved:Connect(function(ball) balls[ball]=nil end))
+            if enabled then return end
+            enabled=true;generation+=1;warned=false
+            bindHits()
             maid:Give(player.CharacterAdded:Connect(reset))
             maid:Give(run.Heartbeat:Connect(step))
-            if not context.env.firesignal then ui.notify('Your executor has no firesignal, so Auto Receive cannot fire.',5,'autoreceive') end
+            if type(context.env.firesignal)~='function' then notify('Your executor has no firesignal, so Auto Receive cannot fire.') end
         end
         context.maid:Give(stop)
         local group=ui.group('Main','Auto Receive','Left')
-        local toggle=group:AddToggle('autoreceive',{text='Auto Receive',tip='Receive the ball automatically when you are grounded and it is about to reach you',default=false,
+        local toggle=group:AddToggle('autoreceive',{text='Auto Receive',tip='Receive opposing-team balls when they enter the current hitbox',default=false,
             callback=function(value) if value then start() else stop() end end})
-        group:AddSlider('autoreceiverange',{text='Receive Range',tip='Only balls inside this distance (studs) are considered',default=20,min=3,max=50,step=1,callback=function(value) state.radius=value end})
-        group:AddSlider('autoreceiveleadtime',{text='Receive Lead Time',tip='Seconds before arrival to receive. Raise if slow balls are late, lower if you receive too early',default=.3,min=.1,max=.8,step=.01,suffix='s',callback=function(value) state.leadTime=value end})
         group:AddKeybind('autoreceivekey',{text='Toggle key',tip='Press to switch Auto Receive on or off',default='X',callback=function()
             toggle:SetValue(not toggle.Value);ui.notify('Auto Receive '..(toggle.Value and 'ON' or 'OFF'),2,'autoreceive')
         end})
