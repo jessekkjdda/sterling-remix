@@ -1,7 +1,7 @@
 {
-  "version": "V57_TESTE",
+  "version": "V58_TESTE",
   "channel": "test",
-  "previous_version": "V56_TESTE",
+  "previous_version": "V57_TESTE",
   "loader_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
   "entrypoint": "remix.lua",
   "modules": [
@@ -65,9 +65,9 @@
     "luau/features/corner_trajectory.luau",
     "luau/features/receive_native.luau"
   ],
-  "bundle_header": "-- sterling remix V57 TESTE | Native hitbox Auto Receive, opponent ownership, chrome gray UI. Auto Corner remains experimental.",
-  "sha256": "7b18b2dee968476b856a968d84f9bed11e3f82b00e2f8d09908126d9261bb0be",
+  "bundle_header": "-- sterling remix V58 TESTE | Native-speed TSH Bar Lock, reduced turn loss, smooth ground drain and standing-jump protection. Live validation pending.",
+  "sha256": "9145f1353faf537d9cdc15932856dbbe87a1e187f34899bea5975f6848918615",
   "historical_luau_checks": 17304,
   "historical_validation": "validation/V56_original.json",
-  "release_date": "2026-12-06"
+  "release_date": "2026-12-07"
 }

@@ -1,0 +1,84 @@
+{
+  "version": "V58_TESTE",
+  "passed": true,
+  "luau_version": "0.748",
+  "compiled_files": 80,
+  "loader_checks": 48,
+  "public_feature_suites": [
+    {
+      "name": "test_autoreceive_v57",
+      "checks": 94,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_geometry_v57",
+      "checks": 17,
+      "mismatches": 0
+    },
+    {
+      "name": "test_ui_clicks_v57",
+      "checks": 2024,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_charge_v58",
+      "checks": 51,
+      "mismatches": 0
+    }
+  ],
+  "public_feature_checks": 2186,
+  "private_native_suites": [
+    {
+      "name": "test_tsh_v58",
+      "checks": 352,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_edges_v58",
+      "checks": 116,
+      "mismatches": 0
+    },
+    {
+      "name": "test_serve_send_v58",
+      "checks": 60,
+      "mismatches": 0
+    }
+  ],
+  "private_native_checks": 528,
+  "original_places_used": [
+    "real",
+    "download"
+  ],
+  "native_controller_spring_move_bodies_unchanged": true,
+  "tested_rates": [
+    30,
+    60,
+    144,
+    240
+  ],
+  "heartbeat_and_render_orders": [
+    "native-first",
+    "native-last"
+  ],
+  "modified_production_sources": [
+    "luau/features/spikesettings.luau",
+    "luau/features/tsh_bar_lock.luau"
+  ],
+  "unchanged_production_modules": 57,
+  "legit_unchanged": true,
+  "independent_visual_simulation_connected": false,
+  "policy": {
+    "charge": "native metadata spring and actual velocity divided by WalkSpeed",
+    "turn_target_fraction": 0.95,
+    "turn_window_seconds": 0.3,
+    "ground_stop_grace_seconds": 0.12,
+    "ground_drain_spring_speed": 20,
+    "air": "native observed spring charge; no artificial gain",
+    "output_owner": "native spring, HUD and sender"
+  },
+  "bundle_sha256": "9145f1353faf537d9cdc15932856dbbe87a1e187f34899bea5975f6848918615",
+  "live_roblox_execution": false,
+  "public_url_verified": false,
+  "scope": "Current public verifier plus private fixtures using original native bodies; no live Roblox session.",
+  "total_behavior_checks": 2762
+}

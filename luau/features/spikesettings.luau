@@ -1,6 +1,5 @@
 -- Initializer 588; helpers 1153-1169 and 5552-5566. V42 adds scoped TSH bar control.
 local createTshBarLock=require('./tsh_bar_lock')
-local createTshBarVisual=require('./tsh_bar_visual')
 local createTshBarLegit=require('./tsh_bar_lock_legit')
 return function(runtime)
     return function(context)
@@ -9,7 +8,6 @@ return function(runtime)
         ui.registerNotify('spikesettings','Spike Settings')
         local state={redirect=false,silent=false,sanju=false,maxcharge=false}
         local tshBarLock=createTshBarLock(runtime)(context)
-        local tshBarVisual=createTshBarVisual(runtime)(context)
         local tshBarLegit=createTshBarLegit(runtime)(context)
         local target,targetUntil,removeHook,float=nil,0,nil,nil
         local physics;local ballList={};local busy=false
@@ -172,16 +170,16 @@ return function(runtime)
         group:AddKeybind('newspikebind',{text='Silent Spike bind',default='R',callback=silentSpike})
         group:AddToggle('sanju',{text='Sanju Tilt',tip='Sanju tilt effect',callback=function(value) state.sanju=value;updateHook() end})
         -- Keep the saved ID so V41 profiles continue to restore the renamed toggle.
-        group:AddToggle('maxcharge',{text='TSH Bar Lock',tip='Keep TSH internally charged with the original visual bar animation; normal charge during serve, automatic resume after serve',callback=function(value)
+        group:AddToggle('maxcharge',{text='TSH Bar Lock',tip='Native charge speed, reduced turn loss, smooth ground drain and brief stop-to-jump protection; HUD follows real charge',callback=function(value)
             if value then
                 tshBarLegit.SetEnabled(false)
                 local other=ui.toggles.maxchargelegit;if other and other.Value then other:SetValue(false) end
             end
-            state.maxcharge=value;tshBarLock.SetEnabled(value);tshBarVisual.SetEnabled(value)
+            state.maxcharge=value;tshBarLock.SetEnabled(value)
         end})
         group:AddToggle('maxchargelegit',{text='TSH Bar Lock Legit',tip='Smooth native charge, small direction loss and gradual air gain above 75%; native serving. Separate mode.',callback=function(value)
             if value then
-                tshBarLock.SetEnabled(false);tshBarVisual.SetEnabled(false)
+                tshBarLock.SetEnabled(false)
                 local other=ui.toggles.maxcharge;if other and other.Value then other:SetValue(false) end
             end
             tshBarLegit.SetEnabled(value)

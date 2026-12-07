@@ -1,5 +1,17 @@
 # Atualizações
 
+## V58_TESTE — 2026-12-07
+
+- TSH Bar Lock normal carrega pela curva e pelos parâmetros nativos do TSH, conforme o movimento real.
+- Viradas de direção ou do personagem causam uma perda pequena: por uma janela curta, o alvo fica em 95% da carga real observada, suavizado pela própria mola, com proteção contra perdas repetidas no mesmo frame.
+- Ao permanecer parado no chão, a carga real e o HUD descarregam rapidamente pela mola nativa, sem zerar o valor usado pela batida em um único frame.
+- Uma tolerância de 120 ms na parada protege a transição para um salto parado. Intenção de pulo, estado do Humanoid e sinais nativos antecipam a proteção; uma tecla de pulo que nunca produz salto não segura a carga indefinidamente.
+- No ar é preservada a regra nativa de manter a carga já alcançada. Não há ganho aéreo artificial neste modo.
+- A barra visual usa diretamente a carga real do jogo; o módulo de simulação visual independente deixa de ser conectado ao modo normal.
+- Saque, cooldown e envio da batida usam os caminhos nativos. Trocas de fase do saque não reinicializam o especial inteiro.
+- TSH Bar Lock Legit e os demais módulos de produção preservados. O ID salvo `maxcharge` permanece compatível.
+- Validação ao vivo em Roblox/Delta continua pendente.
+
 ## V57_TESTE — 2026-12-06
 
 - Auto Receive passa a consultar a colisão da hitbox nativa do Set existente, usando o tamanho e a pose atuais do jogo.

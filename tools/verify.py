@@ -21,7 +21,7 @@ def main():
  (ROOT/'validation/loader.log').write_text(log,encoding='utf-8',newline='\n')
  meta=json.loads((ROOT/'release.json').read_text(encoding='utf-8'))
  suites=[]
- for name,marker in [('test_autoreceive_v57','AUTORECEIVE_V57_CHECKS'),('test_receive_geometry_v57','RECEIVE_GEOMETRY_V57_CHECKS'),('test_ui_clicks_v57','WINDS_CLICKS_V57_CHECKS')]:
+ for name,marker in [('test_autoreceive_v57','AUTORECEIVE_V57_CHECKS'),('test_receive_geometry_v57','RECEIVE_GEOMETRY_V57_CHECKS'),('test_ui_clicks_v57','WINDS_CLICKS_V57_CHECKS'),('test_tsh_charge_v58','TSH_CHARGE_V58_CHECKS')]:
   output=run([runner,ROOT/'tests'/(name+'.luau')])
   checked=int(re.search(marker+r'\s+(\d+)\s+MISMATCH\s+0',output)[1])
   suites.append({'name':name,'checks':checked,'mismatches':0})

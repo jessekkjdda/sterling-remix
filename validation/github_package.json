@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V57_TESTE",
+  "version": "V58_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -65,6 +65,7 @@
     "loader.lua",
     "versions/V55.lua",
     "versions/V56_TESTE.lua",
+    "versions/V57_TESTE.lua",
     "tests/support/receive_fixture.luau",
     "tests/support/test_async_fixture.luau",
     "tests/support/test_black_fixture.luau",
@@ -75,12 +76,14 @@
     "tests/support/test_physics_fixture.luau",
     "tests/support/test_winds_fixture.luau",
     "tests/support/test_winds_original_fixture.luau",
+    "tests/support/tsh_fixture.luau",
     "tests/test_autoreceive_v57.luau",
     "tests/test_receive_geometry_v57.luau",
+    "tests/test_tsh_charge_v58.luau",
     "tests/test_ui_clicks_v57.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 77,
+  "compiled_count": 80,
   "loader_checks": 48,
   "feature_suites": [
     {
@@ -97,12 +100,17 @@
       "name": "test_ui_clicks_v57",
       "checks": 2024,
       "mismatches": 0
+    },
+    {
+      "name": "test_tsh_charge_v58",
+      "checks": 51,
+      "mismatches": 0
     }
   ],
-  "feature_checks": 2135,
+  "feature_checks": 2186,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "7b18b2dee968476b856a968d84f9bed11e3f82b00e2f8d09908126d9261bb0be",
+  "bundle_sha256": "9145f1353faf537d9cdc15932856dbbe87a1e187f34899bea5975f6848918615",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

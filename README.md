@@ -9,10 +9,15 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/jessekkjdda/sterling-
 Use sempre esse mesmo comando. Quando uma atualização for publicada, a próxima execução
 carregará o novo `remix.lua`. Uma sessão que já está aberta continua com o código que carregou.
 
-A versão atual é **V57_TESTE**. O Auto Receive usa a hitbox nativa e a expansão configurada,
-sem sliders próprios de range ou lead time, e considera apenas toques adversários.
-A UI mantém sua estrutura, com cores em cinza cromado. Veja `CHANGELOG.md`.
-O Auto Corner permanece experimental e inalterado da V56. As versões anteriores estão em `versions/`.
+A versão atual é **V58_TESTE**, com o novo TSH Bar Lock normal.
+Ele carrega na velocidade nativa, perde pouco nas viradas e descarrega suavemente ao
+permanecer parado no chão. Uma tolerância curta protege a transição de parada para salto;
+o HUD acompanha a carga real. O modo Legit conserva o comportamento anterior.
+Veja `CHANGELOG.md` e `validation/tsh_v58.json` para escopo e testes.
+
+Auto Receive, UI cinza cromada e Auto Corner experimental permanecem como na V57.
+As versões anteriores estão em `versions/`. O estado da publicação fica separado em
+`validation/published.json`, com a verificação dos arquivos públicos após cada atualização.
 
 ## Estrutura
 

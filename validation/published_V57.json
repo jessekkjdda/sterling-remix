@@ -1,0 +1,41 @@
+{
+  "version": "V57_TESTE",
+  "status": "verified",
+  "repository": "jessekkjdda/sterling-remix",
+  "tested_commit": "1bd1204089e902ab95c6b0be9b411229883e95f5",
+  "tested_tree": "75748dbe10dd8f1fa29a245d808c941207152da4",
+  "source_files_verified": 99,
+  "public_urls": [
+    {
+      "file": "loader.lua",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
+      "status": 200,
+      "bytes": 1251,
+      "sha256": "f175925dee874c371d1dc2ec3c5427f1233c0d283acae46b57f1925a32bfc0d6"
+    },
+    {
+      "file": "remix.lua",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/remix.lua",
+      "status": 200,
+      "bytes": 463474,
+      "sha256": "7b18b2dee968476b856a968d84f9bed11e3f82b00e2f8d09908126d9261bb0be"
+    }
+  ],
+  "compiled_files": 77,
+  "loader_checks": 48,
+  "feature_checks": 2135,
+  "native_place_checks": 566,
+  "total_checks": 2749,
+  "ui_layout_preserved": true,
+  "unchanged_production_modules": 52,
+  "features_changed": [
+    "Auto Receive"
+  ],
+  "ui_changed": "chrome gray palette; only RGB literals changed in UI construction",
+  "removed_options": [
+    "Receive Range",
+    "Receive Lead Time"
+  ],
+  "native_receive_server_flags_preserved": true,
+  "live_roblox_execution": false
+}
