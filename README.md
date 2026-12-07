@@ -9,11 +9,12 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/jessekkjdda/sterling-
 Use sempre esse mesmo comando. Quando uma atualização for publicada, a próxima execução
 carregará o novo `remix.lua`. Uma sessão que já está aberta continua com o código que carregou.
 
-A versão atual é **V58_TESTE**, com o novo TSH Bar Lock normal.
-Ele carrega na velocidade nativa, perde pouco nas viradas e descarrega suavemente ao
-permanecer parado no chão. Uma tolerância curta protege a transição de parada para salto;
-o HUD acompanha a carga real. O modo Legit conserva o comportamento anterior.
-Veja `CHANGELOG.md` e `validation/tsh_v58.json` para escopo e testes.
+A versão atual é **V59_TESTE**. O TSH Bar Lock usa a rotina original do jogo para
+carregar no chão e reduz as perdas nas viradas e ao ficar parado. A barra ainda pode
+esvaziar. No ar, continua carregando gradualmente pela mesma mola nativa, inclusive
+sem movimento; cooldown e saque continuam sob controle do jogo.
+O HUD acompanha a carga real. O modo Legit conserva o comportamento anterior.
+Veja `CHANGELOG.md` e `validation/tsh_v59.json` para escopo e testes.
 
 Auto Receive, UI cinza cromada e Auto Corner experimental permanecem como na V57.
 As versões anteriores estão em `versions/`. O estado da publicação fica separado em

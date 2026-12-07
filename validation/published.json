@@ -1,15 +1,15 @@
 {
-  "version": "V58_TESTE",
-  "status": "verified",
+  "version": "V59_TESTE",
+  "status": "awaiting_public_verification",
   "repository": "jessekkjdda/sterling-remix",
   "branch": "main",
-  "previous_version": "V57_TESTE",
-  "previous_publication": "validation/published_V57.json",
-  "compiled_files": 80,
+  "previous_version": "V58_TESTE",
+  "previous_publication": "validation/published_V58.json",
+  "compiled_files": 81,
   "loader_checks": 48,
-  "public_feature_checks": 2186,
-  "private_native_checks": 528,
-  "total_behavior_checks": 2762,
+  "public_feature_checks": 2180,
+  "private_native_checks": 1063,
+  "total_behavior_checks": 3291,
   "unchanged_production_modules": 57,
   "live_roblox_execution": false,
   "public_urls": [
@@ -18,24 +18,14 @@
       "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
       "bytes": 1251,
       "sha256": "f175925dee874c371d1dc2ec3c5427f1233c0d283acae46b57f1925a32bfc0d6",
-      "verified": true,
-      "commit_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/48661af4b1eaa2ddfa6ee6d1b124dcd859c85ea8/loader.lua",
-      "commit_url_verified": true,
-      "verification": "Exact UTF-8 content matches the local tested file at both main and tested_commit URLs."
+      "verified": false
     },
     {
       "file": "remix.lua",
       "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/remix.lua",
-      "bytes": 465827,
-      "sha256": "9145f1353faf537d9cdc15932856dbbe87a1e187f34899bea5975f6848918615",
-      "verified": true,
-      "commit_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/48661af4b1eaa2ddfa6ee6d1b124dcd859c85ea8/remix.lua",
-      "commit_url_verified": true,
-      "verification": "Exact UTF-8 content matches the local tested file at both main and tested_commit URLs."
+      "bytes": 464121,
+      "sha256": "49c8f3d4c92c34ca96b4236016de146c1ad2edd2f056093b9e711f4f6a73e43f",
+      "verified": false
     }
-  ],
-  "tested_commit": "48661af4b1eaa2ddfa6ee6d1b124dcd859c85ea8",
-  "tested_tree": "89649824c00e4a14e12e021cca4203b5d1ddfce8",
-  "source_files_verified": 105,
-  "verified_at": "2026-12-07T14:13:52-03:00"
+  ]
 }

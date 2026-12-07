@@ -1,0 +1,105 @@
+{
+  "version": "V59_TESTE",
+  "passed": true,
+  "luau_version": "0.748",
+  "compiled_files": 81,
+  "loader_checks": 48,
+  "public_feature_suites": [
+    {
+      "name": "test_autoreceive_v57",
+      "checks": 94,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_geometry_v57",
+      "checks": 17,
+      "mismatches": 0
+    },
+    {
+      "name": "test_ui_clicks_v57",
+      "checks": 2024,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_loss_v59",
+      "checks": 45,
+      "mismatches": 0
+    }
+  ],
+  "public_feature_checks": 2180,
+  "private_native_suites": [
+    {
+      "name": "test_tsh_native_v59",
+      "checks": 176,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_states_v59",
+      "checks": 86,
+      "mismatches": 0
+    },
+    {
+      "name": "test_air_v59",
+      "checks": 585,
+      "mismatches": 0
+    },
+    {
+      "name": "test_recovery_v59",
+      "checks": 96,
+      "mismatches": 0
+    },
+    {
+      "name": "test_serve_send_v59",
+      "checks": 60,
+      "mismatches": 0
+    },
+    {
+      "name": "test_legit_preserved",
+      "checks": 60,
+      "mismatches": 0
+    }
+  ],
+  "private_native_checks": 1063,
+  "original_places_used": [
+    "real",
+    "download"
+  ],
+  "native_controller_spring_move_bodies_unchanged": true,
+  "tested_rates": [
+    30,
+    60,
+    144,
+    240
+  ],
+  "heartbeat_and_render_orders": [
+    "native-first",
+    "native-last"
+  ],
+  "modified_production_sources": [
+    "luau/features/spikesettings.luau",
+    "luau/features/tsh_bar_lock.luau"
+  ],
+  "unchanged_production_modules": 57,
+  "legit_unchanged": true,
+  "independent_visual_simulation_connected": false,
+  "native_bind_to_movement_unchanged": true,
+  "native_charge_cell_unchanged": true,
+  "native_vide_core_exercised": [
+    "real",
+    "download"
+  ],
+  "native_vide_strict_mode_exercised": true,
+  "policy": {
+    "ground_charge": "original BindToMovement and positive targets; no feature writes",
+    "movement_loss_spring_factor": 0.5,
+    "air_charge": "target one through the original spring at native speed; deferred outside reactive scopes",
+    "timed_ground_grace": false,
+    "cooldown_and_serve": "native; pending air tasks are cancelled",
+    "output_owner": "native spring, HUD and sender"
+  },
+  "bundle_sha256": "49c8f3d4c92c34ca96b4236016de146c1ad2edd2f056093b9e711f4f6a73e43f",
+  "live_roblox_execution": false,
+  "public_url_verified": false,
+  "scope": "Current public verifier plus private fixtures using original native bodies; no live Roblox session.",
+  "total_behavior_checks": 3291
+}

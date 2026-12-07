@@ -1,5 +1,17 @@
 # Atualizações
 
+## V59_TESTE — 2026-12-07
+
+- TSH Bar Lock passa a manter o `BindToMovement` e a célula `Charge` originais. No chão, o jogo calcula a carga com seu próprio código e seus parâmetros; a rotina de movimento da V58 foi retirada.
+- Perdas nativas de movimento são suavizadas, tanto ao virar quanto ao ficar parado. Ainda existe perda real e é possível esvaziar a barra.
+- O jogo aceita a nova direção após uma pequena penalidade, podendo voltar a carregar sem precisar perder a barra inteira antes.
+- Conforme pedido posterior ao playtest, no ar a barra continua carregando pela mola nativa, inclusive sem teclas de movimento. O alvo aéreo não preenche a saída instantaneamente.
+- A tolerância de 120 ms da V58 sai. Parada, salto e aterrissagem seguem os estados do jogo; há apenas o ganho aéreo solicitado.
+- Cooldown e saque mantêm seus caminhos nativos. Não há reinicialização do especial nem alteração do payload da batida.
+- Tarefas de ganho aéreo são canceladas ao desativar, aterrissar, sacar ou trocar para o Legit. O núcleo Vide dos dois places também foi exercitado em modo estrito.
+- HUD usa a carga real. Legit, interface, Auto Receive e demais módulos preservados.
+- Versão de teste; falta feedback em partida sobre esta nova abordagem.
+
 ## V58_TESTE — 2026-12-07
 
 - TSH Bar Lock normal carrega pela curva e pelos parâmetros nativos do TSH, conforme o movimento real.

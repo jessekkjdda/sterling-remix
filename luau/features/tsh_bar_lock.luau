@@ -1,18 +1,14 @@
--- V58: native TSH charging, reduced turn loss and a short stop-to-jump grace period.
--- Only Charge/UpdateSpring are inputs. The game's spring, HUD and sender own the output.
+-- V59: native ground charging and reduced movement loss; requested air gain uses the native spring.
+-- The game keeps BindToMovement and its Charge cell. Only airborne gain writes a target of one.
 return function(runtime)
     return function(context)
         local player,run=context.LP,context.S.RunService
-        local STOP_GRACE,TURN_LOSS,TURN_DURATION=.12,.05,.30
-        local enabled,dead=false,false
-        local controller,binding,active,character,special
-        local heartbeat,render,pendingResume
-        local listeners={};local retryAt=0
-        local lastAt,lastLook,lastDirection,lastMovingGoal,idleSince
-        local jumpRequested,jumpUntil=false,0
-        local turnFloor,turnUntil,turnReady=nil,0,0
-        local api={};local step
-
+        local LOSS_SPEED_FACTOR=.5
+        local enabled,dead,busy=false,false,false
+        local generation,nextTry=0,0
+        local owned,heartbeat
+        local phaseListeners={}
+        local api={}
         local function target(current)
             if not current or type(current.Special)~='function' then return nil end
             local ok,value=pcall(current.Special)
@@ -21,199 +17,174 @@ return function(runtime)
         local function serving()
             return player:GetAttribute('Context_IsServing')==true or player:GetAttribute('Context_IsHitting')==true
         end
-        local function valueOf(current)
-            local value=current.ChargeSpring()
-            return type(value)=='number' and value==value and math.max(value,0) or 0
-        end
-        local function reset(clear)
-            lastAt=nil;lastLook=nil;lastDirection=nil;lastMovingGoal=nil;idleSince=nil
-            jumpRequested=false;jumpUntil=0
-            turnFloor=nil;turnUntil=0;turnReady=0
-            if active and target(active) then
-                pcall(function()
-                    local metadata=target(active).Metadata or {};local spring=metadata.Spring or {}
-                    if active.Debounce then active:UpdateSpring({Speed=(spring.Speed or 30)*.2,Damping=spring.Damping or 1})
-                    else active:UpdateSpring() end
-                    if clear then active.Charge(0) end
-                end)
-            end
-            active=nil
-        end
-        local function disconnect(cycle)
-            if cycle and cycle.connection then cycle.connection:Disconnect();cycle.connection=nil end
-        end
-        local function configure(owned,cycle,stock)
-            disconnect(cycle)
-            cycle.controlled=not stock and not owned.closed and enabled and not dead and not context.unloaded
-                and target(owned.controller)~=nil and not serving()
-            owned.controlled=cycle.controlled
-            if cycle.controlled then
-                cycle.connection=run.Heartbeat:Connect(function() if cycle.live and binding==owned then step() end end)
-            else cycle.connection=owned.original(owned.controller) end
-        end
-        local function restoreBinding()
-            local owned=binding;binding=nil
-            if not owned then return end
-            owned.closed=true;owned.controlled=false
-            if owned.controller.BindToMovement==owned.wrapper then
-                owned.controller.BindToMovement=owned.original
-                if owned.cycle and owned.cycle.live then configure(owned,owned.cycle,true) end
-            elseif owned.cycle then owned.cycle.dispose() end
-        end
-        local function controlBinding(current)
-            if binding and binding.controller~=current then restoreBinding() end
-            if not binding then
-                if type(current.BindToMovement)~='function' or type(current.RefreshSpecial)~='function' then return false end
-                local owned={controller=current,original=current.BindToMovement}
-                owned.wrapper=function()
-                    if owned.cycle then owned.cycle.dispose() end
-                    local cycle={live=true};owned.cycle=cycle
-                    cycle.dispose=function()
-                        if not cycle.live then return end
-                        cycle.live=false;disconnect(cycle)
-                        if owned.cycle==cycle then owned.cycle=nil;owned.controlled=false end
-                    end
-                    configure(owned,cycle,false)
-                    -- Native release(t1) owns this cleanup function, including stock handoffs.
-                    return cycle.dispose
-                end
-                current.BindToMovement=owned.wrapper;binding=owned
-                -- Install once outside a serve. Never refresh the full special mid-action.
-                local ok=pcall(current.RefreshSpecial)
-                if not ok then restoreBinding();return false end
-            elseif binding.cycle and binding.cycle.live and not binding.controlled then
-                configure(binding,binding.cycle,false)
-            end
-            return binding and binding.controlled==true
-        end
-        local function resolve()
-            if controller then return controller end
-            if runtime.os.clock()<retryAt then return nil end
-            retryAt=runtime.os.clock()+.5;controller=context.knit.controller('SpecialController')
-            return controller
-        end
-        local function airborne(char,hum,now)
-            local requested=hum.Jump==true
-            if requested and not jumpRequested then jumpUntil=now+STOP_GRACE end
-            jumpRequested=requested
-            if char:GetAttribute('Jumping') or hum.FloorMaterial==runtime.Enum.Material.Air then return true end
-            if type(hum.GetState)=='function' then
-                local state=hum:GetState()
-                if state==runtime.Enum.HumanoidStateType.Jumping or state==runtime.Enum.HumanoidStateType.Freefall then return true end
-            end
-            -- An input that never becomes a jump cannot hold charge on the ground forever.
-            return requested and now<jumpUntil
-        end
-        local function directionOf(vector)
-            -- Same camera-relative thresholds as SpecialController.Move.getDirection.
-            if vector.Magnitude<.1 then return nil end
-            if vector.Z>=.1 then return 'Backward' elseif vector.Z<=-.1 then return 'Forward'
-            elseif vector.X>=.1 then return 'Right' elseif vector.X<=-.1 then return 'Left' end
-            return nil
-        end
-        local function directionCells(current,name)
-            if type(current.CurrentDirection)=='function' then current.CurrentDirection(name) end
-            if type(current.Direction)=='function' then current.Direction(name) end
-        end
-        local function update(current,char,hum,root,now)
-            local delta=lastAt and math.max(0,now-lastAt) or 0;lastAt=now
-            local look=char:GetPivot().LookVector
-            if current.Debounce then
-                -- DebounceSprings already owns Charge(0), its spring speed and its timer.
-                lastLook=look;lastDirection=nil;lastMovingGoal=nil;idleSince=nil;turnFloor=nil
-                return
-            end
-            if airborne(char,hum,now) then
-                -- Native jump rule: hold the spring's actual value, including partial charge.
-                current.Charge(valueOf(current))
-                lastLook=look;lastDirection=nil;lastMovingGoal=nil;idleSince=nil;turnFloor=nil
-                return
-            end
-            local velocity=root.AssemblyLinearVelocity
-            local flat=runtime.Vector3.new(velocity.X,0,velocity.Z)
-            local camera=context.S.Workspace.CurrentCamera
-            local vector=hum.WalkSpeed>0 and camera and camera.CFrame:VectorToObjectSpace(flat/hum.WalkSpeed) or nil
-            local direction=vector and directionOf(vector)
-            if vector and vector.Magnitude>.001 then
-                local turned=lastMovingGoal~=nil and lastDirection~=direction
-                if lastLook and lastLook.Magnitude>0 then
-                    local angle=math.deg(math.acos(math.clamp(look:Dot(lastLook),-1,1)))
-                    turned=turned or angle>288*math.max(delta,1/240)
-                end
-                local goal=vector.Magnitude
-                if turned and now>=turnReady and valueOf(current)>.05 then
-                    turnFloor=valueOf(current)*(1-TURN_LOSS)
-                    turnUntil=now+TURN_DURATION;turnReady=turnUntil
-                end
-                lastMovingGoal=goal;idleSince=nil
-                if turnFloor and now<turnUntil then goal=math.min(goal,turnFloor) else turnFloor=nil end
-                current:UpdateSpring();current.Charge(goal)
-                lastDirection=direction;directionCells(current,direction)
-            else
-                if not idleSince then idleSince=now end
-                turnFloor=nil
-                if lastMovingGoal and now-idleSince<STOP_GRACE then
-                    -- Preserve a brief release before jump intent/air state arrives.
-                    current:UpdateSpring();current.Charge(lastMovingGoal)
-                else
-                    -- Native direction-to-idle decay uses Speed=20, not an output-cell reset.
-                    current:UpdateSpring({Speed=20});current.Charge(0)
-                    lastDirection=nil;lastMovingGoal=nil
-                end
-                directionCells(current,nil)
-            end
-            lastLook=look
-        end
-        step=function()
-            if dead or not enabled or context.unloaded then return end
-            if serving() then
-                reset(false)
-                if binding and binding.controlled and binding.cycle then configure(binding,binding.cycle,true) end
-                return
-            end
-            local current=resolve();local nextSpecial=target(current)
-            if not nextSpecial then reset(false);restoreBinding();character=nil;special=nil;return end
-            if type(current.Charge)~='function' or type(current.ChargeSpring)~='function' or type(current.UpdateSpring)~='function' then return end
+        local function active(entry)
+            if entry.closed or not enabled or dead or context.unloaded or serving() then return false end
+            local current=entry.controller
+            if current.UpdateSpring~=entry.wrapper or current.Debounce or not target(current) then return false end
             local char=player.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
-            local root=char and (char.PrimaryPart or char:FindFirstChild('HumanoidRootPart'))
-            if not char or not char.Parent or not root or not hum or not hum.Parent or hum.Health<=0 then reset(true);return end
-            if current.Character and current.Character~=char then reset(false);return end
-            if type(current.ChargeVisibility)=='function' then
-                local ok,visible=pcall(current.ChargeVisibility);if ok and visible==false then reset(true);return end
-            end
-            if character~=char or special~=nextSpecial then reset(false);character=char;special=nextSpecial end
-            if not controlBinding(current) then reset(false);return end
-            active=current
-            local ok=pcall(update,current,char,hum,root,runtime.os.clock())
-            if not ok then reset(false);restoreBinding();controller=nil;retryAt=runtime.os.clock()+.5 end
+            return char and char.Parent and current.Character==char and hum and hum.Parent and hum.Health>0
+                and (type(current.ChargeVisibility)~='function' or current.ChargeVisibility()~=false)
         end
-        local function cancelResume()
-            if pendingResume then pcall(runtime.task.cancel,pendingResume);pendingResume=nil end
+        local function onGround(entry)
+            local char=player.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
+            -- Exactly the native movement controller's two airborne conditions.
+            return char and hum and not char:GetAttribute('Jumping') and hum.FloorMaterial~=runtime.Enum.Material.Air
+        end
+        local function nativeParameters(entry)
+            if entry.controller.UpdateSpring~=entry.wrapper then return end
+            entry.reduced=false;entry.airOverride=false
+            local current=entry.controller;local special=target(current)
+            if current.Debounce and special then
+                local data=special.Metadata and special.Metadata.Spring or {}
+                entry.original(current,{Speed=(data.Speed or 30)*.2,Damping=data.Damping or 1})
+            elseif special then
+                entry.original(current,entry.lastOptions and table.clone(entry.lastOptions) or nil)
+            else entry.original(current) end
+        end
+        local function lossSpeed(entry)
+            local special=target(entry.controller)
+            local data=special and special.Metadata and special.Metadata.Spring or {}
+            return (data.Speed or 30)*LOSS_SPEED_FACTOR
+        end
+        local function acceptNativeDirection(entry)
+            local current=entry.controller
+            if type(current.CurrentDirection)~='function' or type(current.Direction)~='function' then return end
+            local direction=current.CurrentDirection()
+            -- The game already measured this direction. Accept it after a real loss
+            -- pulse so its next heartbeat can recharge without first emptying the bar.
+            if direction~=nil and current.Direction()~=direction then current.Direction(direction) end
+        end
+        local function cancelAir(entry)
+            if entry.pendingAir then pcall(runtime.task.cancel,entry.pendingAir);entry.pendingAir=nil end
+        end
+        local function requestAir(entry)
+            if entry.pendingAir or not active(entry) or onGround(entry) or entry.controller.Charge()>=1
+                or entry.controller.ChargeSpring()>=1-.0001 then return end
+            local cycle,char=generation,player.Character
+            -- Vide strict mode forbids writing a source from its own active effect.
+            -- Defer to the next scheduler resumption, never a timed ground-grace window.
+            entry.pendingAir=runtime.task.defer(function()
+                entry.pendingAir=nil
+                if cycle~=generation or player.Character~=char or not active(entry) or onGround(entry) then return end
+                local current=entry.controller
+                if current.Charge()>=1 or current.ChargeSpring()>=1-.0001 then return end
+                entry.original(current);entry.reduced=false;entry.airOverride=true
+                current.Charge(1)
+            end)
+        end
+        local function applyLoss(entry)
+            if not active(entry) then return end
+            local current=entry.controller
+            if not onGround(entry) then requestAir(entry);return end
+            local goal=current.Charge();local observed=current.ChargeSpring()
+            if type(goal)=='number' and type(observed)=='number' and goal<observed then
+                entry.original(current,{Speed=lossSpeed(entry)})
+                entry.reduced=true;acceptNativeDirection(entry)
+            elseif entry.reduced then nativeParameters(entry) end
+        end
+        local function uninstall()
+            local entry=owned;owned=nil
+            if not entry then return end
+            entry.closed=true
+            cancelAir(entry)
+            if entry.dispose then pcall(entry.dispose);entry.dispose=nil end
+            if entry.controller.UpdateSpring==entry.wrapper then
+                local releaseAir=entry.airOverride and target(entry.controller) and not onGround(entry) and not entry.controller.Debounce
+                if entry.reduced or entry.airOverride then pcall(nativeParameters,entry) end
+                entry.controller.UpdateSpring=entry.original
+                if releaseAir and entry.controller.Charge()==1 then
+                    pcall(entry.controller.Charge,entry.controller.ChargeSpring())
+                end
+            end
+        end
+        local function install(current,vide)
+            local entry={controller=current,original=current.UpdateSpring,reduced=false}
+            entry.wrapper=function(self,options,...)
+                entry.lastOptions=type(options)=='table' and table.clone(options) or nil
+                if onGround(entry) then entry.airOverride=false end
+                local resetRequest=type(options)=='table' and options.Speed==20
+                local defaultRequest=options==nil or type(options)=='table' and options.Speed==nil
+                local goal,observed=current.Charge(),current.ChargeSpring()
+                local losing=defaultRequest and type(goal)=='number' and type(observed)=='number' and goal<observed
+                if self==current and active(entry) and onGround(entry) and (resetRequest or losing) then
+                    local adjusted=type(options)=='table' and table.clone(options) or {};adjusted.Speed=lossSpeed(entry)
+                    local result=entry.original(self,adjusted,...)
+                    entry.reduced=true;acceptNativeDirection(entry)
+                    return result
+                end
+                entry.reduced=false
+                return entry.original(self,options,...)
+            end
+            current.UpdateSpring=entry.wrapper
+            local ok,dispose=pcall(vide.root,function()
+                vide.effect(function()
+                    current.Charge() -- Track only the game's original target cell.
+                    vide.untrack(function() applyLoss(entry) end)
+                end)
+            end)
+            if not ok or type(dispose)~='function' then
+                entry.closed=true
+                if current.UpdateSpring==entry.wrapper then
+                    if entry.reduced then pcall(nativeParameters,entry) end
+                    current.UpdateSpring=entry.original
+                end
+                return false
+            end
+            entry.dispose=dispose;owned=entry
+            return true
+        end
+        local function monitor()
+            if dead or not enabled or context.unloaded or busy then return end
+            if owned then
+                if not target(owned.controller) or owned.controller.UpdateSpring~=owned.wrapper then
+                    uninstall();nextTry=runtime.os.clock()+.5
+                elseif not active(owned) then
+                    cancelAir(owned)
+                    if owned.reduced or owned.airOverride then pcall(nativeParameters,owned) end
+                elseif not onGround(owned) then requestAir(owned)
+                else cancelAir(owned)
+                end
+                return
+            end
+            if runtime.os.clock()<nextTry then return end
+            nextTry=runtime.os.clock()+.5;busy=true
+            local cycle=generation
+            pcall(function()
+                local current=context.knit.controller('SpecialController')
+                if not target(current) or type(current.UpdateSpring)~='function' or type(current.Charge)~='function'
+                    or type(current.ChargeSpring)~='function' then return end
+                local packages=context.S.ReplicatedStorage:FindFirstChild('Packages')
+                local script=packages and packages:FindFirstChild('Vide')
+                local vide=script and runtime.require(script)
+                if not vide or type(vide.root)~='function' or type(vide.effect)~='function' or type(vide.untrack)~='function' then return end
+                if cycle~=generation or not enabled or dead or context.unloaded then return end
+                install(current,vide)
+            end)
+            busy=false
         end
         local function phaseChanged()
-            cancelResume()
-            if serving() then step();return end
-            pendingResume=runtime.task.defer(function()
-                pendingResume=nil;if enabled and not dead and not context.unloaded then step() end
-            end)
+            local entry=owned
+            if not entry then return end
+            if serving() then
+                cancelAir(entry)
+                if entry.reduced or entry.airOverride then pcall(nativeParameters,entry) end
+            else pcall(applyLoss,entry) end
         end
         function api.SetEnabled(value)
             value=value==true
             if dead or value==enabled or value and context.unloaded then return end
-            enabled=value
+            enabled=value;generation+=1
             if value then
-                retryAt=0;controller=nil;character=nil;special=nil
-                heartbeat=run.Heartbeat:Connect(function() if not binding or not binding.controlled then step() end end)
-                render=run.RenderStepped:Connect(step)
+                nextTry=0
+                heartbeat=run.Heartbeat:Connect(monitor)
                 for _,name in {'Context_IsServing','Context_IsHitting'} do
-                    listeners[#listeners+1]=player:GetAttributeChangedSignal(name):Connect(phaseChanged)
+                    phaseListeners[#phaseListeners+1]=player:GetAttributeChangedSignal(name):Connect(phaseChanged)
                 end
-                step()
+                monitor()
             else
-                cancelResume();for _,connection in ipairs(listeners) do connection:Disconnect() end;table.clear(listeners)
                 if heartbeat then heartbeat:Disconnect();heartbeat=nil end
-                if render then render:Disconnect();render=nil end
-                reset(true);restoreBinding();controller=nil;character=nil;special=nil
+                for _,connection in ipairs(phaseListeners) do connection:Disconnect() end
+                table.clear(phaseListeners);uninstall()
             end
         end
         function api.Destroy() if dead then return end;api.SetEnabled(false);dead=true end

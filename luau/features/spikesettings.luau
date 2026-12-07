@@ -170,7 +170,7 @@ return function(runtime)
         group:AddKeybind('newspikebind',{text='Silent Spike bind',default='R',callback=silentSpike})
         group:AddToggle('sanju',{text='Sanju Tilt',tip='Sanju tilt effect',callback=function(value) state.sanju=value;updateHook() end})
         -- Keep the saved ID so V41 profiles continue to restore the renamed toggle.
-        group:AddToggle('maxcharge',{text='TSH Bar Lock',tip='Native charge speed, reduced turn loss, smooth ground drain and brief stop-to-jump protection; HUD follows real charge',callback=function(value)
+        group:AddToggle('maxcharge',{text='TSH Bar Lock',tip='Original ground charging, reduced loss on turns and idle, gradual air charging; native HUD shows real charge',callback=function(value)
             if value then
                 tshBarLegit.SetEnabled(false)
                 local other=ui.toggles.maxchargelegit;if other and other.Value then other:SetValue(false) end
