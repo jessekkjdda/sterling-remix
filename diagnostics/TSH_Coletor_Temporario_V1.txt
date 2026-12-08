@@ -1,0 +1,805 @@
+-- TSH COLETOR TEMPORARIO V1 | Script independente, em formato TXT.
+-- Copie TODO o conteudo deste arquivo e execute no cliente com o TSH equipado.
+-- UI: Iniciar coleta -> spikes baixa/media/cheia -> Parar e exportar.
+-- Arquivos: TSH_Coleta/*_dados.json + *_resumo.txt; autosave separado.
+-- Observa envios e o stream; nao dispara remotes, nao altera bola, carga ou mira.
+-- Medicoes sao estimativas. Envie o JSON completo para analise, inclusive descartes.
+-- Sem downloads, bibliotecas externas, dados pessoais ou alteracao do hub.
+
+local Analysis = (function()
+-- Numeric analysis of replicated position/velocity pairs, independent of Roblox UI.
+local M = {}
+function M.finite(x) return type(x)=='number' and x==x and math.abs(x)<math.huge end
+function M.vector(v) return type(v)=='table' and M.finite(v[1]) and M.finite(v[2]) and M.finite(v[3]) end
+function M.median(values)
+    if #values==0 then return nil end
+    local a=table.clone(values);table.sort(a);local n=#a
+    return n%2==1 and a[(n+1)/2] or (a[n/2]+a[n/2+1])*.5
+end
+function M.bucket(charge)
+    if not M.finite(charge) then return 'desconhecida' end
+    if charge>=.95 then return 'cheia' end
+    return charge<.35 and 'baixa' or 'media'
+end
+local function magnitude(v) return math.sqrt(v[1]^2+v[2]^2+v[3]^2) end
+local function regress(points)
+    local slopes={}
+    for i=1,#points-1 do for j=i+1,#points do
+        local dt=points[j].t-points[i].t
+        if dt>=.025 then slopes[#slopes+1]=(points[j].v[2]-points[i].v[2])/dt end
+    end end
+    local slope=M.median(slopes);if not slope then return nil end
+    local intercepts={}
+    for _,p in points do intercepts[#intercepts+1]=p.v[2]-slope*p.t end
+    local intercept=M.median(intercepts);local error2=0
+    for _,p in points do error2+=(p.v[2]-intercept-slope*p.t)^2 end
+    return slope,intercept,math.sqrt(error2/#points)
+end
+function M.fit(shot)
+    local result={usable=false,method='none',warnings={},raw_samples=#shot.samples}
+    local function reject(reason) result.reason=reason;return result end
+    if not shot.confirmed then return reject('sem_confirmacao_de_contato') end
+    if shot.context.serving then return reject('saque') end
+    if not shot.context.is_tsh then return reject('estilo_TSH_nao_confirmado') end
+    if shot.invalid then return reject(shot.invalid) end
+    local samples={}
+    -- Ignore queued packets around confirmation; retain them in the raw export.
+    local guard=(shot.confirm_clock or shot.clock)+.04
+    for _,s in shot.samples do
+        if s.clock>=guard and M.vector(s.p) and M.vector(s.v) then samples[#samples+1]=s end
+    end
+    if #samples<5 then return reject('poucas_amostras_apos_contato') end
+    local first=samples[1];local hx,hz=first.v[1],first.v[3]
+    local horizontal=math.sqrt(hx*hx+hz*hz)
+    local tolerance=math.max(.75,horizontal*.015)
+    local prefix={}
+    for _,s in samples do
+        local previous=prefix[#prefix]
+        local change=math.sqrt((s.v[1]-hx)^2+(s.v[3]-hz)^2)
+        if change>tolerance or previous and s.v[2]-previous.v[2]>1 then
+            result.boundary='mudanca_de_direcao_ou_colisao';break
+        end
+        if not previous or (s.p[1]-previous.p[1])^2+(s.p[2]-previous.p[2])^2+(s.p[3]-previous.p[3])^2>1e-9 then
+            prefix[#prefix+1]=s
+        end
+    end
+    if #prefix<5 then return reject('trecho_livre_curto') end
+    local points={};local fallback=horizontal<5
+    local xs,zs={},{}
+    for _,s in prefix do xs[#xs+1]=s.v[1];zs[#zs+1]=s.v[3] end
+    hx,hz=M.median(xs),M.median(zs)
+    local h2=hx*hx+hz*hz
+    for _,s in prefix do
+        local t=fallback and (s.sim-first.sim) or ((s.p[1]-first.p[1])*hx+(s.p[3]-first.p[3])*hz)/h2
+        local previous=points[#points]
+        if previous and t<previous.t-.001 then return reject('pacotes_fora_de_ordem_ou_trajetoria_alterada') end
+        if not previous or t>previous.t+.0001 then points[#points+1]={t=t,v=s.v,s=s} end
+    end
+    result.method=fallback and 'tempo_de_chegada_escalado' or 'deslocamento_horizontal_do_stream'
+    result.used_samples=#points
+    if #points<5 or points[#points].t-points[1].t<.12 then return reject('voo_curto_para_medir_gravidade') end
+    local slope,intercept,rmse=regress(points)
+    if not slope then return reject('sem_intervalo_suficiente') end
+    local g=-slope
+    result.flight_span=points[#points].t-points[1].t
+    result.gravity=g;result.vertical_rmse=rmse
+    result.horizontal_speed=math.sqrt(h2)
+    result.first_observed_velocity=table.clone(first.v)
+    result.first_observed_speed=magnitude(first.v)
+    result.velocity_at_fit_start={hx,intercept,hz}
+    local baseline=shot.context.ball_gravity
+    if M.finite(baseline) and baseline>0 then result.gravity_multiplier_estimate=g/baseline end
+    if fallback then result.warnings[#result.warnings+1]='gravidade_depende_do_tempo_de_chegada_da_rede' end
+    -- Launch time is not in BallStream. Keep the extrapolation explicitly separate.
+    if M.finite(shot.hit_timestamp) and M.finite(first.server) and M.finite(shot.context.scale) then
+        local ping=shot.context.one_way_ping
+        local age=(first.server-shot.hit_timestamp)*shot.context.scale
+        local corrected=age-(M.finite(ping) and ping or 0)*shot.context.scale
+        if corrected>=0 and corrected<2 then
+            local vy=intercept+g*corrected
+            result.launch_estimate={velocity={hx,vy,hz},speed=math.sqrt(h2+vy*vy),age_at_fit_start=corrected,
+                method=M.finite(ping) and 'horario_de_chegada_menos_ping_informado' or 'horario_de_chegada_sem_compensacao',
+                approximate=true}
+            result.warnings[#result.warnings+1]='velocidade_de_saida_estimada_sem_timestamp_no_pacote'
+        end
+    end
+    if g<-.2 or g>1500 then return reject('aceleracao_incompativel_com_voo_livre') end
+    if rmse>math.max(.8,math.abs(g)*.008) then return reject('velocidade_vertical_inconsistente') end
+    if fallback then return reject('estimativa_de_rede_apenas_consultiva') end
+    if shot.confirmation~='ball_touch_local' and shot.context.ball_count~=1 then return reject('contato_ambiguo_em_multibola') end
+    if shot.confirmation~='ball_touch_local' then result.warnings[#result.warnings+1]='confirmacao_por_atributos_em_quadra_com_uma_bola' end
+    result.usable=true;result.reason='trecho_livre_consistente'
+    return result
+end
+function M.summary(shots)
+    local groups={baixa={count=0},media={count=0},cheia={count=0},desconhecida={count=0}}
+    local temp={};for name in groups do temp[name]={g={},speed={},charge={}} end
+    local total,finished=0,0
+    for _,shot in shots do
+        if shot.status=='complete' then finished+=1 end
+        if shot.result and shot.result.usable then
+            total+=1;local name=M.bucket(shot.payload.special_charge);local group=groups[name];group.count+=1
+            local t=temp[name];table.insert(t.g,shot.result.gravity);table.insert(t.speed,shot.result.first_observed_speed)
+            if M.finite(shot.payload.special_charge) then table.insert(t.charge,shot.payload.special_charge) end
+        end
+    end
+    for name,group in groups do
+        local t=temp[name];group.gravity_median=M.median(t.g);group.observed_speed_median=M.median(t.speed)
+        group.special_charge_median=M.median(t.charge)
+        if group.gravity_median then
+            local deviations={};for _,g in t.g do deviations[#deviations+1]=math.abs(g-group.gravity_median) end
+            group.gravity_mad=M.median(deviations)
+        end
+    end
+    return {usable=total,total=#shots,finished=finished,groups=groups}
+end
+return M
+
+end)()
+
+local CreateRecorder = (function()
+-- All network observations are copied into plain values. No game mutation here.
+return function(A,options)
+    local self={running=false,shots={},events={},active={},pending={},history={},seq=0,errors={},revision=0,
+        hasTouchSource=options.has_touch_source==true}
+    local clock=options.clock
+    local function changed() self.revision+=1;if options.changed then options.changed() end end
+    local function event(kind,id,extra)
+        if #self.events>=700 then table.remove(self.events,1) end
+        self.events[#self.events+1]={kind=kind,ball_id=id,clock=clock(),detail=extra}
+    end
+    function self:error(message)
+        if #self.errors<40 then self.errors[#self.errors+1]={clock=clock(),message=tostring(message):sub(1,240)} end
+        changed()
+    end
+    function self:finish(shot,reason)
+        if shot.status=='complete' then return end
+        self.active[shot.ball_id]=nil
+        for index=#self.pending,1,-1 do if self.pending[index]==shot then table.remove(self.pending,index) end end
+        shot.status='complete';shot.end_reason=reason;shot.end_clock=clock()
+        shot.result=A.fit(shot);event('end',shot.ball_id,reason);changed()
+    end
+    function self:confirm(shot,kind,hit)
+        if shot.status=='complete' then return end
+        if not shot.confirmed then
+            local previous=self.active[shot.ball_id]
+            if previous and previous~=shot then self:finish(previous,'novo_contato') end
+            shot.confirmed=true;shot.confirm_clock=clock();shot.status='recording'
+            self.active[shot.ball_id]=shot
+            for _,point in self.history[shot.ball_id] or {} do
+                if point.seq>shot.start_seq and point.clock>=shot.clock then shot.samples[#shot.samples+1]=point end
+            end
+        end
+        if not shot.confirmation or kind=='ball_touch_local' then shot.confirmation=kind end
+        if hit then shot.hit_timestamp=hit.timestamp;shot.hit_position=hit.position end
+        event('confirm',shot.ball_id,kind);changed()
+    end
+    function self:arm(payload,context)
+        if not self.running or #self.shots>=120 or not payload.ball_id then return end
+        if payload.move~='Spike' or context.serving then return end
+        local older=self.active[payload.ball_id];if older then self:finish(older,'novo_envio_de_spike') end
+        for i=#self.pending,1,-1 do
+            local p=self.pending[i];if p.ball_id==payload.ball_id then self:finish(p,'substituido_por_novo_envio') end
+        end
+        local shot={id=#self.shots+1,ball_id=payload.ball_id,payload=payload,context=context,clock=clock(),
+            start_seq=self.seq,status='pending',samples={},pre_samples={}}
+        local history=self.history[payload.ball_id] or {}
+        for i=math.max(1,#history-7),#history do shot.pre_samples[#shot.pre_samples+1]=history[i] end
+        self.shots[#self.shots+1]=shot;self.pending[#self.pending+1]=shot
+        event('spike_request',shot.ball_id);changed();return shot
+    end
+    function self:touch(role,id)
+        if not self.running then return end
+        event('ball_touch',id,role)
+        local match
+        if role=='local' then
+            for i=#self.pending,1,-1 do
+                local p=self.pending[i]
+                if p.ball_id==id and p.status~='complete' and clock()-p.clock<1.6 then match=p;break end
+            end
+        end
+        local active=self.active[id]
+        if role=='unknown' and active and active.confirmation=='last_hit_single_ball'
+            and not active.unknown_touch_seen and clock()-(active.confirm_clock or active.clock)<.25 then
+            active.unknown_touch_seen=true;event('unidentified_contact_actor',id);return
+        end
+        if match then
+            if active and active~=match then self:finish(active,'novo_toque') end
+            if match.confirmation~='ball_touch_local' then self:confirm(match,'ball_touch_local')
+            elseif active then self:finish(active,'novo_toque') end
+        elseif active then self:finish(active,role=='local' and 'novo_toque_local' or 'outro_toque') end
+    end
+    function self:hit(hit)
+        if not self.running or not A.finite(hit.timestamp) then return end
+        if hit.timestamp==self.last_hit_timestamp then return end
+        self.last_hit_timestamp=hit.timestamp
+        event('hit_metadata',nil,{type=hit.move,role=hit.role,timestamp=hit.timestamp})
+        if hit.role~='local' or hit.move~='Spike' then
+            if not self.hasTouchSource then
+                local targets={};for _,s in self.active do if s.context.ball_count==1 then targets[#targets+1]=s end end
+                for _,s in targets do self:finish(s,'outro_toque_por_atributos') end
+            end
+            return
+        end
+        local candidates={}
+        for _,p in self.pending do
+            if p.status~='complete' and clock()-p.clock<=1.6
+                and (not A.finite(p.context.previous_hit) or hit.timestamp>p.context.previous_hit)
+                and (not A.finite(p.context.server_at_arm) or hit.timestamp>=p.context.server_at_arm-.1) then
+                candidates[#candidates+1]=p
+            end
+        end
+        if #candidates==1 then
+            local p=candidates[1]
+            if p.confirmed or p.context.ball_count==1 then self:confirm(p,p.confirmation or 'last_hit_single_ball',hit) end
+        elseif #candidates>1 then event('ambiguous_hit',nil,#candidates) end
+    end
+    function self:sample(point)
+        if not self.running or not point.ball_id or not A.vector(point.p) or not A.vector(point.v) then return end
+        self.seq+=1;point.seq=self.seq
+        local list=self.history[point.ball_id]
+        if not list then
+            local count=0;for _ in self.history do count+=1 end
+            if count>=32 then
+                local oldest,age
+                for key,previous in self.history do
+                    if not self.active[key] then
+                        local last=previous[#previous]
+                        if last and (not age or last.clock<age) then oldest,age=key,last.clock end
+                    end
+                end
+                if not oldest then return end
+                self.history[oldest]=nil
+            end
+            list={};self.history[point.ball_id]=list
+        end
+        list[#list+1]=point;if #list>100 then table.remove(list,1) end
+        local shot=self.active[point.ball_id]
+        if shot then
+            local previous=shot.samples[#shot.samples]
+            if not previous or point.seq>previous.seq then shot.samples[#shot.samples+1]=point end
+            if math.abs(point.scale-shot.context.scale)>.0001 or math.abs(point.gravity-shot.context.ball_gravity)>.001 then
+                shot.invalid='modificador_de_fisica_mudou';self:finish(shot,'modificador_mudou')
+            elseif #shot.samples>=160 then self:finish(shot,'limite_de_amostras') end
+        end
+    end
+    function self:boundary(id,reason)
+        if not self.running then return end
+        event(reason,id)
+        if self.active[id] then self:finish(self.active[id],reason) end
+        if reason=='bola_removida' then self.history[id]=nil end
+    end
+    function self:tick()
+        if not self.running then return end
+        local expire={}
+        for _,p in self.pending do
+            if p.status=='pending' and clock()-p.clock>1.6 then expire[#expire+1]={p,'sem_contato_confirmado'} end
+        end
+        for _,p in self.active do if clock()-(p.confirm_clock or p.clock)>1.4 then expire[#expire+1]={p,'janela_concluida'} end end
+        for _,item in expire do self:finish(item[1],item[2]) end
+        if #self.shots>=120 then self:pause('limite_de_120_batidas') end
+    end
+    function self:start(lastHit)
+        self.last_hit_timestamp=lastHit;self.running=true;event('start');changed()
+    end
+    function self:pause(reason)
+        self.running=false
+        local targets={};for _,p in self.shots do if p.status~='complete' then targets[#targets+1]=p end end
+        for _,p in targets do self:finish(p,reason or 'pausado') end
+        event('pause',nil,reason);changed()
+    end
+    function self:report(metadata)
+        return {format='sterling_tsh_collector',version=1,metadata=metadata,
+            limitations={'Pacotes sem timestamp: velocidade de saida extrapolada e aproximada.',
+                'Gravidade por deslocamento exige velocidade horizontal constante e voo livre.',
+                'Carga normal e especial sao diferentes; compare ambas no log.',
+                'Validacao numerica nao substitui a revisao dos dados da partida.'},
+            summary=A.summary(self.shots),shots=self.shots,events=self.events,errors=self.errors}
+    end
+    return self
+end
+
+end)()
+
+local CreateApp = (function()
+-- Standalone client UI and passive adapters. No HTTP downloads or game actions.
+return function(A,createRecorder)
+    local Players=game:GetService('Players')
+    local RS=game:GetService('ReplicatedStorage')
+    local W=game:GetService('Workspace')
+    local Run=game:GetService('RunService')
+    local Input=game:GetService('UserInputService')
+    local Http=game:GetService('HttpService')
+    local LP=Players.LocalPlayer
+    assert(LP,'Execute o coletor no cliente, depois de entrar no jogo.')
+    local globals=(type(getgenv)=='function' and getgenv()) or _G
+    local key='__STERLING_TSH_COLLECTOR_V1'
+    local previous=rawget(globals,key)
+    if type(previous)=='table' and type(previous.close)=='function' then
+        local ok,result=pcall(previous.close)
+        if not ok or result==false then error('O coletor anterior ainda tem dados sem salvar. Exporte antes de executar novamente.') end
+    end
+    local env={write=writefile or globals.writefile or savefile or globals.savefile,
+        read=readfile or globals.readfile,mkdir=makefolder or globals.makefolder,
+        clipboard=setclipboard or globals.setclipboard or toclipboard or globals.toclipboard,
+        rawmt=getrawmetatable or globals.getrawmetatable,readonly=setreadonly or globals.setreadonly,
+        method=getnamecallmethod or globals.getnamecallmethod,hook=hookmetamethod or globals.hookmetamethod,
+        closure=newcclosure or globals.newcclosure}
+    local dead,busy,bound=false,false,false
+    local connections={};local removeObserver
+    local controller,specialController,state,ballService
+    local touchAvailable=false
+    local cachedContext,contextClock
+    local streamSource='aguardando conexao'
+    local gravityDefault=17
+    local currentMessage='Entre no treino e pressione Iniciar coleta.'
+    local lastPath=''
+    local engine,metadata
+    local revisionSaved=-1
+    local autosaveBusy,lastAutosave=false,0
+    local clock=os.clock
+    local sim,lastClock,lastScale=0,clock(),1
+    local function serverTime()
+        local ok,value=pcall(W.GetServerTimeNow,W)
+        return ok and A.finite(value) and value or nil
+    end
+    local function setting(name,default)
+        if state and state.Id and state.Id.Modifier and type(state.get)=='function' then
+            local ok,value=pcall(state.get,RS,state.Id.Modifier,name,default)
+            if ok and A.finite(value) then return value end
+        end
+        local value=RS:GetAttribute('Modifier_'..name)
+        return A.finite(value) and value or default
+    end
+    local function scale()
+        local value=RS:GetAttribute('GlobalTimeScale')
+        return A.finite(value) and value>0 and value or 1
+    end
+    local function simTime()
+        local now=clock();sim+=(now-lastClock)*lastScale;lastClock=now;lastScale=scale();return sim
+    end
+    local function xyz(v)
+        if typeof(v)=='Vector3' and A.finite(v.X) and A.finite(v.Y) and A.finite(v.Z) then return {v.X,v.Y,v.Z} end
+    end
+    local function id(value)
+        if A.finite(value) then return string.format('%.0f',value) end
+        if type(value)=='string' and #value<=64 then return value end
+    end
+    local function numeric(value) return A.finite(value) and value or nil end
+    local function ballCount()
+        local n=0
+        for _,ball in (controller and controller.ActiveBalls) or {} do
+            if ball and ball.Ball and ball.Ball.Parent then n+=1 end
+        end
+        return n
+    end
+    local function special()
+        if specialController and type(specialController.Special)=='function' then
+            local ok,value=pcall(specialController.Special)
+            if ok and type(value)=='table' then
+                return tostring(value.Id or ''),type(value.Metadata)=='table' and numeric(value.Metadata.Power) or nil
+            end
+        end
+        return ''
+    end
+    local function context()
+        local style=tostring(LP:GetAttribute('Gameplay_Style') or '')
+        local specialId,metadataPower=special();local character=LP.Character
+        local ping
+        local ok,value=pcall(LP.GetNetworkPing,LP)
+        if ok and A.finite(value) and value>=0 and value<2 then ping=value end
+        local multiplier=LP:GetAttribute('Multiplier_SpikePower')
+        if state and state.Id and state.Id.Multiplier then
+            local good,result=pcall(state.get,LP,state.Id.Multiplier,'SpikePower',1)
+            if good then multiplier=numeric(result) end
+        end
+        return {style=style,special_id=specialId,is_tsh=specialId=='TimeskipShoyo' or style:find('TimeskipShoyo',1,true)~=nil,
+            ball_count=ballCount(),ball_gravity=setting('BallGravity',gravityDefault),scale=scale(),
+            spike_power_multiplier=numeric(multiplier),special_metadata_power=metadataPower,one_way_ping=ping,
+            serving=LP:GetAttribute('Context_IsServing')==true or LP:GetAttribute('Context_IsHitting')==true,
+            previous_hit=numeric(RS:GetAttribute('LastHitTimestamp')),server_at_arm=serverTime(),
+            root_position=character and character.PrimaryPart and xyz(character.PrimaryPart.Position) or nil}
+    end
+    local function role(who)
+        if who==LP or who==LP.Name then return 'local' end
+        if typeof(who)=='Instance' and who:IsA('Player') then return 'other' end
+        if type(who)=='string' and who~='' then return 'other' end
+        return 'unknown'
+    end
+    local function safe(callback)
+        return function(...)
+            if dead then return end
+            local ok,message=pcall(callback,...)
+            if not ok and engine then engine:error(message) end
+        end
+    end
+    local function keep(connection) connections[#connections+1]=connection;return connection end
+    local function observeSend(payload)
+        if not engine or not engine.running or type(payload)~='table' or payload.Move~='Spike' then return end
+        if not cachedContext then return end
+        -- No Roblox namecalls inside this observer: preserve the native method context.
+        local sampleContext=table.clone(cachedContext)
+        sampleContext.server_at_arm=numeric(payload.Timestamp) or (cachedContext.server_at_arm and
+            cachedContext.server_at_arm+clock()-(contextClock or clock()))
+        engine:arm({move=payload.Move,ball_id=id(payload.BallId),charge=numeric(payload.Charge),
+            power=numeric(payload.Power),special_charge=numeric(payload.SpecialCharge),
+            look=xyz(payload.LookVector),direction=xyz(payload.Direction),move_direction=xyz(payload.MoveDirection),
+            tilt=xyz(payload.TiltDirection),timestamp=numeric(payload.Timestamp)},sampleContext)
+    end
+    local function installObserver(remote)
+        assert(type(env.method)=='function','O executor nao disponibilizou getnamecallmethod.')
+        local old,owned,mt
+        local lifecycle={dead=false,observe=observeSend}
+        local function wrapped(object,...)
+            if not lifecycle.dead and object==remote and env.method()=='InvokeServer' then
+                -- Never return a replacement, change arguments, or catch the native call.
+                local ok,message=pcall(lifecycle.observe,...)
+                if not ok and engine then engine:error(message) end
+            end
+            return old(object,...)
+        end
+        owned=type(env.closure)=='function' and env.closure(wrapped) or wrapped
+        if type(env.rawmt)=='function' and type(env.readonly)=='function' then
+            mt=env.rawmt(game);old=mt.__namecall
+            assert(type(old)=='function','Metamethod __namecall indisponivel.')
+            env.readonly(mt,false)
+            local ok,message=pcall(function() mt.__namecall=owned end)
+            pcall(env.readonly,mt,true)
+            assert(ok,message)
+        else
+            assert(type(env.hook)=='function','O executor nao disponibilizou um observador de namecall.')
+            old=env.hook(game,'__namecall',owned)
+        end
+        return function()
+            lifecycle.dead=true;lifecycle.observe=nil
+            if mt then
+                pcall(function()
+                    if mt.__namecall==owned then
+                        env.readonly(mt,false);mt.__namecall=old;env.readonly(mt,true)
+                    end
+                end)
+            elseif type(env.rawmt)=='function' and type(env.hook)=='function' then
+                pcall(function() if env.rawmt(game).__namecall==owned then env.hook(game,'__namecall',old) end end)
+            end
+        end
+    end
+    local function findInteract()
+        local packages=RS:FindFirstChild('Packages')
+        local index=packages and packages:FindFirstChild('_Index')
+        if index then
+            for _,package in index:GetChildren() do
+                local root=package:FindFirstChild('knit')
+                local services=root and root:FindFirstChild('Services')
+                local service=services and services:FindFirstChild('BallService')
+                local rf=service and service:FindFirstChild('RF')
+                local remote=rf and rf:FindFirstChild('Interact')
+                if remote and remote:IsA('RemoteFunction') then return remote end
+            end
+        end
+        -- Accommodates the same service mounted outside the package index.
+        for _,candidate in RS:GetDescendants() do
+            if candidate.Name=='BallService' then
+                local rf=candidate:FindFirstChild('RF');local remote=rf and rf:FindFirstChild('Interact')
+                if remote and remote:IsA('RemoteFunction') then return remote end
+            end
+        end
+    end
+    local function onPacket(packet)
+        if not engine or not engine.running or type(packet)~='table' then return end
+        local transform=packet.cframe
+        if typeof(transform)~='CFrame' then return end
+        engine:sample({ball_id=id(packet.ID),p=xyz(transform.Position),v=xyz(packet.velocity),
+            clock=clock(),server=serverTime(),sim=simTime(),scale=scale(),gravity=setting('BallGravity',gravityDefault)})
+    end
+    local function rawPacket(data)
+        if typeof(data)~='buffer' then return end
+        local cursor,length,count=0,buffer.len(data),0
+        while cursor<length do
+            assert(cursor+46<=length,'Pacote BallStream curto.');assert(buffer.readu8(data,cursor)==1,'Schema BallStream mudou.')
+            local offset=cursor+1
+            local position=Vector3.new(buffer.readf32(data,offset),buffer.readf32(data,offset+4),buffer.readf32(data,offset+8))
+            local velocity=Vector3.new(buffer.readf32(data,offset+24),buffer.readf32(data,offset+28),buffer.readf32(data,offset+32))
+            local ballId=buffer.readf64(data,offset+36)
+            local skin=buffer.readu8(data,offset+44);cursor+=46
+            if skin==1 then
+                assert(cursor+2<=length,'Cabecalho Skin curto.')
+                local size=buffer.readu16(data,cursor);cursor+=2+size
+                assert(cursor<=length,'Skin fora do pacote.')
+            else assert(skin==0,'Flag Skin inesperada.') end
+            onPacket({ID=ballId,cframe=CFrame.new(position),velocity=velocity})
+            count+=1;assert(count<=128,'Pacote BallStream grande demais.')
+        end
+    end
+    local function connectSignal(signal,callback)
+        if signal and type(signal.Connect)=='function' then return keep(signal:Connect(safe(callback))) end
+    end
+    local function pollHit()
+        if not engine or not engine.running then return end
+        engine:hit({timestamp=numeric(RS:GetAttribute('LastHitTimestamp')),role=role(RS:GetAttribute('LastHitter')),
+            move=RS:GetAttribute('LastHitType'),position=xyz(RS:GetAttribute('LastHitPosition'))})
+    end
+    local function bind()
+        if bound then return end
+        local packages=assert(RS:FindFirstChild('Packages'),'Packages nao carregou. Entre no jogo e tente novamente.')
+        local knit=require(assert(packages:FindFirstChild('Knit'),'Knit nao encontrado.'))
+        controller=knit.GetController('BallController')
+        assert(controller,'BallController ainda nao esta pronto.')
+        pcall(function() specialController=knit.GetController('SpecialController') end)
+        pcall(function() state=require(RS.Common.State) end)
+        pcall(function() gravityDefault=require(RS.Configuration.Game).Physics.Gravity end)
+        local remote=assert(findInteract(),'BallService/Interact nao encontrado.')
+        cachedContext=context();contextClock=clock()
+        local startCount=#connections
+        local ok,message=pcall(function()
+            removeObserver=installObserver(remote)
+            if connectSignal(controller.Streamed,onPacket) then streamSource='BallController.Streamed'
+            else
+                local zap=RS:FindFirstChild('ZAP');local raw=zap and zap:FindFirstChild('BALL_ZAP_RELIABLE')
+                assert(raw and raw:IsA('RemoteEvent'),'Stream nativo da bola nao encontrado.')
+                connectSignal(raw.OnClientEvent,rawPacket);streamSource='BALL_ZAP_RELIABLE (decoder local)'
+            end
+            pcall(function() ballService=knit.GetService('BallService') end)
+            local touched=ballService and connectSignal(ballService.BallTouched,function(who,ballId)
+                engine:touch(role(who),id(ballId))
+            end)
+            touchAvailable=touched~=nil;engine.hasTouchSource=touchAvailable
+            if ballService then
+                connectSignal(ballService.SurfaceHit,function(ballId) engine:boundary(id(ballId),'colisao_servidor') end)
+                connectSignal(ballService.OnBallDestroyed,function(ballId) engine:boundary(id(ballId),'bola_removida') end)
+            end
+            for _,name in {'LastHitTimestamp','LastHitter','LastHitType'} do
+                keep(RS:GetAttributeChangedSignal(name):Connect(function() task.defer(safe(pollHit)) end))
+            end
+        end)
+        if not ok then
+            if removeObserver then removeObserver();removeObserver=nil end
+            for i=#connections,startCount+1,-1 do pcall(connections[i].Disconnect,connections[i]);table.remove(connections,i) end
+            error(message)
+        end
+        bound=true
+    end
+    local function newSession()
+        local guid=Http:GenerateGUID(false):gsub('[^%w]',''):sub(1,8)
+        metadata={session_id=os.date('!%Y%m%d_%H%M%S')..'_'..guid,created_utc=os.date('!%Y-%m-%dT%H:%M:%SZ'),
+            place_id=game.PlaceId,place_version=game.PlaceVersion,collector='TSH_Coletor_Temporario_V1',
+            target_per_group=5,stream_source=streamSource,server_timestamp_in_stream=false,
+            privacy='Sem nomes, UserIds, JobId, chat ou chaves do payload.'}
+        engine=createRecorder(A,{clock=clock,has_touch_source=touchAvailable})
+        revisionSaved=-1;lastPath=''
+    end
+    newSession()
+    local function report()
+        metadata.stream_source=streamSource;metadata.has_ball_touch_source=engine.hasTouchSource==true
+        metadata.exported_utc=os.date('!%Y-%m-%dT%H:%M:%SZ')
+        return engine:report(metadata)
+    end
+    local function textReport(data)
+        local lines={'TSH - COLETA TEMPORARIA V1',data.metadata.session_id,'',
+            'Aproveitaveis: '..data.summary.usable..' / envios: '..data.summary.total,
+            'Gravidade em studs/s^2. Velocidade em studs/s.',
+            'Velocidade observada = primeira amostra usada apos o contato.',
+            'Velocidade de saida = extrapolacao aproximada, guardada separadamente no JSON.',''}
+        for _,name in {'baixa','media','cheia'} do
+            local g=data.summary.groups[name]
+            lines[#lines+1]=string.format('%s: %d validas | gravidade mediana: %s | velocidade observada mediana: %s',name,g.count,
+                g.gravity_median and string.format('%.3f',g.gravity_median) or '--',
+                g.observed_speed_median and string.format('%.3f',g.observed_speed_median) or '--')
+        end
+        lines[#lines+1]='';lines[#lines+1]='BATIDAS'
+        for _,shot in data.shots do
+            local r=shot.result or {}
+            lines[#lines+1]=string.format('#%d | carga TSH: %s | carga normal: %s | %s | g: %s | v observada: %s',shot.id,
+                A.finite(shot.payload.special_charge) and string.format('%.1f%%',shot.payload.special_charge*100) or '--',
+                A.finite(shot.payload.charge) and string.format('%.3f',shot.payload.charge) or '--',r.reason or shot.status,
+                r.gravity and string.format('%.3f',r.gravity) or '--',r.first_observed_speed and string.format('%.3f',r.first_observed_speed) or '--')
+        end
+        lines[#lines+1]='';lines[#lines+1]='Envie o arquivo _dados.json para analise. Ele preserva as amostras e os motivos de descarte.'
+        return table.concat(lines,'\n')
+    end
+    local function writeVerified(path,text)
+        assert(type(env.write)=='function','writefile/savefile indisponivel; use Copiar JSON.')
+        env.write(path,text)
+        if type(env.read)=='function' then assert(env.read(path)==text,'O arquivo lido nao confere com o salvo.') end
+    end
+    local function save(kind)
+        local data=report();local json=Http:JSONEncode(data)
+        local stem='TSH_Coleta_'..metadata.session_id
+        if type(env.mkdir)=='function' then
+            pcall(env.mkdir,'TSH_Coleta')
+            local path='TSH_Coleta/'..metadata.session_id..'_'..kind..'.json'
+            local ok=pcall(writeVerified,path,json)
+            if ok then
+                if kind=='dados' then writeVerified('TSH_Coleta/'..metadata.session_id..'_resumo.txt',textReport(data)) end
+                return path
+            end
+        end
+        local path=stem..'_'..kind..'.json';writeVerified(path,json)
+        if kind=='dados' then writeVerified(stem..'_resumo.txt',textReport(data)) end
+        return path
+    end
+    local UI={}
+    local function message(text) currentMessage=tostring(text) end
+    local function pause(reason)
+        engine:pause(reason or 'pausado_pelo_usuario');message('Coleta pausada. Os dados continuam nesta sessao.')
+    end
+    local function start()
+        local ok,err=pcall(bind)
+        if not ok then message('Nao iniciou: '..tostring(err));return end
+        cachedContext=context();contextClock=clock()
+        engine:start(numeric(RS:GetAttribute('LastHitTimestamp')))
+        message('Coletando. Faca spikes com cargas diferentes; aguarde a bola voar.')
+    end
+    local function export()
+        pause('exportacao')
+        local ok,path=pcall(save,'dados')
+        if ok then lastPath=path;revisionSaved=engine.revision;message('Salvo e conferido: '..path)
+        else message('Falha ao salvar: '..tostring(path)..' | Os dados continuam na memoria.') end
+        return ok
+    end
+    local function cleanup()
+        if dead then return end
+        dead=true;if removeObserver then removeObserver();removeObserver=nil end
+        for _,c in connections do pcall(c.Disconnect,c) end
+        if UI.gui then UI.gui:Destroy() end
+        if rawget(globals,key)==UI then globals[key]=nil end
+    end
+    function UI.close()
+        if dead then return true end
+        if busy or autosaveBusy then message('Aguarde a operacao em andamento para fechar.');return false end
+        if #engine.shots>0 and not export() then return false end
+        pause('fechado');cleanup();return true
+    end
+    local function action(callback)
+        return function()
+            if busy or dead then return end
+            busy=true
+            task.spawn(function()
+                local ok,err=pcall(callback)
+                if not ok then message('Erro: '..tostring(err));engine:error(err) end
+                busy=false
+            end)
+        end
+    end
+    -- A self-contained UI; all buttons work with mouse or touch.
+    local colors={bg=Color3.fromRGB(20,22,27),panel=Color3.fromRGB(31,34,41),line=Color3.fromRGB(64,68,78),
+        text=Color3.fromRGB(239,241,245),muted=Color3.fromRGB(166,174,189),orange=Color3.fromRGB(255,171,76),green=Color3.fromRGB(102,221,163)}
+    local function make(class,props,parent)
+        local item=Instance.new(class)
+        for name,value in props do item[name]=value end
+        item.Parent=parent;return item
+    end
+    local function round(item,radius) make('UICorner',{CornerRadius=UDim.new(0,radius or 8)},item) end
+    local gui=make('ScreenGui',{Name='TSH_Coletor_Temporario_V1',ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=21000,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+    UI.gui=gui
+    local parent
+    if type(gethui)=='function' then local ok,value=pcall(gethui);if ok then parent=value end end
+    if not parent then parent=LP:FindFirstChildOfClass('PlayerGui') or LP:WaitForChild('PlayerGui') end
+    pcall(function() if syn and syn.protect_gui then syn.protect_gui(gui) end end)
+    gui.Parent=parent
+    local root=make('Frame',{Size=UDim2.fromOffset(520,648),Position=UDim2.new(.5,-260,.5,-324),BackgroundColor3=colors.bg,BorderSizePixel=0,Active=true},gui);round(root,12)
+    make('UIStroke',{Color=colors.line,Thickness=1},root)
+    local scaler=make('UIScale',{Scale=1},root)
+    local header=make('Frame',{Size=UDim2.new(1,0,0,54),BackgroundTransparency=1,Active=true},root)
+    local function label(text,size,height,parent,width)
+        return make('TextLabel',{Size=UDim2.new(1,width or 0,0,height),BackgroundTransparency=1,Text=text,Font=Enum.Font.Gotham,
+            TextSize=size,TextColor3=colors.text,TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Center,TextWrapped=true},parent)
+    end
+    local title=label('TSH  /  Coletor temporário',18,54,header,-110);title.Position=UDim2.fromOffset(18,0)
+    local function button(text,parent,width,color)
+        local b=make('TextButton',{Size=UDim2.new(width or 1,width and -5 or 0,0,40),BackgroundColor3=color or colors.panel,BorderSizePixel=0,
+            Text=text,TextSize=14,Font=Enum.Font.GothamMedium,TextColor3=colors.text,AutoButtonColor=true},parent);round(b,7);return b
+    end
+    local minimize=button('—',header);minimize.Size=UDim2.fromOffset(36,30);minimize.Position=UDim2.new(1,-87,0,12)
+    local close=button('×',header);close.Size=UDim2.fromOffset(36,30);close.Position=UDim2.new(1,-45,0,12)
+    local content=make('ScrollingFrame',{Position=UDim2.fromOffset(16,56),Size=UDim2.new(1,-32,1,-70),BackgroundTransparency=1,BorderSizePixel=0,
+        ScrollBarThickness=4,ScrollBarImageColor3=colors.line,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y},root)
+    make('UIListLayout',{Padding=UDim.new(0,10),SortOrder=Enum.SortOrder.LayoutOrder},content)
+    local order=0
+    local function row(height)
+        order+=1
+        return make('Frame',{Size=UDim2.new(1,-8,0,height),BackgroundTransparency=1,LayoutOrder=order},content)
+    end
+    local stateRow=row(34);local status=label('PAUSADO',13,32,stateRow);status.TextColor3=colors.orange
+    local description=label('Treino • mesma direção e altura de contato. Desligue Auto Corner e Lag Switch durante a medição.',13,48,row(48));description.TextColor3=colors.muted
+    local live=label('Carga TSH: —',15,30,row(30))
+    local cards=row(66);local counters={}
+    for index,item in {{'baixa','BAIXA  <35%'},{'media','MÉDIA  35–94%'},{'cheia','CHEIA  ≥95%'}} do
+        local card=make('Frame',{Size=UDim2.new(1/3,-7,1,0),Position=UDim2.new((index-1)/3,0,0,0),BackgroundColor3=colors.panel,BorderSizePixel=0},cards);round(card)
+        local caption=label(item[2],11,24,card,-14);caption.Position=UDim2.fromOffset(9,4);caption.TextColor3=colors.muted
+        counters[item[1]]=label('0 / 5',21,32,card,-16);counters[item[1]].Position=UDim2.fromOffset(9,27)
+    end
+    local note=label('Os contadores incluem só trechos aproveitáveis. A carga exata de cada batida fica no JSON.',12,36,row(36));note.TextColor3=colors.muted
+    local buttons=row(40)
+    local begin=button('Iniciar coleta',buttons,.5,Color3.fromRGB(40,99,77))
+    local stop=button('Pausar',buttons,.5);stop.Position=UDim2.new(.5,5,0,0)
+    local actions=row(40)
+    local saveButton=button('Parar e exportar',actions,.6,Color3.fromRGB(110,73,36))
+    local copyButton=button('Copiar JSON',actions,.4);copyButton.Position=UDim2.new(.6,5,0,0)
+    local newest=label('Última batida: nenhuma',13,58,row(58));newest.TextColor3=colors.muted
+    local msg=label(currentMessage,13,66,row(66));msg.TextColor3=colors.orange
+    local route=label('Salva JSON completo + resumo TXT. Autosave após as batidas. Pasta: TSH_Coleta.',12,36,row(36));route.TextColor3=colors.muted
+    local bottom=row(32);local reset=button('Salvar e começar nova sessão',bottom);reset.Size=UDim2.new(1,0,0,32);reset.TextSize=12
+    keep(begin.Activated:Connect(action(start)))
+    keep(stop.Activated:Connect(action(function()
+        pause();local ok,path=pcall(save,'autosave')
+        if ok then lastPath=path;revisionSaved=engine.revision else message('Falha ao salvar: '..tostring(path)..' | Dados preservados na memoria.') end
+    end)))
+    keep(saveButton.Activated:Connect(action(export)))
+    keep(copyButton.Activated:Connect(action(function()
+        assert(type(env.clipboard)=='function','Clipboard indisponivel; use Parar e exportar.')
+        env.clipboard(Http:JSONEncode(report()));message('JSON copiado. Cole o conteúdo em um arquivo para enviar.')
+    end)))
+    keep(reset.Activated:Connect(action(function()
+        if #engine.shots>0 and not export() then return end
+        pause('nova_sessao');newSession();message('Nova sessão pronta. Pressione Iniciar coleta.')
+    end)))
+    keep(close.Activated:Connect(function() UI.close() end))
+    local small=false
+    keep(minimize.Activated:Connect(function()
+        small=not small;content.Visible=not small;root.Size=UDim2.fromOffset(520,small and 54 or 648);minimize.Text=small and '+' or '—'
+    end))
+    local dragging,dragStart,origin
+    keep(header.InputBegan:Connect(function(input)
+        if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+            dragging=input;dragStart=input.Position;origin=root.Position
+        end
+    end))
+    keep(Input.InputChanged:Connect(function(input)
+        if dragging and (input==dragging or input.UserInputType==Enum.UserInputType.MouseMovement) then
+            local delta=input.Position-dragStart
+            root.Position=UDim2.new(origin.X.Scale,origin.X.Offset+delta.X,origin.Y.Scale,origin.Y.Offset+delta.Y)
+        end
+    end))
+    keep(Input.InputEnded:Connect(function(input) if input==dragging then dragging=nil end end))
+    local viewport
+    local function resize()
+        local camera=W.CurrentCamera;if not camera then return end
+        local v=camera.ViewportSize
+        if viewport and viewport==v then return end
+        viewport=v;scaler.Scale=math.clamp(math.min((v.X-20)/520,(v.Y-40)/648),.35,1)
+        root.Position=UDim2.fromOffset(math.max(10,(v.X-520*scaler.Scale)*.5),math.max(10,(v.Y-648*scaler.Scale)*.5))
+    end
+    local nextUI=0
+    keep(Run.Heartbeat:Connect(safe(function()
+        if engine.running then
+            cachedContext=context();contextClock=clock()
+            pollHit();engine:tick()
+        end
+        local now=clock();if now<nextUI then return end;nextUI=now+.2
+        resize()
+        local summary=A.summary(engine.shots)
+        status.Text=(busy and 'AGUARDE' or engine.running and 'COLETANDO' or 'PAUSADO')..string.format('   •   %d aproveitáveis / %d envios',summary.usable,summary.total)
+        status.TextColor3=engine.running and colors.green or colors.orange
+        begin.Text=bound and 'Iniciar / retomar' or 'Iniciar coleta'
+        for name,counter in counters do counter.Text=summary.groups[name].count..' / 5';counter.TextColor3=summary.groups[name].count>=5 and colors.green or colors.text end
+        local charge
+        if specialController and type(specialController.ChargeSpring)=='function' then
+            local ok,value=pcall(specialController.ChargeSpring);if ok then charge=numeric(value) end
+        end
+        live.Text='Carga TSH: '..(charge and string.format('%.1f%%',charge*100) or '—')..'    '..(special()=='TimeskipShoyo' and 'TSH detectado' or 'aguardando TSH')
+        local shot=engine.shots[#engine.shots]
+        if shot then
+            local r=shot.result
+            newest.Text=string.format('Última #%d: %s',shot.id,r and (r.usable and 'APROVEITÁVEL' or r.reason) or shot.status)
+            if r and r.gravity then newest.Text..=string.format('\ng ≈ %.2f   |   v observada ≈ %.2f',r.gravity,r.first_observed_speed or 0) end
+        else newest.Text='Última batida: nenhuma' end
+        msg.Text=currentMessage
+        if #engine.errors>0 then msg.Text..='\nDiagnóstico: '..engine.errors[#engine.errors].message end
+        if lastPath~='' then route.Text='Último arquivo: '..lastPath else route.Text='Salva JSON completo + resumo TXT. Autosave após as batidas. Pasta: TSH_Coleta.' end
+        if #engine.shots>0 and engine.revision~=revisionSaved and not autosaveBusy and not busy and now-lastAutosave>2 then
+            autosaveBusy=true;lastAutosave=now;local revision=engine.revision
+            task.spawn(function()
+                local ok,path=pcall(save,'autosave')
+                if ok then revisionSaved=revision;lastPath=path else message('Autosave falhou: '..tostring(path)..' | Use Copiar JSON.') end
+                autosaveBusy=false
+            end)
+        end
+    end)))
+    globals[key]=UI
+    resize()
+    return UI
+end
+
+end)()
+
+CreateApp(Analysis, CreateRecorder)
