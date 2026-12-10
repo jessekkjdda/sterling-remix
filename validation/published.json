@@ -1,6 +1,6 @@
 {
   "version": "V65_TESTE",
-  "status": "awaiting_public_verification",
+  "status": "verified",
   "repository": "jessekkjdda/sterling-remix",
   "branch": "main",
   "previous_version": "V64_TESTE",
@@ -18,14 +18,24 @@
       "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
       "bytes": 1251,
       "sha256": "f175925dee874c371d1dc2ec3c5427f1233c0d283acae46b57f1925a32bfc0d6",
-      "verified": false
+      "verified": true,
+      "commit_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/f6140ef3455bcc0d59ce6a8e64158ac76dde48e1/loader.lua",
+      "commit_url_verified": true,
+      "verification": "Exact bytes match the tested local file at both main and immutable commit URLs."
     },
     {
       "file": "remix.lua",
       "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/remix.lua",
       "bytes": 494448,
       "sha256": "67f54350cb59b05d8efe45682a02695b161bd050cc88d77eb23a706f5598fa8f",
-      "verified": false
+      "verified": true,
+      "commit_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/f6140ef3455bcc0d59ce6a8e64158ac76dde48e1/remix.lua",
+      "commit_url_verified": true,
+      "verification": "Exact bytes match the tested local file at both main and immutable commit URLs."
     }
-  ]
+  ],
+  "tested_commit": "f6140ef3455bcc0d59ce6a8e64158ac76dde48e1",
+  "tested_tree": "af4a6b888c997b09f7d778a8af92729c6de9499b",
+  "source_files_verified": 145,
+  "verified_at": "2026-12-10T21:41:32.234531+00:00"
 }
