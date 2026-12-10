@@ -9,7 +9,15 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/jessekkjdda/sterling-
 Use sempre esse mesmo comando. Quando uma atualização for publicada, a próxima execução
 carregará o novo `remix.lua`. Uma sessão que já está aberta continua com o código que carregou.
 
-A versão atual é **V60_TESTE**. O Auto Receive prepara o Set pela trajetória da bola
+A versão atual é **V61_TESTE**. O Auto Shift Lock, em `Character > Auto Shift Lock`
+(bind padrão `V`), liga o Shift Lock normal do jogo na entrada de um pulo aceito.
+Ele usa o controlador nativo antes do alinhamento e do lançamento, sem a espera fixa
+de 30 ms. O estado fica ligado ao aterrissar e ao desativar a automação; você pode
+desligá-lo pelo comando normal do jogo. Um novo pulo com a automação ativa liga novamente.
+As mudanças de estado feitas pelo próprio jogo continuam valendo.
+Veja `validation/shift_v61.json` para testes e limites de medição.
+
+O Auto Receive prepara o Set pela trajetória da bola
 e acompanha os contatos entre amostras enquanto a ação nativa está ativa, para reduzir
 as falhas com diagonais altas e rápidas. Uma tentativa recusada pelo jogo pode tentar
 novamente; a bola só é marcada como recebida quando o fluxo nativo registra o contato.

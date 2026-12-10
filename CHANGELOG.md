@@ -1,5 +1,15 @@
 # Atualizações
 
+## V61_TESTE — 2026-12-10
+
+- Auto Shift Lock usa o `MouseLockController:Set(true)` do jogo antes da entrada nativa do pulo, em vez de girar o personagem por conta própria.
+- Removida a espera fixa de 30 ms. A ativação acontece antes de o código original alinhar e lançar o personagem; a preparação das dependências ocorre fora do caminho do pulo.
+- O Shift normal fica ligado após aterrissar, conforme solicitado. Desativar a automação também preserva o estado selecionado. O comando manual continua funcionando, e outro pulo aceito pode ligar novamente se a automação estiver ativa.
+- Preservados o deslocamento de câmera, o indicador e o controle nativos. O Auto Shift deixa de manter um bloqueio próprio de `AutoRotate`; a entrada e a saída originais do pulo controlam a rotação.
+- Pulos recusados pelo jogo não acionam o Shift. Limpeza restaura apenas o wrapper instalado pela feature e preserva wrappers posteriores.
+- Testado com os módulos originais de pulo e Mouse Lock dos dois places, com limites de engine simulados. Não foi medida a latência visual real no Roblox/Delta; a atualização elimina a espera artificial, sem prometer latência total de zero ms.
+- IDs de configuração, bind padrão `V`, Auto Receive da V60, TSH, Auto Corner, loader e demais módulos preservados.
+
 ## V60_TESTE — 2026-12-10
 
 - Auto Receive antecipa a preparação do Set pela trajetória prevista e verifica a passagem da bola entre amostras enquanto a hitbox nativa está ativa. Isso cobre contatos muito curtos de diagonais altas que podiam passar entre frames.

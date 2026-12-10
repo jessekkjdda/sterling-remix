@@ -1,5 +1,5 @@
 local hub=(function()
--- sterling remix V60 TESTE | Continuous Auto Receive contacts, native action retries and configurable receive charge. Live validation pending.
+-- sterling remix V61 TESTE | Native Shift Lock at jump entry, without the previous 30 ms wait. Live validation pending.
 local modules,cache,loading={},{},{}
 local function requireBundled(name)
  if cache[name]~=nil then return cache[name] end
@@ -2142,68 +2142,102 @@ end
 
 -- Module: features/autoshiftlock
 modules["features/autoshiftlock"]=function(__bundleRequire)
--- Initializer 579; callbacks 1137-1142, 5534/5536/5537 and 7964.
--- V40: shared rotation ownership and stale-task guards.
-local getRotation=__bundleRequire("core/rotation")
+-- Activate the game's own mouse lock before its jump entry reads the lock state.
+-- No synthetic key, CFrame override, AutoRotate claim or delayed jump callback.
 return function(runtime)
-    local task=runtime.task
     return function(context)
-        local ui,player,workspace=context.ui,context.LP,context.S.Workspace
+        local ui,player=context.ui,context.LP
+        local enabled,generation,loading,nextTry=false,0,nil,0
+        local installed,warned
+        local maid=context.Maid.new()
         ui.registerNotify('autoshiftlock','Auto Shift Lock')
-        local state={enabled=false}
-        local maid,characterMaid=context.Maid.new(),context.Maid.new()
-        local rotation=getRotation(context)
-        local rotationClaim;local generation,characterGeneration=0,0
-        local function restore()
-            local claim=rotationClaim;rotationClaim=nil
-            if claim then claim:release() end
+        local function notify(message)
+            if warned then return end
+            warned=true;ui.notify('Auto Shift Lock: '..tostring(message),5,'autoshiftlock')
         end
-        local function bind(character,token)
-            if not state.enabled or generation~=token or player.Character~=character then return end
-            characterMaid:Clean();restore()
-            characterGeneration+=1;local characterToken=characterGeneration
-            local humanoid=character:WaitForChild('Humanoid',10)
-            local root=character:WaitForChild('HumanoidRootPart',10)
-            if not humanoid or not root or not state.enabled or generation~=token
-                or characterGeneration~=characterToken or player.Character~=character then return end
-            local claim=rotation:capture(humanoid);rotationClaim=claim
-            local function valid()
-                return state.enabled and generation==token and characterGeneration==characterToken
-                    and rotationClaim==claim and player.Character==character and humanoid.Parent and root.Parent
+        local function live(token)
+            return enabled and token==generation and not context.unloaded
+        end
+        local function find(root,names)
+            for _,name in ipairs(names) do root=root and root:FindFirstChild(name) end
+            return root
+        end
+        local function uninstall()
+            local state=installed;installed=nil
+            if not state then return end
+            state.dead=true
+            if state.validation.enterJumpState==state.wrapper then
+                state.validation.enterJumpState=state.original
             end
-            local function faceCamera()
-                if not valid() then return end
-                local camera=workspace.CurrentCamera
-                if camera then
-                    local look=camera.CFrame.LookVector
-                    local flat=runtime.Vector3.new(look.X,0,look.Z)
-                    if flat.Magnitude>0 then root.CFrame=runtime.CFrame.lookAt(root.Position,root.Position+flat.Unit) end
-                end
-            end
-            characterMaid:Give(humanoid:GetPropertyChangedSignal('Jump'):Connect(function()
-                if not valid() then return end
-                if humanoid.Jump then
-                    task.defer(function()
-                        task.wait(.03)
-                        if valid() then claim:hold(10,faceCamera) end
+        end
+        local function prepare(token)
+            if not live(token) then return end
+            local ok,state=pcall(function()
+                local controller=context.knit.controller('MouseLockController')
+                if not controller or type(controller.Set)~='function' or type(controller.Enabled)~='function' then return nil end
+                local mouse=controller.MouseLock
+                if type(mouse)~='table' or type(mouse.ToggleMouseLock)~='function' or type(mouse.GetCameras)~='function' then return nil end
+                local cameras=mouse:GetCameras()
+                -- Native ToggleMouseLock waits during camera startup. Prepare outside
+                -- the jump path and install only after that controller is available.
+                if type(cameras)~='table' or not cameras.activeMouseLockController then return nil end
+                if type(controller.Enabled())~='boolean' then return nil end
+                local module=find(context.S.ReplicatedFirst,{'Controllers','GameController','Actions','Move','Jump','Validation'})
+                if not module then return nil end
+                local validation=runtime.require(module)
+                if type(validation)~='table' or type(validation.enterJumpState)~='function' then return nil end
+                return {controller=controller,mouse=mouse,cameras=cameras,validation=validation,
+                    original=validation.enterJumpState,token=token}
+            end)
+            if not live(token) then return end
+            if not ok then notify(state);return end
+            if not state then return end
+            local original=state.original
+            state.wrapper=function(jump,...)
+                local client=type(jump)=='table' and jump.Client
+                local character=player.Character
+                if not state.dead and live(state.token) and client and client.Player==player
+                    and character and client.Character==character and client.Humanoid and client.Root
+                    and client.Humanoid.Parent==character and client.Root.Parent==character
+                    and character:FindFirstChild('Humanoid')==client.Humanoid and client.Humanoid.Health>0 then
+                    local activated,message=pcall(function()
+                        local controller=state.controller
+                        if controller.Enabled() then return end
+                        if controller.MouseLock~=state.mouse or not state.cameras.activeMouseLockController then return end
+                        controller:Set(true)
                     end)
-                else claim:hold(10) end
-            end))
+                    if not activated then notify(message) end
+                end
+                -- The original entry performs the alignment and retains all jump
+                -- parameters, state transitions and return values.
+                return original(jump,...)
+            end
+            state.validation.enterJumpState=state.wrapper;installed=state
+        end
+        local function queuePrepare()
+            local token=generation
+            if not live(token) or installed or loading==token or runtime.os.clock()<nextTry then return end
+            loading=token;nextTry=runtime.os.clock()+1
+            runtime.task.spawn(function()
+                prepare(token)
+                if loading==token then loading=nil end
+            end)
         end
         local function start()
-            if state.enabled then return end
-            state.enabled=true;generation+=1
-            local token=generation
-            if player.Character then task.spawn(bind,player.Character,token) end
-            maid:Give(player.CharacterAdded:Connect(function(character) task.spawn(bind,character,token) end))
+            if enabled then return end
+            enabled=true;generation+=1;nextTry=0;warned=false
+            maid:Give(context.S.RunService.Heartbeat:Connect(queuePrepare))
+            queuePrepare()
         end
         local function stop()
-            state.enabled=false;generation+=1;characterGeneration+=1
-            maid:Clean();characterMaid:Clean();restore()
+            enabled=false;generation+=1;maid:Clean();uninstall()
+            -- A real Shift Lock stays in the state the player/game last selected.
+            -- Disabling automation does not toggle that native state.
         end
         context.maid:Give(stop)
         local group=ui.group('Character','Auto Shift Lock','Left')
-        local toggle=group:AddToggle('autoshiftlock',{text='Auto Shift Lock',tip='Face the camera direction whenever you jump',default=false,
+        local toggle=group:AddToggle('autoshiftlock',{text='Auto Shift Lock',
+            tip='Enable normal Shift Lock as a jump begins; stays on until manually toggled',default=false,
             callback=function(value) if value then start() else stop() end end})
         group:AddKeybind('autoshiftlockkey',{text='Toggle key',tip='Press to switch Auto Shift Lock on or off',default='V',
             callback=function()

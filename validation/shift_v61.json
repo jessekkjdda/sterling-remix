@@ -1,0 +1,94 @@
+{
+  "version": "V61_TESTE",
+  "passed": true,
+  "bundle_sha256": "6768f34331bc9e9e40d0e2ecab75080105ce71fdf873ee80343c797d72641350",
+  "compiled_files": 89,
+  "loader_checks": 48,
+  "public_feature_suites": [
+    {
+      "name": "test_native_shift_v61",
+      "checks": 47,
+      "mismatches": 0
+    },
+    {
+      "name": "test_autoreceive_v60",
+      "checks": 131,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_motion_v60",
+      "checks": 456,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_geometry_v57",
+      "checks": 18,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_power_ui_v60",
+      "checks": 68,
+      "mismatches": 0
+    },
+    {
+      "name": "test_ui_clicks_v57",
+      "checks": 2024,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_loss_v59",
+      "checks": 45,
+      "mismatches": 0
+    }
+  ],
+  "public_feature_checks": 2789,
+  "private_native_suites": [
+    {
+      "name": "original_native_shift_and_jump",
+      "checks": 70,
+      "mismatches": 0,
+      "place_variants": 2
+    }
+  ],
+  "private_native_checks": 70,
+  "total_behavior_checks": 2907,
+  "private_original_body_count": 8,
+  "behavior": [
+    "Accepted native jump activates MouseLockController:Set(true) before original entry and launch.",
+    "Already enabled normal lock is preserved without toggling or rewriting it.",
+    "Original entry handles camera-facing alignment; original landing handles AutoRotate restoration.",
+    "Lock remains selected after landing and after disabling automation, as requested.",
+    "Manual native toggle remains available; a later accepted jump can turn lock on again while automation is enabled.",
+    "Camera startup readiness is checked outside the jump path; missing dependencies retry in the background.",
+    "Disable, stale setup generations, respawn, native errors and later third-party wrappers are handled without cancelling original jump entry.",
+    "Existing IDs and V bind remain compatible."
+  ],
+  "validation": [
+    "Public authored API-boundary tests exercise ordering, state ownership, exact argument/return forwarding, cleanup and readiness recovery.",
+    "Original MouseLockController, Cell, jump action and Validation bodies from both supplied places were exercised with engine and networking boundaries simulated.",
+    "Busy, stunned, serving, spectating and dead native jumps remain rejected before automatic activation.",
+    "Original native controller and PlayerModule boundary agree on lock state, camera offset and manual toggle behavior.",
+    "No task.wait, defer, scheduled work or scheduler tick was added on the prepared jump path in deterministic tests.",
+    "Full current package compiled and loader, Auto Receive, receive power UI, UI click and TSH suites passed."
+  ],
+  "scope": {
+    "changed_production_modules": [
+      "luau/features/autoshiftlock.luau"
+    ],
+    "unchanged_production_modules": 59,
+    "loader_unchanged": true,
+    "auto_receive_unchanged": true,
+    "tsh_unchanged": true,
+    "auto_corner_unchanged": true
+  },
+  "limitations": [
+    "No live Roblox/Delta playtest or actual screen-to-input latency measurement.",
+    "Deterministic timing verifies absence of an added wait; it does not measure CPU overhead, rendering latency, executor overhead or total zero-ms response.",
+    "Native camera and controller must be initialized; while unready, the original jump continues unchanged.",
+    "Native game transitions and manual controls retain authority over lock state.",
+    "Private place bodies, hashes and private integration fixtures are not published.",
+    "Historical native V60/V59/V58/V57 checks are not included in fresh check totals."
+  ],
+  "live_roblox_execution": false,
+  "validated_at": "2026-12-10T15:28:03.876189+00:00"
+}

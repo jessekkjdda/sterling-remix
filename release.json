@@ -1,7 +1,7 @@
 {
-  "version": "V60_TESTE",
+  "version": "V61_TESTE",
   "channel": "test",
-  "previous_version": "V59_TESTE",
+  "previous_version": "V60_TESTE",
   "loader_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
   "entrypoint": "remix.lua",
   "modules": [
@@ -66,8 +66,8 @@
     "luau/features/receive_native.luau",
     "luau/features/receive_motion.luau"
   ],
-  "bundle_header": "-- sterling remix V60 TESTE | Continuous Auto Receive contacts, native action retries and configurable receive charge. Live validation pending.",
-  "sha256": "e534237b80e2aae51e6fd3e7618590a5d7bf11dec7ee324d8ee6bce3d076a5fa",
+  "bundle_header": "-- sterling remix V61 TESTE | Native Shift Lock at jump entry, without the previous 30 ms wait. Live validation pending.",
+  "sha256": "6768f34331bc9e9e40d0e2ecab75080105ce71fdf873ee80343c797d72641350",
   "historical_luau_checks": 17304,
   "historical_validation": "validation/V56_original.json",
   "release_date": "2026-12-10"

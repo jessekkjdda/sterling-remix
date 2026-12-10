@@ -22,7 +22,7 @@
   "luau/features/attributes.luau": "ce0fd3b15f0cc43276e20bd1800ae2cbd85881548c0c8e9f6ff66f698eb691ec",
   "luau/features/autocorner.luau": "33fdd50d8576521c9ccf0bda54b36756d179f18034e71fe2fbc6b2c19a638ca9",
   "luau/features/autoreceive.luau": "3ff0cefc526f106d5d6b706f959330b5e56e80939bdd7a86713f6ffd81e8a4e1",
-  "luau/features/autoshiftlock.luau": "d1c22ff16c01f562159bd0faf055d699521f31e7ebba397baef45a5cf06f996f",
+  "luau/features/autoshiftlock.luau": "e9378b2dd23e76e056c8dd595da7dc0f256687e3d58522362b8275d6ca7c4ff1",
   "luau/features/avatar.luau": "ccbea40a06b33950179f8f6f6f86402b541f65e7110357a0fd02e18c2e6fb776",
   "luau/features/ball.luau": "e8477e7956a59d3892e295923d7cd59983998684f189654a946a886cf1c1be51",
   "luau/features/ballesp.luau": "3271744dfb89170945810764c595be95c0eadfd01ab4202f21094c51b8fb871f",
