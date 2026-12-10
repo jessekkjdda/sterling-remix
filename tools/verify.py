@@ -21,7 +21,7 @@ def main():
  (ROOT/'validation/loader.log').write_text(log,encoding='utf-8',newline='\n')
  meta=json.loads((ROOT/'release.json').read_text(encoding='utf-8'))
  suites=[]
- for name,marker in [('test_native_shift_v63','NATIVE_SHIFT_V63_CHECKS'),('test_shift_view_v63','SHIFT_VIEW_V63_CHECKS'),('test_autoreceive_v60','AUTORECEIVE_V60_CHECKS'),('test_receive_motion_v60','RECEIVE_MOTION_V60_CHECKS'),('test_receive_geometry_v57','RECEIVE_GEOMETRY_V57_CHECKS'),('test_receive_power_ui_v60','RECEIVE_POWER_UI_V60_CHECKS'),('test_ui_clicks_v57','WINDS_CLICKS_V57_CHECKS'),('test_tsh_loss_v59','TSH_LOSS_V59_CHECKS')]:
+ for name,marker in [('test_tsh_visual_v64','TSH_VISUAL_V64_CHECKS'),('test_native_shift_v63','NATIVE_SHIFT_V63_CHECKS'),('test_shift_view_v63','SHIFT_VIEW_V63_CHECKS'),('test_autoreceive_v60','AUTORECEIVE_V60_CHECKS'),('test_receive_motion_v60','RECEIVE_MOTION_V60_CHECKS'),('test_receive_geometry_v57','RECEIVE_GEOMETRY_V57_CHECKS'),('test_receive_power_ui_v60','RECEIVE_POWER_UI_V60_CHECKS'),('test_ui_clicks_v57','WINDS_CLICKS_V57_CHECKS'),('test_tsh_loss_v59','TSH_LOSS_V59_CHECKS')]:
   output=run([runner,ROOT/'tests'/(name+'.luau')])
   checked=int(re.search(marker+r'\s+(\d+)\s+MISMATCH\s+0',output)[1])
   suites.append({'name':name,'checks':checked,'mismatches':0})

@@ -9,7 +9,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/jessekkjdda/sterling-
 Use sempre esse mesmo comando. Quando uma atualização for publicada, a próxima execução
 carregará o novo `remix.lua`. Uma sessão que já está aberta continua com o código que carregou.
 
-A versão atual é **V63_TESTE**. O Auto Shift Lock, em `Character > Auto Shift Lock`
+A versão atual é **V64_TESTE**. O Auto Shift Lock, em `Character > Auto Shift Lock`
 (bind padrão `V`), liga o Shift Lock normal do jogo na entrada de um pulo aceito.
 Ele usa o controlador nativo antes do alinhamento e do lançamento, sem a espera fixa
 de 30 ms. Mantém o Shift durante a subida e no topo do salto, e o desliga na descida
@@ -39,10 +39,10 @@ O TSH Bar Lock usa a rotina original do jogo para
 carregar no chão e reduz as perdas nas viradas e ao ficar parado. A barra ainda pode
 esvaziar. No ar, continua carregando gradualmente pela mesma mola nativa, inclusive
 sem movimento; cooldown e saque continuam sob controle do jogo.
-O HUD acompanha a carga real. O modo Legit conserva o comportamento anterior.
+Na V64, somente o HUD do Bar Lock normal acompanha as regras visuais originais de movimento, virada, parada, pulo e cooldown. A carga real e as batidas continuam com o funcionamento da V63, por isso a barra visível pode diferir da carga disponível. Desligar o Bar Lock ou trocar para Legit devolve o HUD à carga real. O modo Legit conserva o comportamento anterior.
 Veja `CHANGELOG.md` e `validation/tsh_v59.json` para escopo e testes.
 
-O TSH da V59, a UI cinza cromada e o Auto Corner experimental foram preservados.
+A mecânica TSH da V59, a UI cinza cromada e o Auto Corner experimental foram preservados.
 As versões anteriores estão em `versions/`. O estado da publicação fica separado em
 `validation/published.json`, com a verificação dos arquivos públicos após cada atualização.
 

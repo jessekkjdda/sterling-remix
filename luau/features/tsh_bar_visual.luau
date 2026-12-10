@@ -120,7 +120,7 @@ return function(runtime)
                 local seed=type(controller.ChargeSpring)=='function' and controller.ChargeSpring() or 0
                 local data=special.Metadata and special.Metadata.Spring or {}
                 model={char=char,special=special,spring=Spring.new(seed or 0,data.Speed or 30,data.Damping or 1),
-                    goal=seed or 0,look=runtime.Vector3.new(0,0,0),direction=type(controller.Direction)=='function' and controller.Direction() or nil,
+                    goal=seed or 0,look=char:GetPivot().LookVector,direction=type(controller.Direction)=='function' and controller.Direction() or nil,
                     debounce=false}
             end
             if debounce(special) or delta<=0 then return end

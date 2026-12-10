@@ -1,7 +1,7 @@
 {
-  "version": "V63_TESTE",
+  "version": "V64_TESTE",
   "channel": "test",
-  "previous_version": "V62_TESTE",
+  "previous_version": "V63_TESTE",
   "loader_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
   "entrypoint": "remix.lua",
   "modules": [
@@ -67,8 +67,8 @@
     "luau/features/receive_motion.luau",
     "luau/features/shift_view.luau"
   ],
-  "bundle_header": "-- sterling remix V63 TESTE | Center native Auto Shift camera and preserve airborne movement across pre-landing release. Live validation pending.",
-  "sha256": "880677362342620fb1196ae5523d3836616a327f5de0347219222037fe972ad6",
+  "bundle_header": "-- sterling remix V64 TESTE | Native-style visual TSH bar; Bar Lock gameplay preserved. Live validation pending.",
+  "sha256": "9a0385a1526844f62ec087481c26595047e4f6e4db98ee8f1a0e958d3b6e0fff",
   "historical_luau_checks": 17304,
   "historical_validation": "validation/V56_original.json",
   "release_date": "2026-12-10"

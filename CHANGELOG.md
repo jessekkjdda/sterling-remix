@@ -1,5 +1,13 @@
 # Atualizações
 
+## V64_TESTE — 2026-12-10
+
+- O TSH Bar Lock normal volta a usar uma animação visual independente no HUD original, com a mola e as regras normais de movimento, parada, virada e pulo do jogo.
+- A carga real, as perdas reduzidas e o ganho aéreo permanecem exatamente como na V63. A barra visual pode divergir da carga que o ataque utiliza; a descrição do toggle informa essa diferença.
+- A apresentação só escreve o Offset do gradiente da barra TSH. Não muda alvos de carga, saída da mola real, payloads, movimento ou cooldown. Desligar, trocar para Legit ou descarregar a hub remove a apresentação.
+- Auto Receive e suas opções não foram alterados nesta versão; proteção para bolas fora e recepção com Bump foram apenas analisadas.
+- Validação local e limites em validation/tsh_visual_v64.json. Playtest no Roblox/Delta pendente.
+
 ## V63_TESTE — 2026-12-10
 
 - Corrigida a regressão da V62 em que desligar o Shift antes da física trocava a base de movimento de um salto com `State.IsStrafe` ativo. A falha foi reproduzida com os módulos originais dos dois places e podia causar uma virada de 90 graus em um cenário de câmera/personagem desalinhados.
