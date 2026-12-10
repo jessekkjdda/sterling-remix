@@ -1,0 +1,23 @@
+TSH / TILT LAB V2 — COLETOR TEMPORARIO INDEPENDENTE
+
+1. Execute TODO o TXT no cliente, com TSH equipado, em treino.
+2. Desligue Auto Corner, Auto Shift e Lag Switch. Mantenha o Shift manual no mesmo estado e use o mesmo tipo de levantamento.
+3. A etapa inicial e 95%+ / NEUTRO. Pode usar o TSH Bar Lock nessa faixa; o coletor nao o altera.
+4. Faca o spike com forca normal de 95% ou mais. Carga normal e carga TSH sao campos diferentes.
+5. Mantenha o comando desejado ate a batida. A grade tem NEUTRO, A, D, S+A e S+D para 95%+ e para a faixa zerada (ate 3%).
+6. Cada celula pede cinco batidas normais aproveitaveis: 50 amostras iniciais. Ao completar a etapa, o menu sugere a proxima. Pode clicar em qualquer celula.
+7. Para 0–3%, desligue o Bar Lock manualmente e espere a carga cair. A faixa sempre vem do SpecialCharge real no envio, e nao do pico anterior da barra.
+8. Fracas/WeakHit, cargas intermediarias, erros e voos curtos ficam no JSON, mas nao preenchem os cinco testes normais da celula. Podem ser necessarias mais de 50 tentativas.
+9. Se mudar estilo, potencia de atributo ou modificador de fisica, salve e abra uma nova sessao para nao misturar condicoes.
+10. Clique Parar e exportar. Envie o arquivo terminado em _dados.json. Pasta: TSH_Tilt_Coleta. Tambem ha resumo TXT, autosave e Copiar JSON.
+
+REGISTROS
+Comandos de movimento/pulo/Shift (sem texto de chat), Camera/Root/Pivot no envio, TiltDirection/MoveDirection e cargas, pose de torso/maos e motor de tilt quando disponiveis, geometria relativa da bola, entrada/saida do stream, confirmacao de contato, WeakHit e SurfaceHit.
+
+O coletor apenas observa. Nao envia ataques, nao muda payload, bola, mira, teclas, carga, Bar Lock ou configuracoes do hub. A versao principal do hub permanece separada.
+
+Posicao reportada pelo evento de superficie e previsao de queda sao campos diferentes. O stream nao tem timestamp de simulacao: as estimativas de saida/queda ficam identificadas como aproximadas. O JSON preserva os dados brutos para revisao.
+
+Use writefile ou savefile. Se makefolder falhar, tenta salvar na raiz do executor. Se a gravacao falhar, o menu mantem os dados; use Copiar JSON ou tente exportar novamente. Nao feche o cliente antes de salvar.
+
+Testado localmente com fixtures de UI/adaptadores e registros anteriores; falta playtest no Roblox/Delta.
