@@ -1,0 +1,163 @@
+{
+  "version": "V65_TESTE",
+  "passed": true,
+  "bundle_sha256": "67f54350cb59b05d8efe45682a02695b161bd050cc88d77eb23a706f5598fa8f",
+  "base_behavior": "V61 native Shift activation and camera. Current TSH, Receive and Corner preserved.",
+  "changes": [
+    "Restore native V61 camera offsets and indicator; remove the V63 camera-centering layer.",
+    "Use the native Set(true) at accepted jump entry without a scheduled wait. Already-on manual Shift is not automatically released.",
+    "Release only on an airborne downward ground approach predicted by one frame, clamped to 1/240..1/30 seconds.",
+    "For a strafe jump, convert only State.MoveDirection through the same body/camera transform as native Physics, then clear IsStrafe after a successful native release.",
+    "Do not change the separate Handlers movement latch used to build spike contexts, spike payloads, tilt or charge.",
+    "Protect heading in the short released strafe tail through shared AutoRotate ownership without writing a CFrame. Release on native exit, manual control, redirect, respawn or unload.",
+    "Do not replace Enabled or the native velocity evaluator. No camera getter or CameraOffset adapter remains active."
+  ],
+  "compiled_files": 96,
+  "loader_checks": 48,
+  "public_feature_suites": [
+    {
+      "name": "test_tsh_visual_v64",
+      "checks": 5695,
+      "mismatches": 0
+    },
+    {
+      "name": "test_native_shift_v65",
+      "checks": 360,
+      "mismatches": 0
+    },
+    {
+      "name": "test_autoreceive_v60",
+      "checks": 131,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_motion_v60",
+      "checks": 456,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_geometry_v57",
+      "checks": 18,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_power_ui_v60",
+      "checks": 68,
+      "mismatches": 0
+    },
+    {
+      "name": "test_ui_clicks_v57",
+      "checks": 2024,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_loss_v59",
+      "checks": 45,
+      "mismatches": 0
+    }
+  ],
+  "public_feature_checks": 8797,
+  "private_native_suites": [
+    {
+      "name": "v61_parity_and_final_cutoff",
+      "checks": 6808,
+      "cases": 128,
+      "mismatches": 0
+    },
+    {
+      "name": "manual_lifecycle_redirect_and_v62_negative_control",
+      "checks": 40,
+      "mismatches": 0
+    },
+    {
+      "name": "isolated_direction_conversion_and_native_spike",
+      "checks": 1260,
+      "cases": 180,
+      "mismatches": 0
+    }
+  ],
+  "private_native_checks": 8108,
+  "unchanged_production_modules": [
+    "luau/main.luau",
+    "luau/factories.luau",
+    "luau/module_loader.luau",
+    "luau/feature_order.luau",
+    "luau/runtime_bindings.luau",
+    "luau/sterling_main.luau",
+    "luau/core/config.luau",
+    "luau/core/env.luau",
+    "luau/core/floatbtn.luau",
+    "luau/core/hooks.luau",
+    "luau/core/inventory.luau",
+    "luau/core/items.luau",
+    "luau/core/knit.luau",
+    "luau/core/maid.luau",
+    "luau/core/roster.luau",
+    "luau/core/textwatch.luau",
+    "luau/core/ui.luau",
+    "luau/core/util.luau",
+    "luau/features/airmovement.luau",
+    "luau/features/animations.luau",
+    "luau/features/attributes.luau",
+    "luau/features/autocorner.luau",
+    "luau/features/autoreceive.luau",
+    "luau/features/avatar.luau",
+    "luau/features/ball.luau",
+    "luau/features/ballesp.luau",
+    "luau/features/ballprediction.luau",
+    "luau/features/characterlines.luau",
+    "luau/features/configs.luau",
+    "luau/features/data.luau",
+    "luau/features/hitbox.luau",
+    "luau/features/jersey.luau",
+    "luau/features/jumpesp.luau",
+    "luau/features/maxserve.luau",
+    "luau/features/movement.luau",
+    "luau/features/playercard.luau",
+    "luau/features/protect.luau",
+    "luau/features/scoreeffect.luau",
+    "luau/features/spikesettings.luau",
+    "luau/features/spikesettings2.luau",
+    "luau/features/spikesettings2_ui.luau",
+    "luau/features/spins_engine.luau",
+    "luau/features/uisettings.luau",
+    "luau/features/visuallevel.luau",
+    "luau/ui/sterling_settings.luau",
+    "luau/ui/sterling_bindings.luau",
+    "luau/ui/mobile_device.luau",
+    "luau/core/rotation.luau",
+    "luau/features/tsh_bar_lock.luau",
+    "luau/features/tsh_bar_visual.luau",
+    "luau/ui/winds_original_menu.luau",
+    "luau/ui/winds_original_vendor.luau",
+    "luau/ui/winds_control_layout.luau",
+    "luau/features/desync_rotation_guard.luau",
+    "luau/features/lag_switch.luau",
+    "luau/features/tsh_bar_lock_legit.luau",
+    "luau/features/corner_trajectory.luau",
+    "luau/features/receive_native.luau",
+    "luau/features/receive_motion.luau"
+  ],
+  "coverage": [
+    "both supplied place variants",
+    "30/60/144/240 FPS",
+    "normal and strafe contexts",
+    "manual Shift initially on/off",
+    "dynamic camera before cutoff",
+    "neutral, forward, lateral and diagonal movement",
+    "native spike LookVector/MoveDirection/TiltDirection and charge comparison",
+    "manual changes, cancellation and actor removal",
+    "native redirection after release",
+    "real native flag and PlayerModule state",
+    "V62 reproduces the movement-basis regression as a negative control"
+  ],
+  "limitations": [
+    "No live Roblox/Delta playtest or real input/render latency measurement.",
+    "Original native modules are exercised with engine, camera rendering, network and hitbox boundaries simulated. Rotation response is an explicit simulated engine boundary.",
+    "Spike comparisons preserve the same pose and input at the transition. External aim modifiers and future camera/player input can affect a later shot.",
+    "Pre-landing timing depends on sampled velocity, frame time, floor state and native collision filters. Low frame rates or unusual collisions can require the native-exit fallback.",
+    "Private extracted bodies, source hashes and private integration fixtures are not published."
+  ],
+  "live_roblox_execution": false,
+  "mismatches": 0
+}

@@ -22,7 +22,7 @@
   "luau/features/attributes.luau": "ce0fd3b15f0cc43276e20bd1800ae2cbd85881548c0c8e9f6ff66f698eb691ec",
   "luau/features/autocorner.luau": "33fdd50d8576521c9ccf0bda54b36756d179f18034e71fe2fbc6b2c19a638ca9",
   "luau/features/autoreceive.luau": "3ff0cefc526f106d5d6b706f959330b5e56e80939bdd7a86713f6ffd81e8a4e1",
-  "luau/features/autoshiftlock.luau": "643d9afd1a2ab44997a0efa2c464974ac73c187ccc34a3ceacdddc6bd031dbd7",
+  "luau/features/autoshiftlock.luau": "98c7c59fb4894ce14b545dfb12df7576bb1b8bce56be1865ddeda64446567a47",
   "luau/features/avatar.luau": "ccbea40a06b33950179f8f6f6f86402b541f65e7110357a0fd02e18c2e6fb776",
   "luau/features/ball.luau": "e8477e7956a59d3892e295923d7cd59983998684f189654a946a886cf1c1be51",
   "luau/features/ballesp.luau": "3271744dfb89170945810764c595be95c0eadfd01ab4202f21094c51b8fb871f",
@@ -58,6 +58,5 @@
   "luau/features/tsh_bar_lock_legit.luau": "129310988ffe84c137394cc0ab9808e68fef2e0983c7c0610ea8ba54b1065c43",
   "luau/features/corner_trajectory.luau": "39b8bfe81230816400230ce666e63eae249e85634d9f51d63200a0ed91764b53",
   "luau/features/receive_native.luau": "76448c8dac910be416a228704086c8f89a814b36f10541bb83827fc0b38ae231",
-  "luau/features/receive_motion.luau": "17bb9fdf08dd7cdeb62bf039605c0e153293c50651717a5f298fb3c26988ef49",
-  "luau/features/shift_view.luau": "ec946082835f68b288d8dfb00aaff816f78b3f8a99582095bbc3472f786a17e7"
+  "luau/features/receive_motion.luau": "17bb9fdf08dd7cdeb62bf039605c0e153293c50651717a5f298fb3c26988ef49"
 }

@@ -1,7 +1,7 @@
 {
-  "version": "V64_TESTE",
+  "version": "V65_TESTE",
   "channel": "test",
-  "previous_version": "V63_TESTE",
+  "previous_version": "V64_TESTE",
   "loader_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
   "entrypoint": "remix.lua",
   "modules": [
@@ -64,11 +64,10 @@
     "luau/features/tsh_bar_lock_legit.luau",
     "luau/features/corner_trajectory.luau",
     "luau/features/receive_native.luau",
-    "luau/features/receive_motion.luau",
-    "luau/features/shift_view.luau"
+    "luau/features/receive_motion.luau"
   ],
-  "bundle_header": "-- sterling remix V64 TESTE | Native-style visual TSH bar; Bar Lock gameplay preserved. Live validation pending.",
-  "sha256": "9a0385a1526844f62ec087481c26595047e4f6e4db98ee8f1a0e958d3b6e0fff",
+  "bundle_header": "-- sterling remix V65 TESTE | Restore V61 native Shift camera and safely convert movement on final descent. Live validation pending.",
+  "sha256": "67f54350cb59b05d8efe45682a02695b161bd050cc88d77eb23a706f5598fa8f",
   "historical_luau_checks": 17304,
   "historical_validation": "validation/V56_original.json",
   "release_date": "2026-12-10"

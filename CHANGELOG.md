@@ -1,5 +1,14 @@
 # Atualizações
 
+## V65_TESTE — 2026-12-10
+
+- Auto Shift volta à ativação e câmera nativas da V61. A câmera centrada da V63 deixa de atuar; o indicador do jogo continua mostrando o Shift real.
+- Desligamento refeito para a aproximação final do chão em descida, com previsão de um frame e confirmação de estado aéreo.
+- Na saída de um pulo Strafe, somente a direção interna de movimento do pulo é convertida para a direção equivalente no mundo. O estado Shift passa a falso de verdade, sem interceptar seu getter ou o avaliador de velocidade.
+- O latch de movimento usado pelo spike, os tilts, as cargas e o emissor de batidas não são alterados. A proteção temporária de rotação no trecho final libera no término do pulo, em mudança manual ou redirecionamento nativo.
+- Um Shift já ligado pelo jogador permanece manual. O bind e os IDs de configuração continuam iguais.
+- Auto Receive, Auto Corner, TSH Bar Lock e seu visual da V64 preservados. Testes e limites em validation/shift_v65.json; playtest real pendente.
+
 ## V64_TESTE — 2026-12-10
 
 - O TSH Bar Lock normal volta a usar uma animação visual independente no HUD original, com a mola e as regras normais de movimento, parada, virada e pulo do jogo.
