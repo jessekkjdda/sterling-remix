@@ -1,0 +1,94 @@
+{
+  "version": "V62_TESTE",
+  "passed": true,
+  "bundle_sha256": "596fccb0b7dccd08aee2e4ede01f60303fd15256804f7e62422777b47bfd5d57",
+  "compiled_files": 90,
+  "loader_checks": 48,
+  "public_feature_suites": [
+    {
+      "name": "test_native_shift_v62",
+      "checks": 213,
+      "mismatches": 0
+    },
+    {
+      "name": "test_autoreceive_v60",
+      "checks": 131,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_motion_v60",
+      "checks": 456,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_geometry_v57",
+      "checks": 18,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_power_ui_v60",
+      "checks": 68,
+      "mismatches": 0
+    },
+    {
+      "name": "test_ui_clicks_v57",
+      "checks": 2024,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_loss_v59",
+      "checks": 45,
+      "mismatches": 0
+    }
+  ],
+  "public_feature_checks": 2955,
+  "private_native_suites": [
+    {
+      "name": "original_native_shift_jump_and_physics",
+      "checks": 270,
+      "mismatches": 0,
+      "place_variants": 2
+    }
+  ],
+  "private_native_checks": 270,
+  "total_behavior_checks": 3273,
+  "private_original_body_count": 10,
+  "behavior": [
+    "Normal native Shift Lock turns on before accepted jump alignment and launch, without the previous 30 ms wait.",
+    "During descent, a separate native-footprint Blockcast predicts ground over two frame durations, clamped between 1/120 and 1/15 second, using actual vertical speed and gravity.",
+    "The normal lock releases before the original native physics step when ground approaches; native CollisionSweep and HasLanded are never replaced.",
+    "Ascent, apex and descent far from ground keep lock enabled. Wall normals are excluded from the ground decision.",
+    "Prediction does not depend on HasLifted, which can miss the initial ground sample.",
+    "Normal exit/cancellation, feature disable and character removal release only the automatic ownership that remains active.",
+    "Manual and native menu/round Set calls end automatic ownership for that jump, including explicit unchanged-state selections.",
+    "Original jump entry, physics step, exit and controller Set are restored only when still installed by this feature; later wrappers are preserved."
+  ],
+  "validation": [
+    "Public authored API-boundary suite: 213 checks for prediction, timing, native state, manual overrides, native errors, cleanup, respawn and stale tasks.",
+    "Original MouseLockController, Cell, jump action, Validation and Physics bodies from both supplied places: 270 checks with engine and network boundaries simulated.",
+    "30, 60, 144 and 240 fps, original on/off state, native ground-sweep absence before predicted release, original landing detection and grounded AutoRotate restoration.",
+    "No added wait, defer or scheduled task in prepared jump entry or predictive release.",
+    "Current loader, Auto Receive, power UI, UI clicks and TSH regression suites passed."
+  ],
+  "scope": {
+    "changed_production_modules": [
+      "luau/features/autoshiftlock.luau"
+    ],
+    "unchanged_production_modules": 59,
+    "loader_unchanged": true,
+    "auto_receive_unchanged": true,
+    "tsh_unchanged": true,
+    "auto_corner_unchanged": true
+  },
+  "limitations": [
+    "No live Roblox/Delta playtest or visual latency measurement.",
+    "Ground approach is predicted from sampled position, velocity and gravity. Severe frame stalls, unusual surfaces or engine/executor differences can affect release timing; original exit remains a fallback.",
+    "The predictive probe shares the current native collision filters and footprint; engine collision results are simulated in local tests.",
+    "Camera/controller dependencies must be ready; an unready native path leaves the original jump unchanged.",
+    "A manual/native state change intentionally takes priority for the rest of that jump.",
+    "Private place bodies, hashes and private integration fixtures are not published.",
+    "Historical validation counts are retained in older reports and not included in fresh totals."
+  ],
+  "live_roblox_execution": false,
+  "validated_at": "2026-12-10T15:43:56.431184+00:00"
+}

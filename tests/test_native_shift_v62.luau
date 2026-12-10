@@ -19,13 +19,13 @@ do
  f.humanoid.Jump=false;f.humanoid:GetPropertyChangedSignal('Jump'):Fire()
  f.humanoid.StateChanged:Fire(f.runtime.Enum.HumanoidStateType.Freefall,f.runtime.Enum.HumanoidStateType.Landed)
  ctx.S.RunService.Heartbeat:Fire(1/60)
- check(f.locked and f.setCalls==1,'landing keeps normal Shift Lock active')
+ check(f.locked and f.setCalls==1,'unrelated jump property signals do not force a release')
  f.enter();check(f.setCalls==1,'an already active native lock is never toggled off or rewritten')
  f.controller:Set(false);local manual=f.setCalls
  ctx.S.RunService.Heartbeat:Fire(1/60);check(not f.locked and f.setCalls==manual,'manual off remains off between jumps')
  f.enter();check(f.locked and f.setCalls==manual+1,'next jump can activate it again')
  f.disable();check(f.validation.enterJumpState==f.original,'disable restores original entry')
- check(f.locked,'disable stops automation without turning native lock off')
+ check(not f.locked,'disable releases the automatic lock for an unfinished jump')
  f.controller:Set(false);f.enter();check(not f.locked,'disabled automation respects a later manual off')
  f.enable();ctx.maid:Clean();f.enter();check(not f.locked and f.validation.enterJumpState==f.original,'unload removes automation')
 end
@@ -46,6 +46,79 @@ for _,kind in {'missing_controller','missing_mouse','missing_cameras','missing_c
  f.controller.Enabled=function() return f.locked end
  f.time+=1.1;f.ctx.S.RunService.Heartbeat:Fire(1/60);f.drain();f.enter()
  check(f.locked,'readiness retries outside jump path: '..kind)
+ f.ctx.maid:Clean()
+end
+
+for _,fps in {30,60,144,240} do for _,gravity in {0,196.2} do for _,speed in {30,60} do
+ local f=fixture();local r=f.runtime;f.ctx.S.Workspace.Gravity=gravity;f.enable();f.enter()
+ f.humanoid.FloorMaterial=r.Enum.Material.Air;f.root.AssemblyLinearVelocity=r.Vector3.new(0,-speed,0)
+ local lead=math.clamp(2/fps,1/120,1/15);local travel=speed*lead+.5*gravity*lead*lead
+ f.groundDistance=3.1+travel*.5
+ local before,pending=f.time,#f.pending
+ local result=table.pack(f.step(1/fps,'marker'))
+ check(not f.locked and f.humanoid.FloorMaterial==r.Enum.Material.Air,'releases while still airborne '..fps)
+ check(f.groundDistance>3.1 and not f.current.State.HasLanded,'releases before original landing sweep can detect ground '..fps)
+ check(f.current.State.HasLifted==false,'does not depend on a missed initial native ground sweep')
+ check(#f.casts==1 and f.casts[1].params==f.collisions.RaycastParams,'predictive probe uses native filters')
+ check(f.casts[1].size.X==2 and f.casts[1].size.Y==0 and f.casts[1].size.Z==1,'probe uses native foot footprint')
+ check(math.abs(-f.casts[1].direction.Y-(3.1+travel))<1e-8,'probe accounts for descent, gravity and frame time')
+ check(f.time==before and #f.pending==pending,'release adds no scheduled wait')
+ check(result.n==4 and result[1]=='step' and result[2]==nil and result[3]==1/fps and result[4]=='marker','native step return values preserved')
+ local count=f.setCalls;f.step(1/fps);f.exit()
+ check(f.setCalls==count and #f.casts==1,'released jump cannot toggle repeatedly or again on exit')
+ f.ctx.maid:Clean()
+end end end
+do
+ local f=fixture();local r=f.runtime;f.enable();f.enter();f.groundDistance=3.2
+ f.root.AssemblyLinearVelocity=r.Vector3.new(0,30,0);f.step();check(f.locked and #f.casts==0,'near ground during ascent stays on')
+ f.root.AssemblyLinearVelocity=r.Vector3.zero;f.step();check(f.locked and #f.casts==0,'apex stays on')
+ f.root.AssemblyLinearVelocity=r.Vector3.new(0,-30,0);f.groundDistance=30;f.step();check(f.locked,'far ground during descent stays on')
+ f.groundDistance=3.5;f.normal=r.Vector3.new(1,0,0);f.step();check(f.locked,'wall hit is not treated as ground')
+ f.normal=r.Vector3.new(0,1,0);f.step();check(not f.locked,'walkable ground approach releases lock')
+ f.ctx.maid:Clean()
+end
+for _,manual in {false,true} do
+ local f=fixture();local r=f.runtime;f.enable();f.enter();f.controller:Set(manual)
+ local calls=f.setCalls;f.root.AssemblyLinearVelocity=r.Vector3.new(0,-30,0);f.groundDistance=3.2;f.step();f.exit();f.disable()
+ check(f.locked==manual and f.setCalls==calls,'manual/native change takes ownership from automatic jump')
+ check(#f.casts==0,'manual override is not polled or overwritten')
+ f.ctx.maid:Clean()
+end
+do
+ local f=fixture();f.enable();f.enter();local result=table.pack(f.exit('marker'))
+ check(not f.locked,'native exit is a fallback release for cancelled or exhausted jumps')
+ check(result.n==3 and result[1]=='exit' and result[2]==nil and result[3]=='marker','original native exit tuple preserved')
+ check(f.humanoid.AutoRotate==true,'automation never writes AutoRotate during release')
+ f.ctx.maid:Clean()
+ check(f.jump._step==f.originalStep and f.validation.exitJumpState==f.originalExit,'cleanup restores step and exit')
+end
+do
+ local f=fixture();local r=f.runtime;f.enable();f.enter();local old=f.current;f.enter();local newest=f.current
+ f.validation.exitJumpState(old);check(f.locked,'stale old exit cannot release newer jump')
+ f.ctx.LP.Character=f.makeCharacter('Respawn');local calls=f.setCalls
+ f.root.AssemblyLinearVelocity=r.Vector3.new(0,-30,0);f.groundDistance=3.2;f.jump._step(newest,1/60)
+ check(f.setCalls==calls,'stale jump does not toggle lock on another character')
+ f.ctx.maid:Clean()
+end
+do
+ local f=fixture();f.enable();f.enter();f.ctx.LP.CharacterRemoving:Fire(f.character)
+ check(not f.locked,'character removal releases the owned native state while actor is still valid')
+ f.ctx.maid:Clean()
+end
+do
+ local f=fixture();local r=f.runtime;f.enable();f.enter();f.root.AssemblyLinearVelocity=r.Vector3.new(0,-30,0);f.groundDistance=3.2
+ f.castError=true;f.step();check(f.locked and f.stepCount==1,'probe error never prevents original native physics')
+ f.castError=false;f.setError=true;f.step();check(f.locked,'failed native release remains recoverable')
+ f.setError=false;f.step();check(not f.locked,'next descent sample retries failed native release')
+ f.ctx.maid:Clean()
+end
+do
+ local f=fixture();f.enable();local step,exit,set=f.jump._step,f.validation.exitJumpState,f.controller.Set
+ local laterStep=function(...) return step(...) end;local laterExit=function(...) return exit(...) end;local laterSet=function(...) return set(...) end
+ f.jump._step=laterStep;f.validation.exitJumpState=laterExit;f.controller.Set=laterSet
+ f.enter();f.disable()
+ check(not f.locked and f.jump._step==laterStep and f.validation.exitJumpState==laterExit and f.controller.Set==laterSet,'cleanup releases ownership and preserves all later wrappers')
+ f.controller:Set(true);f.step();f.exit();check(f.locked,'retained dead wrappers leave manual state intact')
  f.ctx.maid:Clean()
 end
 for _,kind in {'old_character','wrong_player','dead_humanoid','missing_root','removed_humanoid'} do
@@ -90,7 +163,12 @@ do
 end
 do
  local f=fixture();f.locked=true;f.enable();f.enter();f.disable()
- check(f.setCalls==0 and f.locked,'existing manual on state is preserved throughout')
+ check(f.setCalls==1 and not f.locked,'each accepted automatic jump now owns a release window even if lock started on')
  f.ctx.maid:Clean()
 end
-print('NATIVE_SHIFT_V61_CHECKS',checks,'MISMATCH',0)
+do
+ local f=fixture();f.enable();f.enter();f.humanoid.Health=0;f.step()
+ check(not f.locked,'dead current character can release automatic lock without affecting another actor')
+ f.ctx.maid:Clean()
+end
+print('NATIVE_SHIFT_V62_CHECKS',checks,'MISMATCH',0)

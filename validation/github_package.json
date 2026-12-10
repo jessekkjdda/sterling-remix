@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V61_TESTE",
+  "version": "V62_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -70,6 +70,7 @@
     "versions/V58_TESTE.lua",
     "versions/V59_TESTE.lua",
     "versions/V60_TESTE.lua",
+    "versions/V61_TESTE.lua",
     "tests/support/native_shift_fixture.luau",
     "tests/support/receive_fixture.luau",
     "tests/support/receive_flow.luau",
@@ -84,7 +85,7 @@
     "tests/support/test_winds_original_fixture.luau",
     "tests/support/tsh_loss_fixture.luau",
     "tests/test_autoreceive_v60.luau",
-    "tests/test_native_shift_v61.luau",
+    "tests/test_native_shift_v62.luau",
     "tests/test_receive_geometry_v57.luau",
     "tests/test_receive_motion_v60.luau",
     "tests/test_receive_power_ui_v60.luau",
@@ -92,12 +93,12 @@
     "tests/test_ui_clicks_v57.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 89,
+  "compiled_count": 90,
   "loader_checks": 48,
   "feature_suites": [
     {
-      "name": "test_native_shift_v61",
-      "checks": 47,
+      "name": "test_native_shift_v62",
+      "checks": 213,
       "mismatches": 0
     },
     {
@@ -131,10 +132,10 @@
       "mismatches": 0
     }
   ],
-  "feature_checks": 2789,
+  "feature_checks": 2955,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "6768f34331bc9e9e40d0e2ecab75080105ce71fdf873ee80343c797d72641350",
+  "bundle_sha256": "596fccb0b7dccd08aee2e4ede01f60303fd15256804f7e62422777b47bfd5d57",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

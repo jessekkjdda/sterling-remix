@@ -1,5 +1,15 @@
 # Atualizações
 
+## V62_TESTE — 2026-12-10
+
+- Auto Shift Lock passa a desligar o Shift normal durante a descida, antes de tocar o chão, conforme a nova preferência.
+- Uma sondagem independente usa a mesma base dos pés e os filtros nativos de colisão. A profundidade inclui a descida prevista pela velocidade vertical, gravidade e duração do frame. Paredes não são tratadas como chão.
+- O desligamento ocorre antes do passo original de física; o resultado da sondagem não altera os dados usados pelo detector de aterrissagem do jogo. Subida, topo do salto e descida longe do chão conservam o Shift ligado.
+- Mantida a ativação nativa antes do alinhamento e lançamento, sem restaurar a espera fixa de 30 ms nem forçar `CFrame` ou `AutoRotate` pela feature.
+- Saída/cancelamento do pulo, desligamento da feature e remoção do personagem liberam o Shift ainda controlado pela automação. Mudanças manuais e de menus/rodada encerram essa atuação automática para preservar o estado escolhido.
+- Testes públicos e integração com os módulos originais de Mouse Lock, pulo, validação e física dos dois places cobrem 30, 60, 144 e 240 FPS. Playtest e latência visual real em Roblox/Delta continuam pendentes.
+- IDs e bind `V`, loader, Auto Receive, TSH, Auto Corner e outros 59 módulos de produção preservados.
+
 ## V61_TESTE — 2026-12-10
 
 - Auto Shift Lock usa o `MouseLockController:Set(true)` do jogo antes da entrada nativa do pulo, em vez de girar o personagem por conta própria.
