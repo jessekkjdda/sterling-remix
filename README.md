@@ -9,14 +9,25 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/jessekkjdda/sterling-
 Use sempre esse mesmo comando. Quando uma atualização for publicada, a próxima execução
 carregará o novo `remix.lua`. Uma sessão que já está aberta continua com o código que carregou.
 
-A versão atual é **V59_TESTE**. O TSH Bar Lock usa a rotina original do jogo para
+A versão atual é **V60_TESTE**. O Auto Receive prepara o Set pela trajetória da bola
+e acompanha os contatos entre amostras enquanto a ação nativa está ativa, para reduzir
+as falhas com diagonais altas e rápidas. Uma tentativa recusada pelo jogo pode tentar
+novamente; a bola só é marcada como recebida quando o fluxo nativo registra o contato.
+
+Em `Main > Auto Receive`, o slider **Receive Power (%)** escolhe a carga nativa do Set,
+de 0 a 100% (padrão 100%). A escolha é salva e vale para a próxima recepção automática;
+jogadas manuais mantêm sua própria carga. Os limites de alcance, lado da quadra,
+estado do jogador e cooldown do jogo continuam valendo.
+Veja `validation/receive_v60.json` para testes e limitações. O playtest em partida está pendente.
+
+O TSH Bar Lock usa a rotina original do jogo para
 carregar no chão e reduz as perdas nas viradas e ao ficar parado. A barra ainda pode
 esvaziar. No ar, continua carregando gradualmente pela mesma mola nativa, inclusive
 sem movimento; cooldown e saque continuam sob controle do jogo.
 O HUD acompanha a carga real. O modo Legit conserva o comportamento anterior.
 Veja `CHANGELOG.md` e `validation/tsh_v59.json` para escopo e testes.
 
-Auto Receive, UI cinza cromada e Auto Corner experimental permanecem como na V57.
+O TSH da V59, a UI cinza cromada e o Auto Corner experimental foram preservados.
 As versões anteriores estão em `versions/`. O estado da publicação fica separado em
 `validation/published.json`, com a verificação dos arquivos públicos após cada atualização.
 

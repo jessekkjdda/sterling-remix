@@ -1,5 +1,5 @@
 local hub=(function()
--- sterling remix V59 TESTE | Original ground charge, reduced movement loss and native-spring air charging. Live validation pending.
+-- sterling remix V60 TESTE | Continuous Auto Receive contacts, native action retries and configurable receive charge. Live validation pending.
 local modules,cache,loading={},{},{}
 local function requireBundled(name)
  if cache[name]~=nil then return cache[name] end
@@ -1919,7 +1919,7 @@ end
 
 -- Module: features/autoreceive
 modules["features/autoreceive"]=function(__bundleRequire)
--- Hitbox-driven receive. The game owns the receive animation, cooldown and Interact call.
+-- Predictive preparation and continuous contacts through an owned native Set action.
 local createNative=__bundleRequire("features/receive_native")
 return function(runtime)
     return function(context)
@@ -1928,6 +1928,7 @@ return function(runtime)
         local native=createNative(runtime)(context)
         local enabled,stepping,warned,generation=false,false,false,0
         local entries,hits={},{};local serial=0;local hitConnection
+        local power=1;local active
         local maid=context.Maid.new()
         ui.registerNotify('autoreceive','Auto Receive')
         local function notify(message) ui.notify(message,5,'autoreceive') end
@@ -1945,7 +1946,7 @@ return function(runtime)
             for _,ball in ipairs(collection:GetTagged('Ball')) do
                 if ball:IsA('Model') and ball.Parent and ball.Name:match('^CLIENT_BALL_%d+$') then
                     balls[#balls+1]=ball;seen[ball]=true
-                    if not entries[ball] then entries[ball]={handled=false,id=ball:GetAttribute('ServerId')} end
+                    if not entries[ball] then entries[ball]={handled=false,id=ball:GetAttribute('ServerId'),revision=0} end
                 end
             end
             for ball,entry in pairs(entries) do
@@ -1990,6 +1991,25 @@ return function(runtime)
             if event then return event.team,event.serial,event.hitter end
             return nil
         end
+        local function refresh(ball,count)
+            local entry=entries[ball];if not entry then return nil end
+            local lastTeam,stamp,lastHitter=hit(ball,count)
+            local id=ball:GetAttribute('ServerId');local event=id~=nil and hits[id] or nil
+            local eventSerial=event and event.serial
+            local changed=entry.id~=id or entry.team~=lastTeam or entry.stamp~=stamp or entry.hitter~=lastHitter
+            local newEvent=entry.eventSerial~=eventSerial
+            local acknowledgment=not newEvent and entry.awaitingStamp and event
+                and lastTeam==event.team and lastHitter==event.hitter
+            if newEvent then entry.eventSerial=eventSerial;entry.awaitingStamp=event~=nil end
+            if acknowledgment and stamp~=event.serial and stamp~=event.observedStamp then entry.awaitingStamp=false end
+            if changed or newEvent then
+                entry.id=id;entry.team=lastTeam;entry.stamp=stamp;entry.hitter=lastHitter
+                if not acknowledgment then
+                    entry.handled=false;entry.revision+=1;native.invalidate(ball)
+                end
+            end
+            return entry
+        end
         local function touched(hitter,ballId)
             if ballId==nil then return end
             serial+=1
@@ -1998,6 +2018,15 @@ return function(runtime)
                 if hitter and hitter:IsA('Player') then team=hitter.Team;name=hitter.Name end
             end)
             hits[ballId]={team=ok and team and team.Name or nil,hitter=name,serial=serial,observedStamp=storage:GetAttribute('LastHitTimestamp'),pending=true}
+            for ball,entry in pairs(entries) do
+                if entry.id==ballId then
+                    native.invalidate(ball)
+                    if name==player.Name then
+                        entry.handled=true
+                        if active and active.ball==ball then active.confirmed=true end
+                    end
+                end
+            end
         end
         local function bindHits()
             if hitConnection and hitConnection.Connected then return end
@@ -2006,51 +2035,84 @@ return function(runtime)
                 hitConnection=remote.OnClientEvent:Connect(touched);maid:Give(hitConnection)
             end
         end
-        local function receive()
-            local remote=context.knit.remote('BallService','RE','DoMove')
-            local fire=context.env.firesignal
-            if not remote or not remote.Parent or type(fire)~='function' then return false end
-            -- IsAlreadyHit=false and IgnoreServer=false preserve the native server send.
-            fire(remote.OnClientEvent,native.move,false,false)
-            local emotes=context.knit.remote('AnimationService','RE','StopAllEmotes')
-            if emotes and emotes.Parent then pcall(fire,emotes.OnClientEvent) end
-            return true
+        local function cancelActive()
+            if active then native.cancel(active);active=nil end
         end
-        local function frame()
+        local function stopEmotes(ticket)
+            if not ticket.accepted or ticket.emotesStopped then return end
+            ticket.emotesStopped=true
+            local fire=context.env.firesignal
+            local emotes=context.knit.remote('AnimationService','RE','StopAllEmotes')
+            if type(fire)=='function' and emotes and emotes.Parent then pcall(fire,emotes.OnClientEvent) end
+        end
+        local function frame(delta)
             local cycle=generation;bindHits()
             local character,team=player.Character,player.Team
-            if not team or not grounded(character) then return end
-            if storage:GetAttribute('IsBallInPlay')==false then return end
-            local balls=collect();if #balls==0 then return end
-            if not native.ready(character) or not enabled or cycle~=generation then return end
-            local contacts=native.contacts(character,balls)
+            if not team or not grounded(character) or storage:GetAttribute('IsBallInPlay')==false then cancelActive();return end
+            local balls=collect();if #balls==0 then cancelActive();return end
+            if not enabled or cycle~=generation then return end
+            for _,ball in ipairs(balls) do refresh(ball,#balls) end
+            local contacts,forecasts=native.candidates(character,balls,delta)
             if not contacts or not enabled or cycle~=generation then return end
             local inside={};for _,ball in ipairs(contacts) do inside[ball]=true end
+            local blocked=false
             for _,ball in ipairs(balls) do
                 local entry=entries[ball]
-                local lastTeam,stamp,lastHitter=hit(ball,#balls)
-                local id=ball:GetAttribute('ServerId')
-                if entry.id~=id or entry.team~=lastTeam or entry.stamp~=stamp or entry.hitter~=lastHitter then
-                    entry.id=id;entry.team=lastTeam;entry.stamp=stamp;entry.hitter=lastHitter;entry.handled=false
-                end
                 if not inside[ball] then entry.handled=false
-                elseif lastTeam==nil or lastTeam==team.Name or lastHitter==player.Name then
-                    -- An ambiguous/own ball in the same volume could be selected first by
-                    -- the game's native query. Do not start an action that might hit it.
-                    return
+                elseif entry.team==nil or entry.team==team.Name or entry.hitter==player.Name then
+                    blocked=true
                 end
             end
-            -- One native action selects the first contact, not every ball in the volume.
-            local target=contacts[1];local entry=target and entries[target]
-            if not entry or entry.handled or not enabled or cycle~=generation or not native.canInteract(target) then return end
-            if receive() then entry.handled=true end
+            if active then
+                stopEmotes(active)
+                local entry=entries[active.ball]
+                if active.context and active.context.IsHit and not active.observedHit then
+                    active.observedHit=true
+                    if entry and entry.revision==active.revision then entry.handled=true end
+                end
+                if not entry or entry.team==team.Name or entry.hitter==player.Name then native.cancel(active) end
+                if active.done then
+                    if active.error and not warned then warned=true;notify('Auto Receive: '..active.error) end
+                    active=nil
+                else return end
+            end
+            if blocked or not native.ready(character) or not enabled or cycle~=generation then return end
+            local target
+            for _,ball in ipairs(contacts) do
+                local entry=entries[ball]
+                if entry and not entry.handled and entry.team and entry.team~=team.Name
+                    and entry.hitter~=player.Name and native.canInteract(ball) then target=ball;break end
+            end
+            if not target then
+                for _,candidate in ipairs(forecasts or {}) do
+                    local entry=entries[candidate.ball]
+                    if entry and entry.team and entry.team~=team.Name and entry.hitter~=player.Name
+                        and native.canInteract(candidate.ball) then target=candidate.ball;break end
+                end
+            end
+            local entry=target and entries[target]
+            if not entry or entry.handled or not native.canInteract(target) then return end
+            local function eligible()
+                if not enabled or cycle~=generation or player.Character~=character or not player.Team
+                    or not grounded(character) or storage:GetAttribute('IsBallInPlay')==false
+                    or not target.Parent or not native.allowed(character) then return false end
+                local current=collect()
+                local present=refresh(target,#current)
+                return present~=nil and present.team~=nil and present.team~=player.Team.Name and present.hitter~=player.Name
+            end
+            local ticket=native.begin(character,target,power,eligible)
+            if ticket then
+                ticket.revision=entry.revision;active=ticket
+                if ticket.context and ticket.context.IsHit then entry.handled=true;ticket.observedHit=true end
+                stopEmotes(ticket)
+            elseif not warned then warned=true;notify('Auto Receive: native Set action is not ready') end
         end
-        local function step()
+        local function step(delta)
             if not enabled or stepping then return end
-            stepping=true;local ok,message=pcall(frame);stepping=false
+            stepping=true;local ok,message=pcall(frame,delta);stepping=false
             if not ok and not warned and enabled then warned=true;notify('Auto Receive: '..tostring(message)) end
         end
-        local function reset() generation+=1;table.clear(entries);table.clear(hits);native.close() end
+        local function reset() generation+=1;cancelActive();table.clear(entries);table.clear(hits);native.close() end
         local function stop()
             enabled=false;generation+=1;maid:Clean();hitConnection=nil;reset()
         end
@@ -2060,12 +2122,16 @@ return function(runtime)
             bindHits()
             maid:Give(player.CharacterAdded:Connect(reset))
             maid:Give(run.Heartbeat:Connect(step))
-            if type(context.env.firesignal)~='function' then notify('Your executor has no firesignal, so Auto Receive cannot fire.') end
+            maid:Give(run.RenderStepped:Connect(step))
         end
         context.maid:Give(stop)
         local group=ui.group('Main','Auto Receive','Left')
-        local toggle=group:AddToggle('autoreceive',{text='Auto Receive',tip='Receive opposing-team balls when they enter the current hitbox',default=false,
+        local toggle=group:AddToggle('autoreceive',{text='Auto Receive',tip='Prepare native receives for incoming enemy balls and track contacts between frames',default=false,
             callback=function(value) if value then start() else stop() end end})
+        group:AddSlider('autoreceivepower',{text='Receive Power (%)',tip='Native Set charge for automatic receives; manual moves keep their own charge',
+            default=100,min=0,max=100,step=1,callback=function(value)
+                if type(value)=='number' and value==value then power=math.clamp(value,0,100)/100 end
+            end})
         group:AddKeybind('autoreceivekey',{text='Toggle key',tip='Press to switch Auto Receive on or off',default='X',callback=function()
             toggle:SetValue(not toggle.Value);ui.notify('Auto Receive '..(toggle.Value and 'ON' or 'OFF'),2,'autoreceive')
         end})
@@ -3812,10 +3878,62 @@ end
 
 end
 
+-- Module: features/receive_motion
+modules["features/receive_motion"]=function(__bundleRequire)
+-- Continuous sphere contact with a box, in the box's own coordinates.
+-- Each interval between face crossings has a quadratic squared distance.
+local motion={}
+local function finite(n) return type(n)=='number' and n==n and math.abs(n)<math.huge end
+function motion.segment(a,b,half,radius)
+    if not finite(radius) or radius<=0 then return nil end
+    local p={a.X,a.Y,a.Z};local q={b.X,b.Y,b.Z};local h={half.X,half.Y,half.Z}
+    local d={};local cuts={0,1}
+    for i=1,3 do
+        if not finite(p[i]) or not finite(q[i]) or not finite(h[i]) or h[i]<=0 then return nil end
+        d[i]=q[i]-p[i]
+        if math.abs(d[i])>1e-10 then
+            for _,side in {-1,1} do
+                local t=(h[i]*side-p[i])/d[i]
+                if t>0 and t<1 then cuts[#cuts+1]=t end
+            end
+        end
+    end
+    table.sort(cuts)
+    local enter,leave
+    for index=1,#cuts-1 do
+        local lo,hi=cuts[index],cuts[index+1]
+        local middle=(lo+hi)*.5
+        local aa,bb,cc=0,0,-radius*radius
+        for axis=1,3 do
+            local value=p[axis]+d[axis]*middle
+            if math.abs(value)>h[axis] then
+                local offset=p[axis]-(value>0 and h[axis] or -h[axis])
+                aa+=d[axis]*d[axis];bb+=2*d[axis]*offset;cc+=offset*offset
+            end
+        end
+        local first,last
+        if aa<1e-16 then
+            if cc<=1e-9 then first,last=lo,hi end
+        else
+            local discriminant=bb*bb-4*aa*cc
+            if discriminant>=-1e-9 then
+                local root=math.sqrt(math.max(0,discriminant))
+                first=math.max(lo,(-bb-root)/(2*aa));last=math.min(hi,(-bb+root)/(2*aa))
+                if first>last+1e-9 then first,last=nil,nil end
+            end
+        end
+        if first then enter=enter or math.clamp(first,0,1);leave=math.clamp(last,0,1) end
+    end
+    return enter,leave
+end
+return motion
+
+end
+
 -- Module: features/receive_native
 modules["features/receive_native"]=function(__bundleRequire)
--- Native receive geometry/state adapter. No prediction radius, lead time or server payload edits.
--- Bounds/query follow GameController.Actions.Move.DoMove.ClientHitbox in both supplied places.
+-- Native Set action adapter; continuous contacts and charge apply only to owned auto actions.
+local motion=__bundleRequire("features/receive_motion")
 return function(runtime)
     return function(context)
         local services,player=context.S,context.LP
@@ -3823,6 +3941,13 @@ return function(runtime)
         local api={move='Set'}
         local dependencies,loading,nextTry,epoch=nil,false,0,0
         local probe,params
+        local history={}
+        local configs=setmetatable({},{__mode='k'})
+        local contexts=setmetatable({},{__mode='k'})
+        local tickets={}
+        local installation,closed=nil,false
+        local function finite(n) return type(n)=='number' and n==n and math.abs(n)<math.huge end
+        local function vector(v) return runtime.typeof(v)=='Vector3' and finite(v.X) and finite(v.Y) and finite(v.Z) end
         local function find(root,names)
             local node=root
             for _,name in ipairs(names) do node=node and node:FindFirstChild(name) end
@@ -3848,8 +3973,11 @@ return function(runtime)
                     state=requireAt(storage,{'Common','State'}),
                     handlers=requireAt(controller,{'Handlers'}),
                     orchestrator=requireAt(controller,{'Actions','Move','DoMove','Orchestrator'}),
+                    client=requireAt(controller,{'Actions','Move','DoMove','ClientHitbox'}),
                 }
                 result.special=context.knit.controller('SpecialController')
+                result.controller=context.knit.controller('GameController')
+                result.balls=context.knit.controller('BallController')
                 assert(result.special and type(result.hitbox.get)=='function'
                     and type(result.physics.canInteract)=='function'
                     and type(result.orchestrator.isOnCooldown)=='function','Native receive is not ready')
@@ -3873,15 +4001,26 @@ return function(runtime)
             end)
             return ok and value==true
         end
-        function api.bounds(character)
+        function api.allowed(character)
+            local d=resolve();if not d or not aliveRoot(character) then return false end
+            local ok,value=pcall(function()
+                local states=d.handlers.States
+                return states.Character==character and states.IsPlaying() and not states.IsStunned()
+                    and not states.IsServing() and not states.IsJumping()
+            end)
+            return ok and value==true
+        end
+        function api.bounds(character,options)
             local d=resolve();local root=aliveRoot(character)
             if not d or not root then return nil end
             local special=d.special.Special()
-            local definition=d.hitbox.get({Special=special,MoveId=api.move})
+            local definition=options and options.Hitbox or d.hitbox.get({Special=special,MoveId=api.move})
             if not definition then return nil end
             local offset,size=definition.Offset,definition.Size
             local extraOffset,tiltFactor
-            if d.state.get(player,d.state.Id.Special,'ActivationState')==true and special
+            if options then
+                size=options.HitboxSize or size;extraOffset=options.HitboxOffset;tiltFactor=options.TiltFactor
+            elseif d.state.get(player,d.state.Id.Special,'ActivationState')==true and special
                 and (special.Type=='Action' or special.Type=='ActionActivatable')
                 and special.ActionMove==api.move and special.Metadata and special.Metadata.HitboxSize then
                 size=special.Metadata.HitboxSize;extraOffset=special.Metadata.HitboxOffset
@@ -3914,10 +4053,7 @@ return function(runtime)
             end
             return frame,size
         end
-        function api.contacts(character,balls)
-            local generation=epoch
-            local frame,size=api.bounds(character)
-            if generation~=epoch or not frame or not size then return nil end
+        local function query(frame,size,balls)
             if not probe or not probe.Parent then
                 probe=runtime.Instance.new('Part');probe.Name=context.tag..'_receive_query'
                 probe.Anchored=true;probe.CanCollide=false;probe.CanTouch=false;probe.CanQuery=false
@@ -3939,16 +4075,240 @@ return function(runtime)
             end
             return result
         end
-        function api.canInteract(ball)
-            local d=resolve();local root=ball and ball.PrimaryPart
-            if not d or not root or not root.Parent then return false end
-            local ok,value=pcall(d.physics.canInteract,player,api.move,root.Position)
+        function api.contacts(character,balls)
+            local generation=epoch
+            local frame,size=api.bounds(character)
+            if generation~=epoch or not frame or not size then return nil end
+            return query(frame,size,balls)
+        end
+        local function ballPosition(ball)
+            local root=ball and ball.PrimaryPart
+            return root and root.Parent and root.Position or nil
+        end
+        local function velocity(ball,d)
+            local active=d.balls and d.balls.ActiveBalls
+            if type(active)=='table' then
+                local candidate=active[ball:GetAttribute('ServerId')]
+                if candidate and candidate.Ball==ball and vector(candidate.Velocity) then return candidate.Velocity end
+                for _,item in pairs(active) do
+                    if type(item)=='table' and item.Ball==ball and vector(item.Velocity) then return item.Velocity end
+                end
+            end
+        end
+        local function snapshot(ball,frame,size,d)
+            local root=ball.PrimaryPart
+            if not root or not root.Parent then return nil end
+            local parts={}
+            for _,part in ipairs(ball:GetDescendants()) do
+                if part:IsA('BasePart') and part.CanQuery~=false then
+                    local shape=part:IsA('Part') and part.Shape==runtime.Enum.PartType.Ball
+                    -- The game simulates native ball roots as spheres even for mesh skins.
+                    -- Cosmetic meshes do not become additional continuous hitboxes.
+                    local mesh=part==root and part:IsA('MeshPart')
+                    if shape or mesh then
+                        local radius=math.min(part.Size.X,part.Size.Y,part.Size.Z)*.5
+                        if finite(radius) and radius>0 then parts[part]={position=part.CFrame.Position,radius=radius} end
+                    end
+                end
+            end
+            return {time=runtime.os.clock(),frame=frame,size=size,parts=parts,position=root.Position,
+                id=ball:GetAttribute('ServerId'),velocity=velocity(ball,d),character=player.Character}
+        end
+        local function compatible(a,b)
+            if not a or not b or a.id~=b.id or a.character~=b.character then return false end
+            local dt=b.time-a.time
+            if dt<=1e-5 or dt>.15 or (a.size-b.size).Magnitude>.001 then return false end
+            if a.frame.LookVector:Dot(b.frame.LookVector)<.9659 or a.frame.UpVector:Dot(b.frame.UpVector)<.9659 then return false end
+            if (a.frame.Position-b.frame.Position).Magnitude>8 then return false end
+            local speed=math.max(a.velocity and a.velocity.Magnitude or 0,b.velocity and b.velocity.Magnitude or 0)
+            return (b.position-a.position).Magnitude/dt<=math.max(600,speed*2+50)
+        end
+        function api.candidates(character,balls,delta)
+            local generation=epoch
+            local d=resolve();local frame,size=api.bounds(character)
+            if not d or not frame or generation~=epoch then return nil end
+            local current=query(frame,size,balls)
+            local present={};for _,ball in ipairs(current) do present[ball]=true end
+            local forecasts={};local live={}
+            local dt=finite(delta) and delta>0 and math.clamp(delta,1/240,1/15) or 1/60
+            local horizon=math.min(.1,dt*2)
+            local scale=storage:GetAttribute('GlobalTimeScale')
+            scale=finite(scale) and scale>0 and scale or 1
+            for _,ball in ipairs(balls) do
+                live[ball]=true
+                local sample=snapshot(ball,frame,size,d);local previous=history[ball]
+                if sample then
+                    local speed=sample.velocity and sample.velocity*scale
+                    local frameSpeed=runtime.Vector3.zero
+                    if compatible(previous,sample) then
+                        local elapsed=sample.time-previous.time
+                        speed=(sample.position-previous.position)/elapsed
+                        frameSpeed=(sample.frame.Position-previous.frame.Position)/elapsed
+                    end
+                    if not previous or sample.time-previous.time>.1 or (sample.position-previous.position).Magnitude>1e-5
+                        or (sample.frame.Position-previous.frame.Position).Magnitude>1e-5
+                        or sample.frame.LookVector:Dot(previous.frame.LookVector)<.99999 then history[ball]=sample end
+                    if not present[ball] and vector(speed) and speed.Magnitude>.01 then
+                        local first
+                        for _,part in pairs(sample.parts) do
+                            local start=frame:PointToObjectSpace(part.position)
+                            local finish=frame:PointToObjectSpace(part.position+(speed-frameSpeed)*horizon)
+                            local entry,exit=motion.segment(start,finish,size*.5,part.radius)
+                            if entry and entry>1e-6 and exit>entry and (not first or entry<first) then first=entry end
+                        end
+                        if first then forecasts[#forecasts+1]={ball=ball,time=first*horizon} end
+                    end
+                end
+            end
+            for ball in pairs(history) do if not live[ball] then history[ball]=nil end end
+            table.sort(forecasts,function(a,b) return a.time<b.time end)
+            return current,forecasts
+        end
+        function api.canInteractAt(ball,position)
+            local d=resolve()
+            if not d or not vector(position) or not ball or not ball.Parent then return false end
+            local ok,value=pcall(d.physics.canInteract,player,api.move,position)
             return ok and value==true
         end
+        function api.canInteract(ball)
+            local position=ballPosition(ball)
+            return position and api.canInteractAt(ball,position) or false
+        end
+        local function valid(ticket)
+            if ticket.cancelled or ticket.epoch~=epoch or closed or player.Character~=ticket.character
+                or not ticket.ball.Parent or ticket.ball:GetAttribute('ServerId')~=ticket.id then return false end
+            if ticket.context and dependencies.orchestrator._activeContext~=ticket.context and not ticket.context.IsHit then return false end
+            local ok,value=pcall(ticket.eligible)
+            return ok and value==true
+        end
+        local function restore()
+            if not installation or not closed or next(tickets) then return end
+            local installed=installation;installation=nil;installed.dead=true
+            local d=installed.dependencies
+            if d.orchestrator.prepare==installed.prepare then d.orchestrator.prepare=installed.oldPrepare end
+            if d.orchestrator.buildContext==installed.build then d.orchestrator.buildContext=installed.oldBuild end
+            if d.client.new==installed.new then d.client.new=installed.oldNew end
+        end
+        local function install(d)
+            if installation then return true end
+            if type(d.orchestrator.prepare)~='function' or type(d.orchestrator.buildContext)~='function'
+                or type(d.client.new)~='function' then return false end
+            local state={dependencies=d,oldPrepare=d.orchestrator.prepare,oldBuild=d.orchestrator.buildContext,oldNew=d.client.new}
+            local oldPrepare,oldBuild,oldNew=state.oldPrepare,state.oldBuild,state.oldNew
+            state.prepare=function(config,...)
+                local ticket=not state.dead and configs[config]
+                if not ticket then return oldPrepare(config,...) end
+                if not valid(ticket) then ticket.rejected=true;return false,nil,nil end
+                local values=table.pack(oldPrepare(config,...))
+                ticket.accepted=values[1]==true;ticket.rejected=not ticket.accepted
+                return table.unpack(values,1,values.n)
+            end
+            state.build=function(config,charge,power,...)
+                local ticket=not state.dead and configs[config]
+                if not ticket then return oldBuild(config,charge,power,...) end
+                local nativeContext=oldBuild(config,ticket.charge,power,...)
+                ticket.context=nativeContext;contexts[nativeContext]=ticket
+                if not valid(ticket) then nativeContext.Cancelled=true end
+                return nativeContext
+            end
+            state.new=function(options,...)
+                local ticket=not state.dead and contexts[d.orchestrator._activeContext]
+                if not ticket or options.MovementName~=api.move then return oldNew(options,...) end
+                -- Register the key for precisely the ball this auto action may receive.
+                local owned=table.clone(options);owned.Ball=ticket.ball
+                local frame,size=api.bounds(ticket.character,owned)
+                local previous=frame and snapshot(ticket.ball,frame,size,d)
+                local hitbox=oldNew(owned,...);ticket.hitbox=hitbox
+                local originalTry=hitbox.tryCollidingWithBall
+                hitbox.tryCollidingWithBall=function(...)
+                    if not valid(ticket) or ticket.context.Cancelled or ticket.context.IsHit then return nil end
+                    local result=originalTry(...)
+                    if not valid(ticket) or not api.canInteract(ticket.ball) or hitbox.isDead() then return nil end
+                    if result==ticket.ball then ticket.contact='native';return result end
+                    local transform=hitbox.getTransform()
+                    local now=snapshot(ticket.ball,transform.CFrame,transform.Size,d)
+                    if ticket.motionChanged then previous=nil;ticket.motionChanged=nil end
+                    -- Exact current query first, restricted to the registered target.
+                    if query(transform.CFrame,transform.Size,{ticket.ball})[1] then
+                        ticket.contact='native_target';return ticket.ball
+                    end
+                    local past=previous
+                    if now and (not previous or now.time>previous.time+1e-5) then previous=now end
+                    if compatible(past,now) then
+                        for part,current in pairs(now.parts) do
+                            local before=past.parts[part]
+                            if before and math.abs(before.radius-current.radius)<.001 then
+                                local a=past.frame:PointToObjectSpace(before.position)
+                                local b=now.frame:PointToObjectSpace(current.position)
+                                local entry=motion.segment(a,b,now.size*.5,current.radius)
+                                if entry then
+                                    local contactPosition=past.position:Lerp(now.position,entry)
+                                    if api.canInteractAt(ticket.ball,contactPosition) then
+                                        ticket.contact='continuous';return ticket.ball
+                                    end
+                                end
+                            end
+                        end
+                    end
+                    return nil
+                end
+                return hitbox
+            end
+            d.orchestrator.prepare=state.prepare;d.orchestrator.buildContext=state.build;d.client.new=state.new
+            installation=state
+            return true
+        end
+        function api.begin(character,ball,charge,eligible)
+            local generation=epoch
+            local d=resolve()
+            if not d or generation~=epoch or type(eligible)~='function' then return nil end
+            d.controller=d.controller or context.knit.controller('GameController')
+            if not d.controller or type(d.controller.DoMove)~='function' or not install(d) then return nil end
+            closed=false
+            local config={ActionName=api.move,IsAlreadyHit=false,IgnoreServer=false}
+            local ticket={character=character,ball=ball,id=ball:GetAttribute('ServerId'),eligible=eligible,
+                charge=math.clamp(finite(charge) and charge or 1,0,1),epoch=epoch,started=runtime.os.clock(),config=config}
+            if not valid(ticket) then return nil end
+            configs[config]=ticket;tickets[ticket]=true
+            local function settled()
+                ticket.done=true;tickets[ticket]=nil;configs[config]=nil
+                if ticket.context then contexts[ticket.context]=nil end
+                restore()
+            end
+            local ok,result=pcall(d.controller.DoMove,d.controller,config)
+            if not ok then ticket.error=tostring(result);settled();return ticket end
+            if type(result)=='table' and type(result.finally)=='function' then
+                local attached,chain=pcall(result.finally,result,settled)
+                if not attached then ticket.error=tostring(chain);settled()
+                elseif type(chain)=='table' and type(chain.catch)=='function' then
+                    chain:catch(function(message) ticket.error=tostring(message) end)
+                end
+            else
+                -- A missing action promise must not leave a permanently occupied ticket.
+                settled()
+            end
+            return ticket
+        end
+        function api.cancel(ticket)
+            if not ticket then return end
+            ticket.cancelled=true
+            if ticket.context then ticket.context.Cancelled=true end
+            if ticket.hitbox and type(ticket.hitbox.destroy)=='function' then pcall(ticket.hitbox.destroy) end
+        end
+        function api.invalidate(ball)
+            history[ball]=nil
+            -- A new touch/identity must not draw a chord across the old trajectory.
+            for ticket in pairs(tickets) do
+                if ticket.ball==ball then ticket.motionChanged=true end
+            end
+        end
         function api.close()
-            epoch+=1
+            epoch+=1;closed=true
+            for ticket in pairs(tickets) do api.cancel(ticket) end
+            table.clear(history)
             if probe then probe:Destroy();probe=nil end
             params=nil
+            restore()
         end
         return api
     end
@@ -5835,6 +6195,7 @@ local function children(parent,ids)
  for _,id in ipairs(ids) do layout.Parents[id]={id=parent,name=names[parent]} end
 end
 children('hitboxenable',{'hitboxsize','hitboxcolor'})
+children('autoreceive',{'autoreceivepower'})
 children('autocorner',{'autocornerreach'})
 children('autocounter',{'autocountermove','autocounternetrange','autocounterlateral','autocounterdelay','autocounterjump'})
 children('kisukidive',{'kisukicharge','kisukiaim'})

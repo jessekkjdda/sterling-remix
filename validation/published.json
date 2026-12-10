@@ -1,16 +1,16 @@
 {
-  "version": "V59_TESTE",
-  "status": "verified",
+  "version": "V60_TESTE",
+  "status": "pending_public_verification",
   "repository": "jessekkjdda/sterling-remix",
   "branch": "main",
-  "previous_version": "V58_TESTE",
-  "previous_publication": "validation/published_V58.json",
-  "compiled_files": 81,
+  "previous_version": "V59_TESTE",
+  "previous_publication": "validation/published_V59.json",
+  "compiled_files": 86,
   "loader_checks": 48,
-  "public_feature_checks": 2180,
-  "private_native_checks": 1063,
-  "total_behavior_checks": 3291,
-  "unchanged_production_modules": 57,
+  "public_feature_checks": 2742,
+  "private_native_checks": 808,
+  "total_behavior_checks": 3598,
+  "unchanged_production_modules": 56,
   "live_roblox_execution": false,
   "public_urls": [
     {
@@ -18,24 +18,14 @@
       "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
       "bytes": 1251,
       "sha256": "f175925dee874c371d1dc2ec3c5427f1233c0d283acae46b57f1925a32bfc0d6",
-      "verified": true,
-      "commit_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/698fd116601a1f700c8bcb0a87bc4125d5fc223c/loader.lua",
-      "commit_url_verified": true,
-      "verification": "Exact UTF-8 content matches the tested local file at both main and commit URLs."
+      "verified": false
     },
     {
       "file": "remix.lua",
       "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/remix.lua",
-      "bytes": 464121,
-      "sha256": "49c8f3d4c92c34ca96b4236016de146c1ad2edd2f056093b9e711f4f6a73e43f",
-      "verified": true,
-      "commit_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/698fd116601a1f700c8bcb0a87bc4125d5fc223c/remix.lua",
-      "commit_url_verified": true,
-      "verification": "Exact UTF-8 content matches the tested local file at both main and commit URLs."
+      "bytes": 484627,
+      "sha256": "e534237b80e2aae51e6fd3e7618590a5d7bf11dec7ee324d8ee6bce3d076a5fa",
+      "verified": false
     }
-  ],
-  "tested_commit": "698fd116601a1f700c8bcb0a87bc4125d5fc223c",
-  "tested_tree": "e2172f550dc7a2e844899e3382b9b0cace6e22db",
-  "source_files_verified": 109,
-  "verified_at": "2026-12-07T19:23:58-03:00"
+  ]
 }

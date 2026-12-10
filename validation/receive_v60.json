@@ -1,0 +1,92 @@
+{
+  "version": "V60_TESTE",
+  "passed": true,
+  "bundle_sha256": "e534237b80e2aae51e6fd3e7618590a5d7bf11dec7ee324d8ee6bce3d076a5fa",
+  "compiled_files": 86,
+  "loader_checks": 48,
+  "public_feature_suites": [
+    {
+      "name": "test_autoreceive_v60",
+      "checks": 131,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_motion_v60",
+      "checks": 456,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_geometry_v57",
+      "checks": 18,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_power_ui_v60",
+      "checks": 68,
+      "mismatches": 0
+    },
+    {
+      "name": "test_ui_clicks_v57",
+      "checks": 2024,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_loss_v59",
+      "checks": 45,
+      "mismatches": 0
+    }
+  ],
+  "public_feature_checks": 2742,
+  "private_native_suites": [
+    {
+      "name": "native_action_and_power",
+      "checks": 64,
+      "mismatches": 0
+    },
+    {
+      "name": "native_action_edges",
+      "checks": 744,
+      "mismatches": 0,
+      "dynamic_worlds": 96
+    }
+  ],
+  "private_native_checks": 808,
+  "total_behavior_checks": 3598,
+  "coverage": [
+    "Continuous sphere/box contacts with rounded corners and dense randomized reference checks.",
+    "High diagonal contacts at 30, 60, 144 and 240 fps, both teams, native and expanded balls, both Heartbeat/Render orders.",
+    "Actual native Promise, DoMove action, Orchestrator, ClientHitbox, StyleSpecial and Game API bodies from both supplied places; engine and networking boundaries simulated.",
+    "Selected charge reaches both native CreateHitbox registration and original emitted Interact payload; ball ID and key remain paired.",
+    "Native refusal, busy races, no-contact retry, ownership changes, timestamp-only new hits, multiball selection and manual charge isolation.",
+    "Cancellation on disable, stun, serve, teleport, respawn, changed identity, expiry; cleanup preserves later third-party wrappers.",
+    "Receive power UI, 0 and 100 endpoints, clamping, touch drag and release, saved zero restoration on Windows, Android, iOS and Windows touch.",
+    "Existing UI click and TSH loss regression suites."
+  ],
+  "scope": {
+    "unchanged_production_modules": 56,
+    "changed_existing_modules": [
+      "luau/features/autoreceive.luau",
+      "luau/features/receive_native.luau",
+      "luau/ui/winds_control_layout.luau"
+    ],
+    "new_modules": [
+      "luau/features/receive_motion.luau"
+    ],
+    "loader_unchanged": true,
+    "tsh_unchanged": true,
+    "auto_corner_unchanged": true,
+    "native_range_cooldown_and_state_guards_preserved": true
+  },
+  "limitations": [
+    "No live Roblox/Delta or server acceptance playtest performed.",
+    "Native engine physics, network timing, executor integration and real latency are not reproduced by the deterministic fixtures.",
+    "Continuous contacts use observed linear segments between compatible samples; spherical physical mesh roots are modeled as spheres. Pose changes, stale samples and teleports discard the segment.",
+    "Native 3D range and own-court checks are enforced at current and estimated contact positions; legitimate range failures still skip the ball.",
+    "Original place bodies and private integration fixtures are kept outside the public repository.",
+    "Historical V56 and V57/V58/V59 reports remain historical and are not counted as fresh executions."
+  ],
+  "live_roblox_execution": false,
+  "native_place_sources_published": false,
+  "validated_at": "2026-12-10T02:36:45.574503+00:00",
+  "private_original_body_count": 12
+}

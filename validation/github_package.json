@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V59_TESTE",
+  "version": "V60_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -40,6 +40,7 @@
     "luau/features/movement.luau",
     "luau/features/playercard.luau",
     "luau/features/protect.luau",
+    "luau/features/receive_motion.luau",
     "luau/features/receive_native.luau",
     "luau/features/scoreeffect.luau",
     "luau/features/spikesettings.luau",
@@ -67,7 +68,9 @@
     "versions/V56_TESTE.lua",
     "versions/V57_TESTE.lua",
     "versions/V58_TESTE.lua",
+    "versions/V59_TESTE.lua",
     "tests/support/receive_fixture.luau",
+    "tests/support/receive_flow.luau",
     "tests/support/test_async_fixture.luau",
     "tests/support/test_black_fixture.luau",
     "tests/support/test_feature_fixture.luau",
@@ -78,23 +81,35 @@
     "tests/support/test_winds_fixture.luau",
     "tests/support/test_winds_original_fixture.luau",
     "tests/support/tsh_loss_fixture.luau",
-    "tests/test_autoreceive_v57.luau",
+    "tests/test_autoreceive_v60.luau",
     "tests/test_receive_geometry_v57.luau",
+    "tests/test_receive_motion_v60.luau",
+    "tests/test_receive_power_ui_v60.luau",
     "tests/test_tsh_loss_v59.luau",
     "tests/test_ui_clicks_v57.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 81,
+  "compiled_count": 86,
   "loader_checks": 48,
   "feature_suites": [
     {
-      "name": "test_autoreceive_v57",
-      "checks": 94,
+      "name": "test_autoreceive_v60",
+      "checks": 131,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_motion_v60",
+      "checks": 456,
       "mismatches": 0
     },
     {
       "name": "test_receive_geometry_v57",
-      "checks": 17,
+      "checks": 18,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_power_ui_v60",
+      "checks": 68,
       "mismatches": 0
     },
     {
@@ -108,10 +123,10 @@
       "mismatches": 0
     }
   ],
-  "feature_checks": 2180,
+  "feature_checks": 2742,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "49c8f3d4c92c34ca96b4236016de146c1ad2edd2f056093b9e711f4f6a73e43f",
+  "bundle_sha256": "e534237b80e2aae51e6fd3e7618590a5d7bf11dec7ee324d8ee6bce3d076a5fa",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

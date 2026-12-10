@@ -1,5 +1,15 @@
 # Atualizações
 
+## V60_TESTE — 2026-12-10
+
+- Auto Receive antecipa a preparação do Set pela trajetória prevista e verifica a passagem da bola entre amostras enquanto a hitbox nativa está ativa. Isso cobre contatos muito curtos de diagonais altas que podiam passar entre frames.
+- A tentativa deixa de marcar a bola como recebida antes da confirmação local do contato pelo fluxo nativo. Preparações recusadas e ações sem contato podem tentar novamente após os bloqueios normais do jogo.
+- Novo slider `Receive Power (%)`, de 0 a 100%, no card do Auto Receive. O valor define a carga nativa do Set, é salvo nas configurações e vale para a próxima ação automática. O padrão é 100%.
+- A carga escolhida acompanha tanto o registro da hitbox quanto a recepção pelo emissor original do jogo; não altera a carga de ações manuais.
+- Mantidos os limites nativos de distância 3D, lado da quadra, cooldown e estado do jogador. Trocas de posse, teleporte, respawn, desligamento e mudanças de hitbox invalidam trajetórias antigas.
+- Fontes, geometria, força, repetição, UI e persistência foram testadas localmente. O fluxo original dos dois places também foi exercitado com um agendador determinístico e limites de engine simulados; isso não substitui o playtest em Roblox/Delta.
+- Loader, TSH, Auto Corner e demais módulos de produção preservados. V60 permanece como versão de teste até validação em partida.
+
 ## V59_TESTE — 2026-12-07
 
 - TSH Bar Lock passa a manter o `BindToMovement` e a célula `Charge` originais. No chão, o jogo calcula a carga com seu próprio código e seus parâmetros; a rotina de movimento da V58 foi retirada.

@@ -54,6 +54,10 @@ f,c=world();local before=f.localHum.AutoRotate;local root=f.localRoot.CFrame
 for _=1,20 do f.frame(0)end
 check(f.localHum.AutoRotate==before and f.localRoot.CFrame==root,'Probing has no shift-lock or body-rotation side effect')
 check(f.lastProbe.Transparency==1 and not f.lastProbe.CanCollide and not f.lastProbe.CanQuery and not f.lastProbe.CanTouch,'Owned query part is invisible and does not interfere with collisions')
-check(f.serverHitboxRequests==0,'Bounds queries do not play/create a native action or server hitbox')
+check(f.serverHitboxRequests==#f.actions,'Only accepted native actions register hitboxes')
+local adapter=require('../luau/features/receive_native')(f.runtime)(c)
+local before=f.serverHitboxRequests;adapter.contacts(c.LP.Character,{f.model})
+check(f.serverHitboxRequests==before,'A bounds query alone does not create a native action or server key')
+adapter.close()
 c.maid:Clean()
 print('RECEIVE_GEOMETRY_V57_CHECKS',checks,'MISMATCH',0)

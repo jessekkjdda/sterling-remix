@@ -1,7 +1,7 @@
 {
-  "version": "V59_TESTE",
+  "version": "V60_TESTE",
   "channel": "test",
-  "previous_version": "V58_TESTE",
+  "previous_version": "V59_TESTE",
   "loader_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
   "entrypoint": "remix.lua",
   "modules": [
@@ -63,11 +63,12 @@
     "luau/features/lag_switch.luau",
     "luau/features/tsh_bar_lock_legit.luau",
     "luau/features/corner_trajectory.luau",
-    "luau/features/receive_native.luau"
+    "luau/features/receive_native.luau",
+    "luau/features/receive_motion.luau"
   ],
-  "bundle_header": "-- sterling remix V59 TESTE | Original ground charge, reduced movement loss and native-spring air charging. Live validation pending.",
-  "sha256": "49c8f3d4c92c34ca96b4236016de146c1ad2edd2f056093b9e711f4f6a73e43f",
+  "bundle_header": "-- sterling remix V60 TESTE | Continuous Auto Receive contacts, native action retries and configurable receive charge. Live validation pending.",
+  "sha256": "e534237b80e2aae51e6fd3e7618590a5d7bf11dec7ee324d8ee6bce3d076a5fa",
   "historical_luau_checks": 17304,
   "historical_validation": "validation/V56_original.json",
-  "release_date": "2026-12-07"
+  "release_date": "2026-12-10"
 }
