@@ -9,22 +9,19 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/jessekkjdda/sterling-
 Use sempre esse mesmo comando. Quando uma atualização for publicada, a próxima execução
 carregará o novo `remix.lua`. Uma sessão que já está aberta continua com o código que carregou.
 
-A versão atual é **V65_TESTE**. O Auto Shift Lock, em `Character > Auto Shift Lock`
-(bind padrão `V`), volta à ativação e câmera nativas da V61: liga o Shift normal
-antes da entrada do pulo, sem espera artificial. O indicador nativo acompanha o
-estado real do Shift. O deslocamento lateral original da câmera também volta.
+A versão atual é **V66_TESTE**. O Auto Shift Lock voltou ao mecanismo original:
+um único alinhamento do personagem à câmera, cerca de 30 ms após o comando de pulo.
+Ele não liga o Shift real, não altera a câmera e não desliga um Shift manual.
+O ícone nativo fica azul enquanto a automação está ligada, somente como indicação visual.
 
-A saída automática foi refeita para a última aproximação do chão durante a descida,
-com previsão de um frame. Em saltos Strafe, a direção é convertida uma vez para a
-mesma direção no mundo antes da próxima avaliação da física. Isso evita mudar a
-trajetória ao desligar o Shift e preserva os parâmetros separados usados pelo spike.
-O rumo do corpo fica protegido nesse curto trecho final até a saída nativa do pulo.
-Um Shift que já estava ligado manualmente e mudanças manuais durante o salto são
-preservados. Cancelamento, respawn e desligamento limpam a atuação automática.
+Redirection Jump tem prioridade: ao detectar a habilidade, o modificador ou o contexto
+nativo de redirecionamento, o Auto Shift suspende sua posse de rotação e cancela o
+alinhamento pendente daquele salto. O bloqueio permanece mesmo após o jogo consumir o
+sinal de ativação. Um novo pulo normal volta a usar o alinhamento original. A suspensão
+preserva a rotação original para não prender o personagem após ciclos de habilidade.
 
-A V65 não usa a centralização de câmera da V63 nem intercepta a consulta do estado
-Shift ou o cálculo nativo de velocidade. Veja `validation/shift_v65.json` para os
-cenários testados e limitações. Playtest no Roblox/Delta continua pendente.
+O bind padrão continua V. Veja validation/shift_v66.json para testes e limites.
+Playtest no Roblox/Delta continua pendente.
 
 O Auto Receive prepara o Set pela trajetória da bola
 e acompanha os contatos entre amostras enquanto a ação nativa está ativa, para reduzir

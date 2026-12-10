@@ -1,16 +1,16 @@
 {
-  "version": "V65_TESTE",
-  "status": "verified",
+  "version": "V66_TESTE",
+  "status": "awaiting_public_verification",
   "repository": "jessekkjdda/sterling-remix",
   "branch": "main",
-  "previous_version": "V64_TESTE",
-  "previous_publication": "validation/published_V64.json",
-  "compiled_files": 96,
+  "previous_version": "V65_TESTE",
+  "previous_publication": "validation/published_V65.json",
+  "compiled_files": 98,
   "loader_checks": 48,
-  "public_feature_checks": 8797,
-  "private_native_checks": 8108,
-  "total_behavior_checks": 16953,
-  "unchanged_production_modules": 59,
+  "public_feature_checks": 8566,
+  "private_native_checks": 154,
+  "total_behavior_checks": 8768,
+  "unchanged_production_modules": 58,
   "live_roblox_execution": false,
   "public_urls": [
     {
@@ -18,24 +18,14 @@
       "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
       "bytes": 1251,
       "sha256": "f175925dee874c371d1dc2ec3c5427f1233c0d283acae46b57f1925a32bfc0d6",
-      "verified": true,
-      "commit_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/f6140ef3455bcc0d59ce6a8e64158ac76dde48e1/loader.lua",
-      "commit_url_verified": true,
-      "verification": "Exact bytes match the tested local file at both main and immutable commit URLs."
+      "verified": false
     },
     {
       "file": "remix.lua",
       "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/remix.lua",
-      "bytes": 494448,
-      "sha256": "67f54350cb59b05d8efe45682a02695b161bd050cc88d77eb23a706f5598fa8f",
-      "verified": true,
-      "commit_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/f6140ef3455bcc0d59ce6a8e64158ac76dde48e1/remix.lua",
-      "commit_url_verified": true,
-      "verification": "Exact bytes match the tested local file at both main and immutable commit URLs."
+      "bytes": 495085,
+      "sha256": "6d639c398fb20699a98baa932c73db91bcaabd03686aa79932894d83a96b775c",
+      "verified": false
     }
-  ],
-  "tested_commit": "f6140ef3455bcc0d59ce6a8e64158ac76dde48e1",
-  "tested_tree": "af4a6b888c997b09f7d778a8af92729c6de9499b",
-  "source_files_verified": 145,
-  "verified_at": "2026-12-10T21:41:32.234531+00:00"
+  ]
 }

@@ -1,0 +1,146 @@
+{
+  "version": "V66_TESTE",
+  "passed": true,
+  "bundle_sha256": "6d639c398fb20699a98baa932c73db91bcaabd03686aa79932894d83a96b775c",
+  "scope": "Original one-time 30ms camera-facing alignment; cosmetic native HUD indicator; Redirection priority.",
+  "changes": [
+    "No native MouseLock Set calls, camera offsets, jump/physics hooks or automatic real Shift release.",
+    "Read-only Ability_Current, Modifier_RedirectionJump and native cached jump context suspend the Auto Shift rotation claim and invalidate its pending callback for the rest of that jump.",
+    "An additive suspend method preserves the original rotation baseline and other claim owners. Native true writes survive cleanup, including a midair bind.",
+    "Only the two validated native HUD ImageButtons receive the blue tint. Native color is restored on disable/remount/unload."
+  ],
+  "compiled_files": 98,
+  "loader_checks": 48,
+  "public_feature_checks": 8566,
+  "public_feature_suites": [
+    {
+      "name": "test_tsh_visual_v64",
+      "checks": 5695,
+      "mismatches": 0
+    },
+    {
+      "name": "test_original_shift_v66",
+      "checks": 77,
+      "mismatches": 0
+    },
+    {
+      "name": "test_shift_indicator_v66",
+      "checks": 52,
+      "mismatches": 0
+    },
+    {
+      "name": "test_autoreceive_v60",
+      "checks": 131,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_motion_v60",
+      "checks": 456,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_geometry_v57",
+      "checks": 18,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_power_ui_v60",
+      "checks": 68,
+      "mismatches": 0
+    },
+    {
+      "name": "test_ui_clicks_v57",
+      "checks": 2024,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_loss_v59",
+      "checks": 45,
+      "mismatches": 0
+    }
+  ],
+  "private_native_suites": [
+    {
+      "name": "original_redirect_conflict_negative_control",
+      "checks": 40,
+      "mismatches": 0
+    },
+    {
+      "name": "original_alignment_and_redirect_fix",
+      "checks": 112,
+      "mismatches": 0
+    },
+    {
+      "name": "midair_bind_native_true_cleanup",
+      "checks": 2,
+      "mismatches": 0
+    }
+  ],
+  "private_native_checks": 154,
+  "unchanged_production_modules": [
+    "luau/main.luau",
+    "luau/factories.luau",
+    "luau/module_loader.luau",
+    "luau/feature_order.luau",
+    "luau/runtime_bindings.luau",
+    "luau/sterling_main.luau",
+    "luau/core/config.luau",
+    "luau/core/env.luau",
+    "luau/core/floatbtn.luau",
+    "luau/core/hooks.luau",
+    "luau/core/inventory.luau",
+    "luau/core/items.luau",
+    "luau/core/knit.luau",
+    "luau/core/maid.luau",
+    "luau/core/roster.luau",
+    "luau/core/textwatch.luau",
+    "luau/core/ui.luau",
+    "luau/core/util.luau",
+    "luau/features/airmovement.luau",
+    "luau/features/animations.luau",
+    "luau/features/attributes.luau",
+    "luau/features/autocorner.luau",
+    "luau/features/autoreceive.luau",
+    "luau/features/avatar.luau",
+    "luau/features/ball.luau",
+    "luau/features/ballesp.luau",
+    "luau/features/ballprediction.luau",
+    "luau/features/characterlines.luau",
+    "luau/features/configs.luau",
+    "luau/features/data.luau",
+    "luau/features/hitbox.luau",
+    "luau/features/jersey.luau",
+    "luau/features/jumpesp.luau",
+    "luau/features/maxserve.luau",
+    "luau/features/movement.luau",
+    "luau/features/playercard.luau",
+    "luau/features/protect.luau",
+    "luau/features/scoreeffect.luau",
+    "luau/features/spikesettings.luau",
+    "luau/features/spikesettings2.luau",
+    "luau/features/spikesettings2_ui.luau",
+    "luau/features/spins_engine.luau",
+    "luau/features/uisettings.luau",
+    "luau/features/visuallevel.luau",
+    "luau/ui/sterling_settings.luau",
+    "luau/ui/sterling_bindings.luau",
+    "luau/ui/mobile_device.luau",
+    "luau/features/tsh_bar_lock.luau",
+    "luau/features/tsh_bar_visual.luau",
+    "luau/ui/winds_original_menu.luau",
+    "luau/ui/winds_original_vendor.luau",
+    "luau/ui/winds_control_layout.luau",
+    "luau/features/desync_rotation_guard.luau",
+    "luau/features/lag_switch.luau",
+    "luau/features/tsh_bar_lock_legit.luau",
+    "luau/features/corner_trajectory.luau",
+    "luau/features/receive_native.luau",
+    "luau/features/receive_motion.luau"
+  ],
+  "mismatches": 0,
+  "live_roblox_execution": false,
+  "limitations": [
+    "No live Roblox/Delta playtest. Engine rotation, render, GUI and network boundaries are simulated.",
+    "Private native bodies, source hashes and integration fixtures are excluded from publication."
+  ]
+}

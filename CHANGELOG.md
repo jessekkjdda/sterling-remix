@@ -1,5 +1,13 @@
 # Atualizações
 
+## V66_TESTE — 2026-12-10
+
+- Auto Shift volta ao alinhamento original, uma vez após 30 ms, sem ligar o Shift real nem alterar a câmera. O indicador azul é somente visual.
+- Corrigido o conflito em que o callback atrasado ou a posse de rotação do Auto Shift bloqueava Redirection Jump. A habilidade assume aquele salto, incluindo o intervalo em que seu sinal de ativação já foi consumido.
+- Suspensão de posse preserva o baseline original; comandos pendentes não reativam o bloqueio. Pulos normais posteriores e desativação restauram a rotação corretamente.
+- Cor do indicador acompanha apenas os botões corretos do HUD, com restauração nativa ao desligar, recriar o HUD ou descarregar.
+- TSH, Auto Receive, Auto Corner e loader preservados. Testes locais passaram; playtest no Roblox/Delta pendente.
+
 ## V65_TESTE — 2026-12-10
 
 - Auto Shift volta à ativação e câmera nativas da V61. A câmera centrada da V63 deixa de atuar; o indicador do jogo continua mostrando o Shift real.

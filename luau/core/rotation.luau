@@ -28,6 +28,11 @@ return function(context)
             if orient then self.orient=orient end
             refresh(entry,orient and self or nil)
         end
+        function claim:suspend()
+            if self.released then return end
+            self.active=false;self.orient=nil
+            refresh(entry)
+        end
         function claim:release()
             if self.released then return end
             self.released=true;entry.claims[self]=nil

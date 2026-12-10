@@ -1,5 +1,5 @@
 local hub=(function()
--- sterling remix V65 TESTE | Restore V61 native Shift camera and safely convert movement on final descent. Live validation pending.
+-- sterling remix V66 TESTE | Original Auto Shift, cosmetic blue icon, and Redirection rotation priority. Live validation pending.
 local modules,cache,loading={},{},{}
 local function requireBundled(name)
  if cache[name]~=nil then return cache[name] end
@@ -1049,6 +1049,11 @@ return function(context)
             self.active=true;self.priority=priority
             if orient then self.orient=orient end
             refresh(entry,orient and self or nil)
+        end
+        function claim:suspend()
+            if self.released then return end
+            self.active=false;self.orient=nil
+            refresh(entry)
         end
         function claim:release()
             if self.released then return end
@@ -2142,221 +2147,141 @@ end
 
 -- Module: features/autoshiftlock
 modules["features/autoshiftlock"]=function(__bundleRequire)
--- V61 native activation and camera; release in the last predicted airborne frame.
--- Convert a strafe jump's velocity basis once instead of overriding native getters.
+-- Original one-time camera alignment after 30 ms. Mouse lock is never toggled.
+-- Redirection owns the whole jump once detected; the blue icon is presentation only.
 local getRotation=__bundleRequire("core/rotation")
+local createIndicator=__bundleRequire("features/shift_indicator")
 return function(runtime)
+    local task=runtime.task
     return function(context)
-        local ui,player=context.ui,context.LP
-        local enabled,generation,loading,nextTry=false,0,nil,0
-        local installed,warned
-        local maid=context.Maid.new()
-        local rotation
+        local ui,player,workspace=context.ui,context.LP,context.S.Workspace
         ui.registerNotify('autoshiftlock','Auto Shift Lock')
-        local function notify(message)
-            if warned then return end
-            warned=true;ui.notify('Auto Shift Lock: '..tostring(message),5,'autoshiftlock')
+        local state={enabled=false}
+        local maid,characterMaid=context.Maid.new(),context.Maid.new()
+        local rotation=getRotation(context)
+        local indicator=createIndicator(runtime)(context)
+        local rotationClaim,boundHumanoid
+        local generation,characterGeneration=0,0
+        local jumpModule,nextTry=nil,0
+        local function resolveJump()
+            if jumpModule then return jumpModule end
+            if runtime.os.clock()<nextTry then return nil end
+            nextTry=runtime.os.clock()+.5
+            local node=context.S.ReplicatedFirst
+            for _,name in {'Controllers','GameController','Actions','Move','Jump'} do node=node and node:FindFirstChild(name) end
+            if node then
+                local ok,value=pcall(runtime.require,node)
+                if ok and type(value)=='table' then jumpModule=value end
+            end
+            return jumpModule
         end
-        local function live(token)
-            return enabled and token==generation and not context.unloaded
-        end
-        local function find(root,names)
-            for _,name in ipairs(names) do root=root and root:FindFirstChild(name) end
-            return root
-        end
-        local function actor(jump,allowDead)
-            local client=type(jump)=='table' and jump.Client
-            local character=player.Character
-            return client and client.Player==player and character and client.Character==character
-                and client.Humanoid and client.Root and client.Humanoid.Parent==character and client.Root.Parent==character
-                and character:FindFirstChild('Humanoid')==client.Humanoid and (allowDead or client.Humanoid.Health>0)
-        end
-        local function finite(value)
-            return type(value)=='number' and value==value and math.abs(value)<math.huge
-        end
-        local function setAutomatic(state,value)
-            local previous=state.setting;state.setting=true
-            local ok,message=pcall(state.controller.Set,state.controller,value)
-            state.setting=previous
-            if not ok then notify(message) end
-            return ok
-        end
-        local function clearTail(state,jump)
-            if jump and state.tail~=jump then return end
-            state.tail=nil
-            local claim=state.tailClaim;state.tailClaim=nil
-            if claim then claim:release() end
-        end
-        local function release(state,preLanding)
-            local jump=state.active
-            if not jump or not actor(jump,true) then state.active=nil;clearTail(state,jump);return end
-            local ok,value=pcall(state.controller.Enabled)
-            if ok and value==true and state.controller.MouseLock==state.mouse and state.cameras.activeMouseLockController then
-                local direction,protectHeading
-                if preLanding and jump.State.IsStrafe and not jump.Properties.IsRedirect then
-                    local input,basis=jump.State.MoveDirection,jump.State.CameraDirection
-                    if runtime.typeof(input)~='Vector3' or runtime.typeof(basis)~='CFrame' then return end
-                    -- This is the native strafe transform, before speed/collision scaling.
-                    direction=jump.Client.Character:GetPivot():VectorToWorldSpace(basis:VectorToObjectSpace(input))
-                    if not finite(direction.X) or not finite(direction.Y) or not finite(direction.Z) then return end
-                    protectHeading=jump.Client.Humanoid.AutoRotate==true
-                end
-                if not setAutomatic(state,false) then return end
-                state.active=nil
-                if direction then
-                    jump.State.MoveDirection=direction;jump.State.IsStrafe=false
-                    -- MovementDirection in Handlers belongs to the spike's native latch;
-                    -- changing it here would also change subsequent attack parameters.
-                    if protectHeading then
-                        rotation=rotation or getRotation(context)
-                        state.tail=jump;state.tailClaim=rotation:capture(jump.Client.Humanoid)
-                        state.tailClaim:hold(10)
-                    end
-                end
-            else
-                state.active=nil
+        local function restore(preserveNative,suspend)
+            local claim=rotationClaim
+            if not suspend then rotationClaim=nil end
+            local humanoid=boundHumanoid
+            local observed=humanoid and humanoid.AutoRotate
+            if claim then
+                if suspend then claim:suspend() else claim:release() end
+            end
+            -- A mid-jump bind can capture false. Preserve a later native true.
+            if preserveNative and observed==true and humanoid and humanoid.Parent then
+                local entry=rotation.humanoids[humanoid]
+                local owned=false
+                if entry then for owner in pairs(entry.claims) do if owner.active and not owner.released then owned=true;break end end end
+                if not owned then humanoid.AutoRotate=true end
             end
         end
-        local function approachingGround(state,jump,delta)
-            local client=jump.Client;local root,humanoid=client.Root,client.Humanoid
-            local jumpState=jump.State
-            if not jumpState or jumpState.HasLanded then return false end
-            if humanoid.FloorMaterial~=runtime.Enum.Material.Air then return false end
-            local velocity=root.AssemblyLinearVelocity
-            if runtime.typeof(velocity)~='Vector3' or not finite(velocity.Y) or velocity.Y>=-.05 then return false end
-            local lead=finite(delta) and delta>0 and math.clamp(delta,1/240,1/30) or 1/60
-            local gravity=context.S.Workspace.Gravity
-            gravity=finite(gravity) and math.max(gravity,0) or 196.2
-            local height=root.Size.Y*.5+humanoid.HipHeight+.1
-            local travel=-velocity.Y*lead+.5*gravity*lead*lead
-            local params=state.collisions.RaycastParams
-            if not finite(height) or height<=0 or not params then return false end
-            -- Same footprint and filters as the native jump's downward sweep;
-            -- only our separate probe extends it by the predicted descent.
-            local hit=context.S.Workspace:Blockcast(root.CFrame,root.Size*runtime.Vector3.new(1,0,1),
-                runtime.Vector3.new(0,-(height+travel),0),params)
-            return hit~=nil and hit.Normal~=nil and hit.Normal.Y>.25
-        end
-        local function uninstall()
-            local state=installed;installed=nil
-            if not state then return end
-            state.dead=true
-            release(state);clearTail(state)
-            if state.validation.enterJumpState==state.wrapper then
-                state.validation.enterJumpState=state.original
+        local function bind(character,token)
+            if not state.enabled or generation~=token or player.Character~=character then return end
+            characterMaid:Clean();restore(true)
+            characterGeneration+=1;local characterToken=characterGeneration
+            local humanoid=character:WaitForChild('Humanoid',10)
+            local root=character:WaitForChild('HumanoidRootPart',10)
+            if not humanoid or not root or not state.enabled or generation~=token
+                or characterGeneration~=characterToken or player.Character~=character then return end
+            boundHumanoid=humanoid
+            local cycle,redirected=0,false
+            local function valid()
+                return state.enabled and not context.unloaded and generation==token and characterGeneration==characterToken
+                    and player.Character==character and humanoid.Parent and root.Parent and humanoid.Health>0
             end
-            if state.validation.exitJumpState==state.exit then state.validation.exitJumpState=state.originalExit end
-            if state.jump._step==state.step then state.jump._step=state.originalStep end
-            if state.controller.Set==state.set then state.controller.Set=state.originalSet end
-        end
-        local function prepare(token)
-            if not live(token) then return end
-            local ok,state=pcall(function()
-                local controller=context.knit.controller('MouseLockController')
-                if not controller or type(controller.Set)~='function' or type(controller.Enabled)~='function' then return nil end
-                local mouse=controller.MouseLock
-                if type(mouse)~='table' or type(mouse.ToggleMouseLock)~='function' or type(mouse.GetCameras)~='function' then return nil end
-                local cameras=mouse:GetCameras()
-                -- Native ToggleMouseLock waits during camera startup. Prepare outside
-                -- the jump path and install only after that controller is available.
-                if type(cameras)~='table' or not cameras.activeMouseLockController then return nil end
-                if type(controller.Enabled())~='boolean' then return nil end
-                local module=find(context.S.ReplicatedFirst,{'Controllers','GameController','Actions','Move','Jump','Validation'})
-                if not module then return nil end
-                local validation=runtime.require(module)
-                if type(validation)~='table' or type(validation.enterJumpState)~='function'
-                    or type(validation.exitJumpState)~='function' then return nil end
-                local jump=runtime.require(module.Parent)
-                local collisionModule=module.Parent.Parent:FindFirstChild('Collisions')
-                if not collisionModule then return nil end
-                local collisions=runtime.require(collisionModule)
-                if type(jump)~='table' or type(jump._step)~='function' or type(collisions)~='table' then return nil end
-                return {controller=controller,mouse=mouse,cameras=cameras,validation=validation,
-                    original=validation.enterJumpState,originalExit=validation.exitJumpState,
-                    originalStep=jump._step,originalSet=controller.Set,jump=jump,collisions=collisions,token=token}
-            end)
-            if not live(token) then return end
-            if not ok then notify(state);return end
-            if not state then return end
-            local original=state.original
-            state.wrapper=function(jump,...)
-                if not state.dead and live(state.token) and actor(jump) then
-                    local activated,message=pcall(function()
-                        local controller=state.controller
-                        if controller.MouseLock~=state.mouse or not state.cameras.activeMouseLockController then return end
-                        clearTail(state);state.active=nil
-                        -- Like V61, a lock already selected by the player stays theirs.
-                        if controller.Enabled() then return end
-                        if setAutomatic(state,true) then state.active=jump end
+            local function isRedirect()
+                if player:GetAttribute('Ability_Current')=='RedirectionJump'
+                    or player:GetAttribute('Modifier_RedirectionJump')==true then return true end
+                local module=resolveJump();local jump=module and module._CachedContext
+                return jump and jump.Client and jump.Client.Character==character and jump.Properties
+                    and jump.Properties.IsRedirect==true or false
+            end
+            local function yieldRedirect()
+                if redirected then return end
+                cycle+=1;redirected=true;restore(true,true)
+            end
+            local function faceCamera()
+                if not valid() or redirected then return end
+                if isRedirect() then yieldRedirect();return end
+                local camera=workspace.CurrentCamera
+                if camera then
+                    local look=camera.CFrame.LookVector
+                    local flat=runtime.Vector3.new(look.X,0,look.Z)
+                    if flat.Magnitude>0 then root.CFrame=runtime.CFrame.lookAt(root.Position,root.Position+flat.Unit) end
+                end
+            end
+            local function claim()
+                if not rotationClaim then rotationClaim=rotation:capture(humanoid) end
+                return rotationClaim
+            end
+            resolveJump();claim()
+            local function watchRedirect()
+                if not valid() then return end
+                if isRedirect() then yieldRedirect() end
+            end
+            for _,name in {'Ability_Current','Modifier_RedirectionJump'} do
+                characterMaid:Give(player:GetAttributeChangedSignal(name):Connect(watchRedirect))
+            end
+            characterMaid:Give(context.S.RunService.Heartbeat:Connect(function()
+                if not valid() then cycle+=1;restore(true);return end
+                watchRedirect()
+            end))
+            characterMaid:Give(humanoid.Died:Connect(function() cycle+=1;restore(true) end))
+            characterMaid:Give(humanoid:GetPropertyChangedSignal('Jump'):Connect(function()
+                if not valid() then return end
+                if humanoid.Jump then
+                    cycle+=1;local ticket=cycle;redirected=false
+                    if isRedirect() then yieldRedirect();return end
+                    task.defer(function()
+                        task.wait(.03)
+                        if not valid() or cycle~=ticket or redirected then return end
+                        if isRedirect() then yieldRedirect();return end
+                        claim():hold(10,faceCamera)
                     end)
-                    if not activated then notify(message) end
+                elseif redirected or isRedirect() then
+                    yieldRedirect()
+                else
+                    claim():hold(10)
                 end
-                -- The original entry performs the alignment and retains all jump
-                -- parameters, state transitions and return values.
-                return original(jump,...)
-            end
-            state.step=function(jump,delta,...)
-                if not state.dead and live(state.token) and state.active==jump then
-                    local ok,message=pcall(function()
-                        if not actor(jump) then release(state);return end
-                        if not state.controller.Enabled() then state.active=nil;clearTail(state);return end
-                        if approachingGround(state,jump,delta) then release(state,true) end
-                    end)
-                    if not ok then notify(message) end
-                end
-                if state.tail==jump and jump.Properties.IsRedirect then clearTail(state,jump) end
-                if not state.dead and state.tail==jump and state.tailClaim then
-                    local values=table.pack(pcall(state.originalStep,jump,delta,...))
-                    if state.tail==jump and state.tailClaim and actor(jump) then
-                        if jump.Properties.IsRedirect then clearTail(state,jump) else state.tailClaim:hold(10) end
-                    end
-                    if not values[1] then error(values[2],0) end
-                    return table.unpack(values,2,values.n)
-                end
-                return state.originalStep(jump,delta,...)
-            end
-            state.exit=function(jump,...)
-                if not state.dead and state.active==jump then release(state) end
-                if not state.dead then clearTail(state,jump) end
-                return state.originalExit(jump,...)
-            end
-            state.set=function(self,...)
-                -- Manual input and native menu/round changes end this jump's
-                -- automatic ownership; subsequent automatic frames leave them alone.
-                if self==state.controller and not state.dead and not state.setting then state.active=nil;clearTail(state) end
-                return state.originalSet(self,...)
-            end
-            state.validation.enterJumpState=state.wrapper;state.validation.exitJumpState=state.exit
-            state.jump._step=state.step;state.controller.Set=state.set;installed=state
-        end
-        local function queuePrepare()
-            local token=generation
-            if not live(token) or installed or loading==token or runtime.os.clock()<nextTry then return end
-            loading=token;nextTry=runtime.os.clock()+1
-            runtime.task.spawn(function()
-                prepare(token)
-                if loading==token then loading=nil end
-            end)
+            end))
+            watchRedirect()
         end
         local function start()
-            if enabled then return end
-            enabled=true;generation+=1;nextTry=0;warned=false
-            maid:Give(context.S.RunService.Heartbeat:Connect(queuePrepare))
+            if state.enabled then return end
+            state.enabled=true;generation+=1
+            indicator.SetEnabled(true)
+            local token=generation
+            if player.Character then task.spawn(bind,player.Character,token) end
+            maid:Give(player.CharacterAdded:Connect(function(character) task.spawn(bind,character,token) end))
             maid:Give(player.CharacterRemoving:Connect(function(character)
-                local state=installed
-                if state and state.active and state.active.Client.Character==character then release(state) end
-                if state and state.tail and state.tail.Client.Character==character then clearTail(state) end
+                if player.Character==character then characterGeneration+=1;characterMaid:Clean();restore(true);boundHumanoid=nil end
             end))
-            queuePrepare()
         end
         local function stop()
-            enabled=false;generation+=1;maid:Clean();uninstall()
-            -- Only a jump still owned by this feature is released.
+            state.enabled=false;generation+=1;characterGeneration+=1
+            maid:Clean();characterMaid:Clean();restore(true);boundHumanoid=nil
+            indicator.SetEnabled(false)
         end
         context.maid:Give(stop)
         local group=ui.group('Character','Auto Shift Lock','Left')
         local toggle=group:AddToggle('autoshiftlock',{text='Auto Shift Lock',
-            tip='Use normal Shift Lock on jump; release during descent just before landing',default=false,
+            tip='Original camera-facing jump alignment; blue icon is visual only. Redirection keeps control.',default=false,
             callback=function(value) if value then start() else stop() end end})
         group:AddKeybind('autoshiftlockkey',{text='Toggle key',tip='Press to switch Auto Shift Lock on or off',default='V',
             callback=function()
@@ -4635,6 +4560,131 @@ return function(runtime)
         group:AddToggle('slowmodebug',{text='Log Slow Motion Changes',default=false,noSave=true,tip='Prints what the Time Stopper effect changed to the console (F9), for troubleshooting',callback=function(value) state.debug=value end})
         local pool=group:AddDropdown('randomeffectpool',{text='Random Effect Pool',tip='Empty means all effects',values=items.lists.ScoreEffect,default={},multi=true,callback=function(values) state.pool=util.toSet(values) end})
         items.onReady(function() selected:SetValues(items.lists.ScoreEffect);pool:SetValues(items.lists.ScoreEffect) end)
+    end
+end
+
+end
+
+-- Module: features/shift_indicator
+modules["features/shift_indicator"]=function(__bundleRequire)
+-- Presentation only: highlight the existing Game HUD's mouse-lock artwork.
+-- Native input, lock state, camera, handlers and button contents stay untouched.
+return function(runtime)
+    return function(context)
+        local player,run=context.LP,context.S.RunService
+        local blue=runtime.Color3.fromRGB(0,166,255)
+        local white=runtime.Color3.new(1,1,1)
+        local enabled,dead=false,false
+        local gui,added,heartbeat;local scanAt=0
+        local tracked={};local api={}
+        local function same(a,b)
+            return runtime.typeof(a)=='Color3' and runtime.typeof(b)=='Color3'
+                and math.abs(a.R-b.R)<1e-6 and math.abs(a.G-b.G)<1e-6 and math.abs(a.B-b.B)<1e-6
+        end
+        local function nativeColor()
+            -- A native write of blue while already blue emits no property signal.
+            -- Read its source when restoring; never set or wrap this controller.
+            local ok,value=pcall(function()
+                local controller=context.knit.controller('MouseLockController')
+                return controller and type(controller.Enabled)=='function' and controller.Enabled()
+            end)
+            if ok and type(value)=='boolean' then return value and blue or white end
+            return nil
+        end
+        local function target(button)
+            if not gui or not button:IsA('ImageButton')
+                or (button.Name~='MouseLockComputer' and button.Name~='MouseLock') then return false end
+            local game=button.Parent;local interface=game and game.Parent
+            if not game or game.Name~='Game' or not game:IsA('Frame')
+                or not interface or interface.Name~='Interface' or not interface:IsA('ScreenGui')
+                or interface.Parent~=gui then return false end
+            local icon,key=button:FindFirstChild('Icon'),button:FindFirstChild('Key')
+            local actions=game:FindFirstChild('InGameActionsBar')
+            return icon and icon:IsA('ImageLabel') and key and key:IsA('ImageLabel')
+                and actions and actions:IsA('Frame') or false
+        end
+        local function forget(button,restore)
+            local entry=tracked[button];if not entry then return end
+            tracked[button]=nil
+            for _,connection in ipairs(entry.connections) do connection:Disconnect() end
+            if restore then pcall(function()
+                if same(button.ImageColor3,blue) then
+                    local color=nativeColor() or entry.native
+                    if color then button.ImageColor3=color end
+                end
+            end) end
+        end
+        local function paint(button)
+            local entry=tracked[button]
+            if not enabled or not entry or entry.writing then return end
+            if not target(button) then forget(button,true);return end
+            if same(button.ImageColor3,blue) then return end
+            entry.writing=true
+            pcall(function() button.ImageColor3=blue end)
+            entry.writing=false
+        end
+        local function track(button)
+            if tracked[button] or not target(button) then return end
+            local entry={native=button.ImageColor3,writing=false,connections={}}
+            tracked[button]=entry
+            entry.connections[#entry.connections+1]=button:GetPropertyChangedSignal('ImageColor3'):Connect(function()
+                if entry.writing or tracked[button]~=entry then return end
+                local value=button.ImageColor3
+                -- Ignore our own blue, including deferred property notifications.
+                if not same(value,blue) then entry.native=value end
+                paint(button)
+            end)
+            entry.connections[#entry.connections+1]=button.AncestryChanged:Connect(function()
+                if tracked[button]==entry and not target(button) then forget(button,true) end
+            end)
+            entry.connections[#entry.connections+1]=button:GetPropertyChangedSignal('Name'):Connect(function()
+                if tracked[button]==entry and not target(button) then forget(button,true) end
+            end)
+            paint(button)
+        end
+        local function release()
+            local buttons={};for button in pairs(tracked) do buttons[#buttons+1]=button end
+            for _,button in ipairs(buttons) do forget(button,true) end
+        end
+        local function scan(force)
+            if not enabled or dead then return end
+            local nextGui=player:FindFirstChildOfClass('PlayerGui')
+            if nextGui~=gui then
+                release()
+                if added then added:Disconnect();added=nil end
+                gui=nextGui;scanAt=0
+                if gui then
+                    added=gui.DescendantAdded:Connect(function(child)
+                        if not enabled or dead then return end
+                        track(child)
+                        if child.Parent then track(child.Parent) end
+                    end)
+                end
+            end
+            if not force and runtime.os.clock()<scanAt then return end
+            scanAt=runtime.os.clock()+1
+            for button in pairs(tracked) do if not target(button) then forget(button,true) end end
+            if gui then for _,child in ipairs(gui:GetDescendants()) do track(child) end end
+        end
+        function api.SetEnabled(value)
+            value=value==true
+            if dead or value==enabled then return end
+            enabled=value
+            if enabled then
+                scanAt=0;scan(true)
+                heartbeat=run.Heartbeat:Connect(function() scan(false) end)
+            else
+                if heartbeat then heartbeat:Disconnect();heartbeat=nil end
+                if added then added:Disconnect();added=nil end
+                release();gui=nil;scanAt=0
+            end
+        end
+        function api.Destroy()
+            if dead then return end
+            api.SetEnabled(false);dead=true
+        end
+        context.maid:Give(api.Destroy)
+        return api
     end
 end
 
