@@ -1,7 +1,7 @@
 {
-  "version": "V62_TESTE",
+  "version": "V63_TESTE",
   "channel": "test",
-  "previous_version": "V61_TESTE",
+  "previous_version": "V62_TESTE",
   "loader_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
   "entrypoint": "remix.lua",
   "modules": [
@@ -64,10 +64,11 @@
     "luau/features/tsh_bar_lock_legit.luau",
     "luau/features/corner_trajectory.luau",
     "luau/features/receive_native.luau",
-    "luau/features/receive_motion.luau"
+    "luau/features/receive_motion.luau",
+    "luau/features/shift_view.luau"
   ],
-  "bundle_header": "-- sterling remix V62 TESTE | Native Auto Shift releases during descent before landing. Live validation pending.",
-  "sha256": "596fccb0b7dccd08aee2e4ede01f60303fd15256804f7e62422777b47bfd5d57",
+  "bundle_header": "-- sterling remix V63 TESTE | Center native Auto Shift camera and preserve airborne movement across pre-landing release. Live validation pending.",
+  "sha256": "880677362342620fb1196ae5523d3836616a327f5de0347219222037fe972ad6",
   "historical_luau_checks": 17304,
   "historical_validation": "validation/V56_original.json",
   "release_date": "2026-12-10"

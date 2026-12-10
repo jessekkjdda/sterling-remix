@@ -9,7 +9,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/jessekkjdda/sterling-
 Use sempre esse mesmo comando. Quando uma atualização for publicada, a próxima execução
 carregará o novo `remix.lua`. Uma sessão que já está aberta continua com o código que carregou.
 
-A versão atual é **V62_TESTE**. O Auto Shift Lock, em `Character > Auto Shift Lock`
+A versão atual é **V63_TESTE**. O Auto Shift Lock, em `Character > Auto Shift Lock`
 (bind padrão `V`), liga o Shift Lock normal do jogo na entrada de um pulo aceito.
 Ele usa o controlador nativo antes do alinhamento e do lançamento, sem a espera fixa
 de 30 ms. Mantém o Shift durante a subida e no topo do salto, e o desliga na descida
@@ -17,7 +17,12 @@ quando a sondagem prevê o chão nos próximos frames, antes do contato. Cada no
 aceito pode ligar novamente. Cancelar o pulo ou desligar a automação também libera
 o Shift ainda controlado por ela. O comando manual e mudanças nativas de menus/rodada
 retomam o controle e são preservados naquele salto.
-Veja `validation/shift_v62.json` para testes e limites de medição.
+
+A V63 corrige a mudança de direção causada pelo desligamento da V62: o último trecho
+no ar conserva a base de movimento e a orientação que o salto já tinha até a saída
+nativa. A câmera do Auto Shift também fica centralizada, removendo o deslocamento
+lateral tanto do Humanoid quanto do Mouse Lock. Comandos manuais retomam o comportamento
+normal da câmera. Veja `validation/shift_v63.json` para reprodução, testes e limites.
 
 O Auto Receive prepara o Set pela trajetória da bola
 e acompanha os contatos entre amostras enquanto a ação nativa está ativa, para reduzir

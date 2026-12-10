@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V62_TESTE",
+  "version": "V63_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -43,6 +43,7 @@
     "luau/features/receive_motion.luau",
     "luau/features/receive_native.luau",
     "luau/features/scoreeffect.luau",
+    "luau/features/shift_view.luau",
     "luau/features/spikesettings.luau",
     "luau/features/spikesettings2.luau",
     "luau/features/spikesettings2_ui.luau",
@@ -71,6 +72,7 @@
     "versions/V59_TESTE.lua",
     "versions/V60_TESTE.lua",
     "versions/V61_TESTE.lua",
+    "versions/V62_TESTE.lua",
     "tests/support/native_shift_fixture.luau",
     "tests/support/receive_fixture.luau",
     "tests/support/receive_flow.luau",
@@ -85,20 +87,26 @@
     "tests/support/test_winds_original_fixture.luau",
     "tests/support/tsh_loss_fixture.luau",
     "tests/test_autoreceive_v60.luau",
-    "tests/test_native_shift_v62.luau",
+    "tests/test_native_shift_v63.luau",
     "tests/test_receive_geometry_v57.luau",
     "tests/test_receive_motion_v60.luau",
     "tests/test_receive_power_ui_v60.luau",
+    "tests/test_shift_view_v63.luau",
     "tests/test_tsh_loss_v59.luau",
     "tests/test_ui_clicks_v57.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 90,
+  "compiled_count": 93,
   "loader_checks": 48,
   "feature_suites": [
     {
-      "name": "test_native_shift_v62",
-      "checks": 213,
+      "name": "test_native_shift_v63",
+      "checks": 229,
+      "mismatches": 0
+    },
+    {
+      "name": "test_shift_view_v63",
+      "checks": 39,
       "mismatches": 0
     },
     {
@@ -132,10 +140,10 @@
       "mismatches": 0
     }
   ],
-  "feature_checks": 2955,
+  "feature_checks": 3010,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "596fccb0b7dccd08aee2e4ede01f60303fd15256804f7e62422777b47bfd5d57",
+  "bundle_sha256": "880677362342620fb1196ae5523d3836616a327f5de0347219222037fe972ad6",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

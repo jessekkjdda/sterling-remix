@@ -12,7 +12,9 @@ return function()
  f.character.PrimaryPart=f.root;f.humanoid.CameraOffset=r.Vector3.zero
  f.root.Size=r.Vector3.new(2,2,1);f.humanoid.HipHeight=2
  ctx.S.Workspace.Gravity=196.2
- f.cameras={activeMouseLockController={}}
+ f.nativeViewOffset=r.Vector3.new(1.75,0,0)
+ f.cameras={activeMouseLockController={GetMouseLockOffset=function() return f.nativeViewOffset end}}
+ function f.cameras:OnMouseLockToggled() f.cameraLockOffset=self.activeMouseLockController:GetMouseLockOffset() end
  f.locked=false;f.setCalls=0;f.nativeEntries={}
  f.mouse={GetCameras=function() return f.cameras end,ToggleMouseLock=function(_,value) f.locked=value end}
  f.controller={MouseLock=f.mouse,Enabled=function() return f.locked end}
@@ -34,9 +36,22 @@ return function()
   return 'native',nil,...
  end
  f.originalExit=function(jump,...) f.exitCount=(f.exitCount or 0)+1;return 'exit',nil,... end
- f.originalStep=function(jump,delta,...) f.stepCount=(f.stepCount or 0)+1;return 'step',nil,delta,... end
+ f.originalStep=function(jump,delta,...)
+  f.stepCount=(f.stepCount or 0)+1
+  if f.evaluateDuringStep then
+   if jump.State.IsStrafe then jump.Client.Humanoid.AutoRotate=true end
+   f.physics._evaluateJumpVelocity(jump)
+  end
+  return 'step',nil,delta,...
+ end
  f.validation={enterJumpState=f.original,exitJumpState=f.originalExit};f.module.moduleValue=f.validation
  f.jump={_step=f.originalStep};folder.moduleValue=f.jump
+ f.originalEvaluate=function(jump)
+  f.evaluatedEnabled=f.controller.Enabled();f.evaluatedJump=jump
+  if f.evaluateError then error('native evaluate failed') end
+  return f.root.AssemblyLinearVelocity
+ end
+ f.physics={_evaluateJumpVelocity=f.originalEvaluate};f.instance('Physics','ModuleScript',folder).moduleValue=f.physics
  f.casts={}
  function ctx.S.Workspace:Blockcast(frame,size,direction,params)
   f.casts[#f.casts+1]={frame=frame,size=size,direction=direction,params=params}
@@ -47,7 +62,7 @@ return function()
  end
  function f.context(character,root,humanoid)
   return {Client={Player=ctx.LP,Character=character or f.character,Root=root or f.root,Humanoid=humanoid or f.humanoid},
-   State={StartTime=r.os.clock(),HasLifted=false,HasLanded=false}}
+   Properties={},State={StartTime=r.os.clock(),HasLifted=false,HasLanded=false}}
  end
  function f.enter(...) f.current=f.context();return f.validation.enterJumpState(f.current,...) end
  function f.step(delta,...) return f.jump._step(f.current,delta or 1/60,...) end

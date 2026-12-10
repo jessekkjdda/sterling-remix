@@ -1,5 +1,15 @@
 # Atualizações
 
+## V63_TESTE — 2026-12-10
+
+- Corrigida a regressão da V62 em que desligar o Shift antes da física trocava a base de movimento de um salto com `State.IsStrafe` ativo. A falha foi reproduzida com os módulos originais dos dois places e podia causar uma virada de 90 graus em um cenário de câmera/personagem desalinhados.
+- O Shift visual e seu estado real desligam antes do chão, como solicitado. Somente a chamada original de cálculo de velocidade daquele salto conserva o estado de entrada anterior até a saída nativa. Outros movimentos, UI e câmera continuam vendo o estado real desligado.
+- Durante esse curto trecho final, uma posse temporária de `AutoRotate` impede a rotação livre de mudar o rumo do personagem. A posse é liberada antes da saída nativa, ou quando o controle manual assume.
+- Auto Shift centraliza a câmera durante sua atuação. A correção neutraliza os dois deslocamentos laterais do Shift nativo, preservando os demais eixos, a orientação, o zoom e o controle real do mouse. Não reescreve o `CFrame` da câmera.
+- O contexto original do salto e cenários com movimento lateral, diagonal, câmera girada e modo Strafe foram incluídos na integração. Os métodos originais de câmera também foram exercitados com as duas variantes de tratamento de offset.
+- Ativação continua sem a antiga espera fixa de 30 ms. A previsão de desligamento antes de aterrissar permanece, assim como o comando manual e a limpeza de wrappers.
+- Loader, IDs e bind `V`, Auto Receive, TSH, Auto Corner e outros 59 módulos existentes preservados. Playtest da V63 em Roblox/Delta continua pendente.
+
 ## V62_TESTE — 2026-12-10
 
 - Auto Shift Lock passa a desligar o Shift normal durante a descida, antes de tocar o chão, conforme a nova preferência.
