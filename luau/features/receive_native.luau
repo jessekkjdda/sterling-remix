@@ -1,10 +1,12 @@
--- Native Set action adapter; continuous contacts and charge apply only to owned auto actions.
+-- Native Set/Bump adapter; continuous contacts and charge apply only to owned auto actions.
 local motion=require('./receive_motion')
+local createTurn=require('./receive_turn')
 return function(runtime)
     return function(context)
         local services,player=context.S,context.LP
         local workspace,storage=services.Workspace,services.ReplicatedStorage
-        local api={move='Set'}
+        local api={move='Set',predictTurns=true}
+        local turns=createTurn(runtime)
         local dependencies,loading,nextTry,epoch=nil,false,0,0
         local probe,params
         local history={}
@@ -76,11 +78,12 @@ return function(runtime)
             end)
             return ok and value==true
         end
-        function api.bounds(character,options)
+        function api.bounds(character,options,move)
             local d=resolve();local root=aliveRoot(character)
             if not d or not root then return nil end
+            move=move or options and options.MovementName or api.move
             local special=d.special.Special()
-            local definition=options and options.Hitbox or d.hitbox.get({Special=special,MoveId=api.move})
+            local definition=options and options.Hitbox or d.hitbox.get({Special=special,MoveId=move})
             if not definition then return nil end
             local offset,size=definition.Offset,definition.Size
             local extraOffset,tiltFactor
@@ -88,7 +91,7 @@ return function(runtime)
                 size=options.HitboxSize or size;extraOffset=options.HitboxOffset;tiltFactor=options.TiltFactor
             elseif d.state.get(player,d.state.Id.Special,'ActivationState')==true and special
                 and (special.Type=='Action' or special.Type=='ActionActivatable')
-                and special.ActionMove==api.move and special.Metadata and special.Metadata.HitboxSize then
+                and special.ActionMove==move and special.Metadata and special.Metadata.HitboxSize then
                 size=special.Metadata.HitboxSize;extraOffset=special.Metadata.HitboxOffset
                 tiltFactor=special.Metadata.TiltHitboxFactor
             end
@@ -161,7 +164,7 @@ return function(runtime)
                 end
             end
         end
-        local function snapshot(ball,frame,size,d)
+        local function snapshot(ball,frame,size,d,move)
             local root=ball.PrimaryPart
             if not root or not root.Parent then return nil end
             local parts={}
@@ -178,10 +181,10 @@ return function(runtime)
                 end
             end
             return {time=runtime.os.clock(),frame=frame,size=size,parts=parts,position=root.Position,
-                id=ball:GetAttribute('ServerId'),velocity=velocity(ball,d),character=player.Character}
+                id=ball:GetAttribute('ServerId'),velocity=velocity(ball,d),character=player.Character,move=move or api.move}
         end
         local function compatible(a,b)
-            if not a or not b or a.id~=b.id or a.character~=b.character then return false end
+            if not a or not b or a.id~=b.id or a.character~=b.character or a.move~=b.move then return false end
             local dt=b.time-a.time
             if dt<=1e-5 or dt>.15 or (a.size-b.size).Magnitude>.001 then return false end
             if a.frame.LookVector:Dot(b.frame.LookVector)<.9659 or a.frame.UpVector:Dot(b.frame.UpVector)<.9659 then return false end
@@ -198,12 +201,16 @@ return function(runtime)
             local forecasts={};local live={}
             local dt=finite(delta) and delta>0 and math.clamp(delta,1/240,1/15) or 1/60
             local horizon=math.min(.1,dt*2)
+            local turn
+            if api.predictTurns then turn=turns.observe(character,aliveRoot(character),frame,size,runtime.os.clock(),delta)
+            else turns.reset() end
             local scale=storage:GetAttribute('GlobalTimeScale')
             scale=finite(scale) and scale>0 and scale or 1
             for _,ball in ipairs(balls) do
                 live[ball]=true
                 local sample=snapshot(ball,frame,size,d);local previous=history[ball]
                 if sample then
+                    local forecasted=false
                     local speed=sample.velocity and sample.velocity*scale
                     local frameSpeed=runtime.Vector3.zero
                     if compatible(previous,sample) then
@@ -222,7 +229,12 @@ return function(runtime)
                             local entry,exit=motion.segment(start,finish,size*.5,part.radius)
                             if entry and entry>1e-6 and exit>entry and (not first or entry<first) then first=entry end
                         end
-                        if first then forecasts[#forecasts+1]={ball=ball,time=first*horizon} end
+                        if first then forecasts[#forecasts+1]={ball=ball,time=first*horizon};forecasted=true end
+                    end
+                    if turn and not present[ball] and not forecasted then
+                        local ballVelocity=sample.velocity and sample.velocity*scale or speed
+                        local time=turns.contact(turn,sample,size,ballVelocity)
+                        if time then forecasts[#forecasts+1]={ball=ball,time=time,kind='turn'} end
                     end
                 end
             end
@@ -230,15 +242,15 @@ return function(runtime)
             table.sort(forecasts,function(a,b) return a.time<b.time end)
             return current,forecasts
         end
-        function api.canInteractAt(ball,position)
+        function api.canInteractAt(ball,position,move)
             local d=resolve()
             if not d or not vector(position) or not ball or not ball.Parent then return false end
-            local ok,value=pcall(d.physics.canInteract,player,api.move,position)
+            local ok,value=pcall(d.physics.canInteract,player,move or api.move,position)
             return ok and value==true
         end
-        function api.canInteract(ball)
+        function api.canInteract(ball,move)
             local position=ballPosition(ball)
-            return position and api.canInteractAt(ball,position) or false
+            return position and api.canInteractAt(ball,position,move) or false
         end
         local function valid(ticket)
             if ticket.cancelled or ticket.epoch~=epoch or closed or player.Character~=ticket.character
@@ -279,20 +291,20 @@ return function(runtime)
             end
             state.new=function(options,...)
                 local ticket=not state.dead and contexts[d.orchestrator._activeContext]
-                if not ticket or options.MovementName~=api.move then return oldNew(options,...) end
+                if not ticket or options.MovementName~=ticket.move then return oldNew(options,...) end
                 -- Register the key for precisely the ball this auto action may receive.
                 local owned=table.clone(options);owned.Ball=ticket.ball
-                local frame,size=api.bounds(ticket.character,owned)
-                local previous=frame and snapshot(ticket.ball,frame,size,d)
+                local frame,size=api.bounds(ticket.character,owned,ticket.move)
+                local previous=frame and snapshot(ticket.ball,frame,size,d,ticket.move)
                 local hitbox=oldNew(owned,...);ticket.hitbox=hitbox
                 local originalTry=hitbox.tryCollidingWithBall
                 hitbox.tryCollidingWithBall=function(...)
                     if not valid(ticket) or ticket.context.Cancelled or ticket.context.IsHit then return nil end
                     local result=originalTry(...)
-                    if not valid(ticket) or not api.canInteract(ticket.ball) or hitbox.isDead() then return nil end
+                    if not valid(ticket) or not api.canInteract(ticket.ball,ticket.move) or hitbox.isDead() then return nil end
                     if result==ticket.ball then ticket.contact='native';return result end
                     local transform=hitbox.getTransform()
-                    local now=snapshot(ticket.ball,transform.CFrame,transform.Size,d)
+                    local now=snapshot(ticket.ball,transform.CFrame,transform.Size,d,ticket.move)
                     if ticket.motionChanged then previous=nil;ticket.motionChanged=nil end
                     -- Exact current query first, restricted to the registered target.
                     if query(transform.CFrame,transform.Size,{ticket.ball})[1] then
@@ -309,7 +321,7 @@ return function(runtime)
                                 local entry=motion.segment(a,b,now.size*.5,current.radius)
                                 if entry then
                                     local contactPosition=past.position:Lerp(now.position,entry)
-                                    if api.canInteractAt(ticket.ball,contactPosition) then
+                                    if api.canInteractAt(ticket.ball,contactPosition,ticket.move) then
                                         ticket.contact='continuous';return ticket.ball
                                     end
                                 end
@@ -331,9 +343,10 @@ return function(runtime)
             d.controller=d.controller or context.knit.controller('GameController')
             if not d.controller or type(d.controller.DoMove)~='function' or not install(d) then return nil end
             closed=false
-            local config={ActionName=api.move,IsAlreadyHit=false,IgnoreServer=false}
+            local move=api.move=='Bump' and 'Bump' or 'Set'
+            local config={ActionName=move,IsAlreadyHit=false,IgnoreServer=false}
             local ticket={character=character,ball=ball,id=ball:GetAttribute('ServerId'),eligible=eligible,
-                charge=math.clamp(finite(charge) and charge or 1,0,1),epoch=epoch,started=runtime.os.clock(),config=config}
+                move=move,charge=move=='Bump' and 0 or math.clamp(finite(charge) and charge or 1,0,1),epoch=epoch,started=runtime.os.clock(),config=config}
             if not valid(ticket) then return nil end
             configs[config]=ticket;tickets[ticket]=true
             local function settled()
@@ -370,6 +383,7 @@ return function(runtime)
         end
         function api.close()
             epoch+=1;closed=true
+            turns.reset()
             for ticket in pairs(tickets) do api.cancel(ticket) end
             table.clear(history)
             if probe then probe:Destroy();probe=nil end

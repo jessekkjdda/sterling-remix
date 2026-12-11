@@ -9,7 +9,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/jessekkjdda/sterling-
 Use sempre esse mesmo comando. Quando uma atualização for publicada, a próxima execução
 carregará o novo `remix.lua`. Uma sessão que já está aberta continua com o código que carregou.
 
-A versão atual é **V66_TESTE**. O Auto Shift Lock voltou ao mecanismo original:
+A versão atual é **V67_TESTE**. O Auto Shift Lock voltou ao mecanismo original:
 um único alinhamento do personagem à câmera, cerca de 30 ms após o comando de pulo.
 Ele não liga o Shift real, não altera a câmera e não desliga um Shift manual.
 O ícone nativo fica azul enquanto a automação está ligada, somente como indicação visual.
@@ -23,16 +23,24 @@ preserva a rotação original para não prender o personagem após ciclos de hab
 O bind padrão continua V. Veja validation/shift_v66.json para testes e limites.
 Playtest no Roblox/Delta continua pendente.
 
-O Auto Receive prepara o Set pela trajetória da bola
-e acompanha os contatos entre amostras enquanto a ação nativa está ativa, para reduzir
-as falhas com diagonais altas e rápidas. Uma tentativa recusada pelo jogo pode tentar
-novamente; a bola só é marcada como recebida quando o fluxo nativo registra o contato.
+O Auto Receive mantém a recepção por Set e sua preparação por trajetória. Em
+`Main > Auto Receive`, o seletor **Receive type** permite escolher **Set** ou **Bump**.
+Set continua usando o slider **Receive Power (%)**, com o valor salvo anteriormente.
+Bump usa sempre carga nativa zero (a força mínima do movimento), com sua própria
+hitbox. A escolha não modifica a força de movimentos manuais. Trocar de modo cancela
+a tentativa anterior e respeita o cooldown do jogo.
 
-Em `Main > Auto Receive`, o slider **Receive Power (%)** escolhe a carga nativa do Set,
-de 0 a 100% (padrão 100%). A escolha é salva e vale para a próxima recepção automática;
-jogadas manuais mantêm sua própria carga. Os limites de alcance, lado da quadra,
-estado do jogador e cooldown do jogo continuam valendo.
-Veja `validation/receive_v60.json` para testes e limitações. O playtest em partida está pendente.
+A opção **Predict turns** adiciona uma previsão curta quando o personagem já está
+fazendo um giro contínuo. Ela observa a rotação real do corpo e projeta a passagem
+da hitbox para preparar a ação antes de uma quina alcançar a bola. Exige movimento
+consistente, descarta reversões, saltos de orientação e dados antigos, e limita o
+adiantamento a 40 ms e 15 graus. Desligá-la mantém o caminho anterior de detecção.
+
+A previsão não aumenta a hitbox nem concede contato futuro: o envio continua
+exigindo contato atual ou a passagem observada entre amostras, sob as regras nativas.
+Alcance, lado da quadra, estados, posse, cooldown, animação e confirmação continuam
+valendo. Se o giro parar ou mudar depois da preparação, a previsão pode errar e o
+cooldown nativo continua valendo. Veja validation/receive_v67.json. Playtest pendente.
 
 O TSH Bar Lock usa a rotina original do jogo para
 carregar no chão e reduz as perdas nas viradas e ao ficar parado. A barra ainda pode

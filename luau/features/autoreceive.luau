@@ -1,4 +1,4 @@
--- Predictive preparation and continuous contacts through an owned native Set action.
+-- Predictive preparation and continuous contacts through the selected native receive action.
 local createNative=require('./receive_native')
 return function(runtime)
     return function(context)
@@ -184,7 +184,7 @@ return function(runtime)
                 ticket.revision=entry.revision;active=ticket
                 if ticket.context and ticket.context.IsHit then entry.handled=true;ticket.observedHit=true end
                 stopEmotes(ticket)
-            elseif not warned then warned=true;notify('Auto Receive: native Set action is not ready') end
+            elseif not warned then warned=true;notify('Auto Receive: native '..native.move..' action is not ready') end
         end
         local function step(delta)
             if not enabled or stepping then return end
@@ -207,7 +207,12 @@ return function(runtime)
         local group=ui.group('Main','Auto Receive','Left')
         local toggle=group:AddToggle('autoreceive',{text='Auto Receive',tip='Prepare native receives for incoming enemy balls and track contacts between frames',default=false,
             callback=function(value) if value then start() else stop() end end})
-        group:AddSlider('autoreceivepower',{text='Receive Power (%)',tip='Native Set charge for automatic receives; manual moves keep their own charge',
+        group:AddDropdown('autoreceivemove',{text='Receive type',values={'Set','Bump'},default='Set',callback=function(value)
+            if (value=='Set' or value=='Bump') and native.move~=value then reset();native.move=value end
+        end})
+        group:AddToggle('autoreceiveturn',{text='Predict turns',tip='Short prediction for an ongoing body turn; real contact is still required',default=true,
+            callback=function(value) native.predictTurns=value==true end})
+        group:AddSlider('autoreceivepower',{text='Receive Power (%)',tip='Set charge; Bump always uses minimum charge. Manual moves keep their own charge',
             default=100,min=0,max=100,step=1,callback=function(value)
                 if type(value)=='number' and value==value then power=math.clamp(value,0,100)/100 end
             end})

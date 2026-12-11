@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V66_TESTE",
+  "version": "V67_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -42,6 +42,7 @@
     "luau/features/protect.luau",
     "luau/features/receive_motion.luau",
     "luau/features/receive_native.luau",
+    "luau/features/receive_turn.luau",
     "luau/features/scoreeffect.luau",
     "luau/features/shift_indicator.luau",
     "luau/features/spikesettings.luau",
@@ -76,6 +77,7 @@
     "versions/V63_TESTE.lua",
     "versions/V64_TESTE.lua",
     "versions/V65_TESTE.lua",
+    "versions/V66_TESTE.lua",
     "tests/support/native_shift_fixture.luau",
     "tests/support/receive_fixture.luau",
     "tests/support/receive_flow.luau",
@@ -93,17 +95,35 @@
     "tests/test_autoreceive_v60.luau",
     "tests/test_original_shift_v66.luau",
     "tests/test_receive_geometry_v57.luau",
+    "tests/test_receive_modes_v67.luau",
     "tests/test_receive_motion_v60.luau",
     "tests/test_receive_power_ui_v60.luau",
+    "tests/test_receive_turn_v67.luau",
+    "tests/test_receive_ui_v67.luau",
     "tests/test_shift_indicator_v66.luau",
     "tests/test_tsh_loss_v59.luau",
     "tests/test_tsh_visual_v64.luau",
     "tests/test_ui_clicks_v57.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 98,
+  "compiled_count": 103,
   "loader_checks": 48,
   "feature_suites": [
+    {
+      "name": "test_receive_turn_v67",
+      "checks": 67,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_modes_v67",
+      "checks": 49,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_ui_v67",
+      "checks": 32,
+      "mismatches": 0
+    },
     {
       "name": "test_tsh_visual_v64",
       "checks": 5695,
@@ -141,7 +161,7 @@
     },
     {
       "name": "test_ui_clicks_v57",
-      "checks": 2024,
+      "checks": 2052,
       "mismatches": 0
     },
     {
@@ -150,10 +170,10 @@
       "mismatches": 0
     }
   ],
-  "feature_checks": 8566,
+  "feature_checks": 8742,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "6d639c398fb20699a98baa932c73db91bcaabd03686aa79932894d83a96b775c",
+  "bundle_sha256": "d53ce5a19e496ebde1b59cf53627a2808caae0a15ca0a1c64482ca20335ec519",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

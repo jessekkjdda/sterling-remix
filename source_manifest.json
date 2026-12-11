@@ -21,7 +21,7 @@
   "luau/features/animations.luau": "016c3523151dfed342aec231cd4c964b2a3d3a929126da9ffea33861def7cf3d",
   "luau/features/attributes.luau": "ce0fd3b15f0cc43276e20bd1800ae2cbd85881548c0c8e9f6ff66f698eb691ec",
   "luau/features/autocorner.luau": "33fdd50d8576521c9ccf0bda54b36756d179f18034e71fe2fbc6b2c19a638ca9",
-  "luau/features/autoreceive.luau": "3ff0cefc526f106d5d6b706f959330b5e56e80939bdd7a86713f6ffd81e8a4e1",
+  "luau/features/autoreceive.luau": "d6bbb0a3fb290d683934eb071e342509b747721daf4837d5dd45f73a4984cbad",
   "luau/features/autoshiftlock.luau": "14d366d91ca42de9a20b7594782aaf56a532979806160dbce05062498b39b19c",
   "luau/features/avatar.luau": "ccbea40a06b33950179f8f6f6f86402b541f65e7110357a0fd02e18c2e6fb776",
   "luau/features/ball.luau": "e8477e7956a59d3892e295923d7cd59983998684f189654a946a886cf1c1be51",
@@ -52,12 +52,13 @@
   "luau/features/tsh_bar_visual.luau": "e1baa721983230b118549d4d64340309557ace3d8da58363de34897b2820f2b0",
   "luau/ui/winds_original_menu.luau": "d6c730b954ee9fdf8ac4fdf463b3b3bbb72aebed013c5441455cd0f8bd8e6aa7",
   "luau/ui/winds_original_vendor.luau": "4fd8923c0796dce4e1844b3bc3e243178cb80c9810369bd0618c6e46a22f13eb",
-  "luau/ui/winds_control_layout.luau": "4022ef8897b3ceb6df3bf5b7d597ef3395503bea5a07d65e571d2f8959efaef3",
+  "luau/ui/winds_control_layout.luau": "832246b025e70f42e8216e741632be3a04c075a55927553e5f1d6344dc34bee6",
   "luau/features/desync_rotation_guard.luau": "dce05f55326176397a3aa8b9529ee19a06abb2713d151a93b81a51420453e7a4",
   "luau/features/lag_switch.luau": "f74f0ce08d568cd41ff7e01111884ad2acf5a983945283d89cf05c08b1349cde",
   "luau/features/tsh_bar_lock_legit.luau": "129310988ffe84c137394cc0ab9808e68fef2e0983c7c0610ea8ba54b1065c43",
   "luau/features/corner_trajectory.luau": "39b8bfe81230816400230ce666e63eae249e85634d9f51d63200a0ed91764b53",
-  "luau/features/receive_native.luau": "76448c8dac910be416a228704086c8f89a814b36f10541bb83827fc0b38ae231",
+  "luau/features/receive_native.luau": "fd985218961a1e7528069e9177879a4dd9b1643585b61aa9ff51bdc494cab2c6",
   "luau/features/receive_motion.luau": "17bb9fdf08dd7cdeb62bf039605c0e153293c50651717a5f298fb3c26988ef49",
-  "luau/features/shift_indicator.luau": "918ecb00a4c4114c569175455f769261f2deb7452b571fa7c1e416ae0d97af66"
+  "luau/features/shift_indicator.luau": "918ecb00a4c4114c569175455f769261f2deb7452b571fa7c1e416ae0d97af66",
+  "luau/features/receive_turn.luau": "4c21c5a50841e91d5c60d1f94b519bb0b246b2e01837e6a10c69c6e7b45d4af8"
 }

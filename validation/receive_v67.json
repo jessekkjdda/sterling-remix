@@ -1,0 +1,167 @@
+{
+  "version": "V67_TESTE",
+  "passed": true,
+  "bundle_sha256": "d53ce5a19e496ebde1b59cf53627a2808caae0a15ca0a1c64482ca20335ec519",
+  "scope": "Optional short observed-turn preparation; native minimum-charge Bump mode inside existing Auto Receive.",
+  "behavior": [
+    "Set remains the default and keeps its saved Receive Power slider.",
+    "Bump uses the native movement, its own registry hitbox and immutable per-ticket charge0 for both key registration and interaction. Manual actions retain their charge.",
+    "Predict turns observes consistent body yaw over two intervals, caps lookahead at40ms/15degrees, rejects reversals/snaps/stale poses/changed geometry and handles repeated render samples.",
+    "The auxiliary forecast only prepares an action. Actual current/observed continuous contact remains required; physical hitbox size, range, ownership, state and cooldown rules are unchanged.",
+    "Mode changes cancel the old action. Ticket move and charge are captured, so pending Set/Bump keys and geometry cannot be mixed.",
+    "The existing linear forecast and continuous-contact path are retained; turning prediction can be disabled independently."
+  ],
+  "compiled_files": 103,
+  "loader_checks": 48,
+  "public_feature_checks": 8742,
+  "public_feature_suites": [
+    {
+      "name": "test_receive_turn_v67",
+      "checks": 67,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_modes_v67",
+      "checks": 49,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_ui_v67",
+      "checks": 32,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_visual_v64",
+      "checks": 5695,
+      "mismatches": 0
+    },
+    {
+      "name": "test_original_shift_v66",
+      "checks": 77,
+      "mismatches": 0
+    },
+    {
+      "name": "test_shift_indicator_v66",
+      "checks": 52,
+      "mismatches": 0
+    },
+    {
+      "name": "test_autoreceive_v60",
+      "checks": 131,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_motion_v60",
+      "checks": 456,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_geometry_v57",
+      "checks": 18,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_power_ui_v60",
+      "checks": 68,
+      "mismatches": 0
+    },
+    {
+      "name": "test_ui_clicks_v57",
+      "checks": 2052,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_loss_v59",
+      "checks": 45,
+      "mismatches": 0
+    }
+  ],
+  "private_native_suites": [
+    {
+      "name": "original_action_power_manual_isolation",
+      "checks": 64,
+      "mismatches": 0
+    },
+    {
+      "name": "original_action_edges",
+      "checks": 744,
+      "dynamic_worlds": 96,
+      "mismatches": 0
+    },
+    {
+      "name": "minimum_bump_and_turn_corner_crossing",
+      "checks": 120,
+      "mismatches": 0
+    }
+  ],
+  "private_native_checks": 928,
+  "unchanged_production_modules": [
+    "luau/main.luau",
+    "luau/factories.luau",
+    "luau/module_loader.luau",
+    "luau/feature_order.luau",
+    "luau/runtime_bindings.luau",
+    "luau/sterling_main.luau",
+    "luau/core/config.luau",
+    "luau/core/env.luau",
+    "luau/core/floatbtn.luau",
+    "luau/core/hooks.luau",
+    "luau/core/inventory.luau",
+    "luau/core/items.luau",
+    "luau/core/knit.luau",
+    "luau/core/maid.luau",
+    "luau/core/roster.luau",
+    "luau/core/textwatch.luau",
+    "luau/core/ui.luau",
+    "luau/core/util.luau",
+    "luau/features/airmovement.luau",
+    "luau/features/animations.luau",
+    "luau/features/attributes.luau",
+    "luau/features/autocorner.luau",
+    "luau/features/autoshiftlock.luau",
+    "luau/features/avatar.luau",
+    "luau/features/ball.luau",
+    "luau/features/ballesp.luau",
+    "luau/features/ballprediction.luau",
+    "luau/features/characterlines.luau",
+    "luau/features/configs.luau",
+    "luau/features/data.luau",
+    "luau/features/hitbox.luau",
+    "luau/features/jersey.luau",
+    "luau/features/jumpesp.luau",
+    "luau/features/maxserve.luau",
+    "luau/features/movement.luau",
+    "luau/features/playercard.luau",
+    "luau/features/protect.luau",
+    "luau/features/scoreeffect.luau",
+    "luau/features/spikesettings.luau",
+    "luau/features/spikesettings2.luau",
+    "luau/features/spikesettings2_ui.luau",
+    "luau/features/spins_engine.luau",
+    "luau/features/uisettings.luau",
+    "luau/features/visuallevel.luau",
+    "luau/ui/sterling_settings.luau",
+    "luau/ui/sterling_bindings.luau",
+    "luau/ui/mobile_device.luau",
+    "luau/core/rotation.luau",
+    "luau/features/tsh_bar_lock.luau",
+    "luau/features/tsh_bar_visual.luau",
+    "luau/ui/winds_original_menu.luau",
+    "luau/ui/winds_original_vendor.luau",
+    "luau/features/desync_rotation_guard.luau",
+    "luau/features/lag_switch.luau",
+    "luau/features/tsh_bar_lock_legit.luau",
+    "luau/features/corner_trajectory.luau",
+    "luau/features/receive_motion.luau",
+    "luau/features/shift_indicator.luau"
+  ],
+  "mismatches": 0,
+  "live_roblox_execution": false,
+  "limitations": [
+    "No live Roblox/Delta playtest or server acceptance measurement. Engine, network and GUI boundaries are simulated.",
+    "Extrapolation assumes the observed spin continues and the ball moves approximately linearly for the short window. A future reversal or trajectory change can invalidate it; native cooldown remains in force after an unsuccessful preparation.",
+    "A new or irregular flick has no consistent turn history and falls back to the existing receive path.",
+    "Charge0 denotes the native minimum, not zero ball impulse. Final Bump trajectory still depends on style, movement, tilt and server rules.",
+    "Private original module bodies and private source hashes are not published."
+  ]
+}

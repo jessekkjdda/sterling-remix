@@ -1,5 +1,14 @@
 # Atualizações
 
+## V67_TESTE — 2026-12-11
+
+- Auto Receive ganhou Receive type no próprio card. Set mantém o slider e a força salva; Bump usa sempre carga nativa zero e a hitbox correspondente ao movimento.
+- Predict turns adiciona um adiantamento curto para giros contínuos já observados. Usa o rumo real do corpo, com confiança por amostras, rejeição de reversões/saltos e limites de 40 ms/15 graus. Pode ser desligado separadamente.
+- A previsão apenas prepara a ação. O contato continua sendo confirmado pela lógica existente; nenhum tamanho de hitbox, cooldown ou regra de alcance foi ampliado.
+- Modo e carga são capturados por tentativa. Trocar de modo cancela a ação antiga para impedir mistura entre chaves/hitboxes de Set e Bump. Movimentos manuais preservam sua própria força.
+- Testes de quina girando reproduzem a falha com a opção desligada e a recepção com ela ligada, nos dois places e a 30/60/144/240 FPS. Set anterior, UI/config e Bump mínimo também testados. Playtest no Roblox/Delta pendente.
+- TSH, Auto Shift, Auto Corner e loader preservados. Evidência e limites em validation/receive_v67.json.
+
 ## V66_TESTE — 2026-12-10
 
 - Auto Shift volta ao alinhamento original, uma vez após 30 ms, sem ligar o Shift real nem alterar a câmera. O indicador azul é somente visual.

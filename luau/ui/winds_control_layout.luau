@@ -14,7 +14,7 @@ local function children(parent,ids)
  for _,id in ipairs(ids) do layout.Parents[id]={id=parent,name=names[parent]} end
 end
 children('hitboxenable',{'hitboxsize','hitboxcolor'})
-children('autoreceive',{'autoreceivepower'})
+children('autoreceive',{'autoreceivepower','autoreceivemove','autoreceiveturn'})
 children('autocorner',{'autocornerreach'})
 children('autocounter',{'autocountermove','autocounternetrange','autocounterlateral','autocounterdelay','autocounterjump'})
 children('kisukidive',{'kisukicharge','kisukiaim'})

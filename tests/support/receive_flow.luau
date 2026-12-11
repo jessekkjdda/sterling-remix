@@ -79,8 +79,9 @@ return function(f,c)
         if not action.hitbox then
             if f.delayConstruction then return end
             local special=f.special
-            local active=f.flags.active and special and (special.Type=='Action' or special.Type=='ActionActivatable') and special.ActionMove=='Set'
-            action.hitbox=client.new({MovementName='Set',Hitbox=f.nativeHitbox.get({Special=special,MoveId='Set'}),
+            local move=action.context.Move
+            local active=f.flags.active and special and (special.Type=='Action' or special.Type=='ActionActivatable') and special.ActionMove==move
+            action.hitbox=client.new({MovementName=move,Hitbox=f.nativeHitbox.get({Special=special,MoveId=move}),
                 Ball=f.tagged[1],Charge=action.context.Charge,
                 HitboxSize=active and special.Metadata.HitboxSize or nil,
                 HitboxOffset=active and special.Metadata.HitboxOffset or nil,
