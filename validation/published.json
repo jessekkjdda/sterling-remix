@@ -1,6 +1,6 @@
 {
   "version": "V68_TESTE",
-  "status": "ready_for_public_verification",
+  "status": "verified",
   "repository": "jessekkjdda/sterling-remix",
   "branch": "main",
   "previous_version": "V67_TESTE",
@@ -18,28 +18,44 @@
       "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
       "bytes": 1251,
       "sha256": "f175925dee874c371d1dc2ec3c5427f1233c0d283acae46b57f1925a32bfc0d6",
-      "verified": false
+      "verified": true,
+      "commit_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/f93a993cbef8d332aceedb31564219c5af863294/loader.lua",
+      "commit_url_verified": true,
+      "verification": "Exact bytes match the tested local file at both main and immutable commit URLs."
     },
     {
       "file": "remix.lua",
       "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/remix.lua",
       "bytes": 523746,
       "sha256": "dd53db99529e7e1845b4e93871010aaf947e18c93965b9992f122f0df189806b",
-      "verified": false
+      "verified": true,
+      "commit_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/f93a993cbef8d332aceedb31564219c5af863294/remix.lua",
+      "commit_url_verified": true,
+      "verification": "Exact bytes match the tested local file at both main and immutable commit URLs."
     },
     {
       "file": "release.json",
       "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/release.json",
       "bytes": 2872,
       "sha256": "f52aee8fcd1262a05e9402365ffa256751c7c4dc4cb0740f09e757189836e2a6",
-      "verified": false
+      "verified": true,
+      "commit_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/f93a993cbef8d332aceedb31564219c5af863294/release.json",
+      "commit_url_verified": true,
+      "verification": "Exact bytes match the tested local file at both main and immutable commit URLs."
     },
     {
       "file": "source_manifest.json",
       "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/source_manifest.json",
       "bytes": 6496,
       "sha256": "137439faeed79fafd78f5f4fae7083423b07a78630b1dce302432e0e628b2bbe",
-      "verified": false
+      "verified": true,
+      "commit_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/f93a993cbef8d332aceedb31564219c5af863294/source_manifest.json",
+      "commit_url_verified": true,
+      "verification": "Exact bytes match the tested local file at both main and immutable commit URLs."
     }
-  ]
+  ],
+  "tested_commit": "f93a993cbef8d332aceedb31564219c5af863294",
+  "tested_tree": "5ceacc17523c1a3d5a5a38be2a260019075923b6",
+  "source_files_verified": 177,
+  "verified_at": "2026-12-11T13:16:26.014931+00:00"
 }
