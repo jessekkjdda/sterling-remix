@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V67_TESTE",
+  "version": "V68_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -31,6 +31,7 @@
     "luau/features/configs.luau",
     "luau/features/corner_trajectory.luau",
     "luau/features/data.luau",
+    "luau/features/data_auto_spin.luau",
     "luau/features/desync_rotation_guard.luau",
     "luau/features/hitbox.luau",
     "luau/features/jersey.luau",
@@ -49,6 +50,7 @@
     "luau/features/spikesettings2.luau",
     "luau/features/spikesettings2_ui.luau",
     "luau/features/spins_engine.luau",
+    "luau/features/style_catalog.luau",
     "luau/features/tsh_bar_lock.luau",
     "luau/features/tsh_bar_lock_legit.luau",
     "luau/features/tsh_bar_visual.luau",
@@ -78,6 +80,8 @@
     "versions/V64_TESTE.lua",
     "versions/V65_TESTE.lua",
     "versions/V66_TESTE.lua",
+    "versions/V67_TESTE.lua",
+    "tests/support/auto_spin_fixture.luau",
     "tests/support/native_shift_fixture.luau",
     "tests/support/receive_fixture.luau",
     "tests/support/receive_flow.luau",
@@ -92,7 +96,9 @@
     "tests/support/test_winds_original_fixture.luau",
     "tests/support/tsh_loss_fixture.luau",
     "tests/support/tsh_visual_fixture.luau",
+    "tests/test_auto_spin_v68.luau",
     "tests/test_autoreceive_v60.luau",
+    "tests/test_data_rollback_v68.luau",
     "tests/test_original_shift_v66.luau",
     "tests/test_receive_geometry_v57.luau",
     "tests/test_receive_modes_v67.luau",
@@ -101,14 +107,42 @@
     "tests/test_receive_turn_v67.luau",
     "tests/test_receive_ui_v67.luau",
     "tests/test_shift_indicator_v66.luau",
+    "tests/test_spin_queue_v68.luau",
+    "tests/test_spin_ui_v68.luau",
+    "tests/test_style_catalog_v68.luau",
     "tests/test_tsh_loss_v59.luau",
     "tests/test_tsh_visual_v64.luau",
     "tests/test_ui_clicks_v57.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 103,
+  "compiled_count": 112,
   "loader_checks": 48,
   "feature_suites": [
+    {
+      "name": "test_auto_spin_v68",
+      "checks": 47,
+      "mismatches": 0
+    },
+    {
+      "name": "test_style_catalog_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_queue_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_ui_v68",
+      "checks": 40,
+      "mismatches": 0
+    },
+    {
+      "name": "test_data_rollback_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
     {
       "name": "test_receive_turn_v67",
       "checks": 67,
@@ -161,7 +195,7 @@
     },
     {
       "name": "test_ui_clicks_v57",
-      "checks": 2052,
+      "checks": 2080,
       "mismatches": 0
     },
     {
@@ -170,10 +204,10 @@
       "mismatches": 0
     }
   ],
-  "feature_checks": 8742,
+  "feature_checks": 8887,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "d53ce5a19e496ebde1b59cf53627a2808caae0a15ca0a1c64482ca20335ec519",
+  "bundle_sha256": "dd53db99529e7e1845b4e93871010aaf947e18c93965b9992f122f0df189806b",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

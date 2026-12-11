@@ -23,19 +23,23 @@ return function(runtime)
         autoexec:AddInput(nil, {text = 'Script source (URL or file)', placeholder = 'FalseHub/main.lua  or  https://.../main.lua',
             default = source, noSave = true, callback = function(value) source = tostring(value or '');write(sourcePath,source) end})
         if not config.available() then autoexec:AddLabel('File read/write unavailable: Autoexec cannot store its source.') end
-        local queued = false
-        local function queue(quiet)
-            if queued then return true end
+        local queued, didQueue, queuedSource = false, false, nil
+        local function queue(quiet, once)
+            if not once and queued then return true end
             local queueFunction = env.queue_on_teleport or (runtime.syn and runtime.syn.queue_on_teleport) or runtime.queue_on_teleport
             if not queueFunction then
                 if not quiet then notify('This executor does not support queue_on_teleport.') end
                 return false
             end
             local trimmed = (source or ''):gsub('^%s+', ''):gsub('%s+$', '')
+            if once and trimmed=='' then
+                trimmed=tostring(env.genv.FALSEHUB_SOURCE or 'https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua'):gsub('^%s+',''):gsub('%s+$','')
+            end
             if trimmed == '' then
                 if not quiet then notify('Enter the script source first.') end
                 return false
             end
+            if didQueue and queuedSource==trimmed then queued=true;return true end
             local action = trimmed:match('^https?://')
                 and string.format('pcall(function() loadstring(game:HttpGet(%q))() end)', trimmed)
                 or string.format('pcall(function() loadstring(readfile(%q))() end)', trimmed)
@@ -46,9 +50,11 @@ return function(runtime)
                 if not quiet then notify('Could not queue autoexec: ' .. tostring(message)) end
                 return false
             end
-            queued = true
+            queued = true;didQueue = true;queuedSource=trimmed
             return true
         end
+        -- One-shot continuation shares the existing queue and does not change Autoexec preferences.
+        context.queueHubOnTeleport=function() return queue(false,true) end
         local toggle
         toggle = autoexec:AddToggle(nil, {text = 'Autoexec', tip = 'Run the hub again in every new lobby', noSave = true,
             default = read(flagPath) == '1', callback = function(enabled)

@@ -1,0 +1,194 @@
+{
+  "version": "V68_TESTE",
+  "passed": true,
+  "bundle_sha256": "dd53db99529e7e1845b4e93871010aaf947e18c93965b9992f122f0df189806b",
+  "scope": "Main/Data Auto Spin: searchable multiple live style targets, at most ten regular spins followed by existing rollback and rejoin, stop on any actual target.",
+  "behavior": [
+    "The live Content.Style registry supplies active Common, Rare, Epic, Legendary, Godly and Secret styles. No weekly style ID list is embedded.",
+    "The native hub toggle, search field and multiple-selection dropdown share one card. Search preserves hidden selections; this adapter option is enabled only for the new target dropdown.",
+    "Only regular spins are requested. Successful rolls count toward the ten-spin batch; rejected requests do not consume its count. No purchases or Lucky Spins are used.",
+    "Every actual owned slot is checked before spending and before rollback. Only the final ID of the server roll animation sequence is treated as the award.",
+    "Any selected award, including the tenth result, stops immediately and disables/persists the Auto Spin toggle without rollback or rejoin.",
+    "Ten misses use the existing Data Rollback payload and Teleport rejoin. A new server restores targets and starts another batch. A smaller remaining balance ends its batch early; an initially empty balance stops.",
+    "A verified local checkpoint reserves each spin before its RPC. Missing file/config/teleport-queue support, uncertain results, slot changes/locks and failed teleports stop instead of continuing blindly.",
+    "Continuation shares the existing Autoexec queue and avoids duplicate loads of the same source. Existing Autoexec preference is preserved.",
+    "Manual Data Rollback keeps its original two-click confirmation and byte-for-byte payload, and cancels Auto Spin first.",
+    "A same-server pending request is reconciled from native balance/slot changes, or stopped if uncertain. A completed rejoin returning to the same JobId stops to avoid a rejoin storm."
+  ],
+  "compiled_files": 112,
+  "loader_checks": 48,
+  "public_feature_checks": 8887,
+  "public_feature_suites": [
+    {
+      "name": "test_auto_spin_v68",
+      "checks": 47,
+      "mismatches": 0
+    },
+    {
+      "name": "test_style_catalog_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_queue_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_ui_v68",
+      "checks": 40,
+      "mismatches": 0
+    },
+    {
+      "name": "test_data_rollback_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_turn_v67",
+      "checks": 67,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_modes_v67",
+      "checks": 49,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_ui_v67",
+      "checks": 32,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_visual_v64",
+      "checks": 5695,
+      "mismatches": 0
+    },
+    {
+      "name": "test_original_shift_v66",
+      "checks": 77,
+      "mismatches": 0
+    },
+    {
+      "name": "test_shift_indicator_v66",
+      "checks": 52,
+      "mismatches": 0
+    },
+    {
+      "name": "test_autoreceive_v60",
+      "checks": 131,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_motion_v60",
+      "checks": 456,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_geometry_v57",
+      "checks": 18,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_power_ui_v60",
+      "checks": 68,
+      "mismatches": 0
+    },
+    {
+      "name": "test_ui_clicks_v57",
+      "checks": 2080,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_loss_v59",
+      "checks": 45,
+      "mismatches": 0
+    }
+  ],
+  "private_native_checks": 112,
+  "private_native_suites": [
+    {
+      "name": "unchanged_redirect_fix_native",
+      "checks": 112,
+      "mismatches": 0
+    }
+  ],
+  "unchanged_production_modules": [
+    "luau/main.luau",
+    "luau/factories.luau",
+    "luau/module_loader.luau",
+    "luau/feature_order.luau",
+    "luau/runtime_bindings.luau",
+    "luau/sterling_main.luau",
+    "luau/core/config.luau",
+    "luau/core/env.luau",
+    "luau/core/floatbtn.luau",
+    "luau/core/hooks.luau",
+    "luau/core/inventory.luau",
+    "luau/core/items.luau",
+    "luau/core/knit.luau",
+    "luau/core/maid.luau",
+    "luau/core/roster.luau",
+    "luau/core/textwatch.luau",
+    "luau/core/util.luau",
+    "luau/features/airmovement.luau",
+    "luau/features/animations.luau",
+    "luau/features/attributes.luau",
+    "luau/features/autocorner.luau",
+    "luau/features/autoreceive.luau",
+    "luau/features/autoshiftlock.luau",
+    "luau/features/avatar.luau",
+    "luau/features/ball.luau",
+    "luau/features/ballesp.luau",
+    "luau/features/ballprediction.luau",
+    "luau/features/characterlines.luau",
+    "luau/features/hitbox.luau",
+    "luau/features/jersey.luau",
+    "luau/features/jumpesp.luau",
+    "luau/features/maxserve.luau",
+    "luau/features/movement.luau",
+    "luau/features/playercard.luau",
+    "luau/features/protect.luau",
+    "luau/features/scoreeffect.luau",
+    "luau/features/spikesettings.luau",
+    "luau/features/spikesettings2.luau",
+    "luau/features/spikesettings2_ui.luau",
+    "luau/features/spins_engine.luau",
+    "luau/features/uisettings.luau",
+    "luau/features/visuallevel.luau",
+    "luau/ui/sterling_settings.luau",
+    "luau/ui/sterling_bindings.luau",
+    "luau/ui/mobile_device.luau",
+    "luau/core/rotation.luau",
+    "luau/features/tsh_bar_lock.luau",
+    "luau/features/tsh_bar_visual.luau",
+    "luau/ui/winds_original_vendor.luau",
+    "luau/features/desync_rotation_guard.luau",
+    "luau/features/lag_switch.luau",
+    "luau/features/tsh_bar_lock_legit.luau",
+    "luau/features/corner_trajectory.luau",
+    "luau/features/receive_native.luau",
+    "luau/features/receive_motion.luau",
+    "luau/features/shift_indicator.luau",
+    "luau/features/receive_turn.luau"
+  ],
+  "mismatches": 0,
+  "live_roblox_execution": false,
+  "redirection_review": {
+    "additional_fix_found": false,
+    "finding": "The reviewed native redirection branch does not require real Shift. Existing Auto Shift releases its rotation claim for the redirect. No additional proven source-level cause was found for the reported dependence on real Shift.",
+    "preserved": [
+      "luau/features/autoshiftlock.luau",
+      "luau/core/rotation.luau",
+      "luau/features/shift_indicator.luau"
+    ],
+    "engine_rotation_not_reproduced": true
+  },
+  "limitations": [
+    "No live Roblox/Delta playtest or measurement of server rollback durability. The already working rollback mechanism is preserved; tests simulate the RPC, replication, filesystem, GUI and teleport boundaries.",
+    "Automatic continuation requires working readfile/writefile and a teleport queue, with the current hub as its configured source. A changed executor environment or unavailable queue cannot be repaired by this script.",
+    "The game registry and Roll protocol may change in later updates. The catalogue refreshes active data from the loaded game version; errors or unknown results stop the worker.",
+    "The reported Redirection Jump behavior still needs live engine reproduction. No speculative camera, real Shift or character-physics change was introduced.",
+    "Private native module bodies, extracted place data and private source hashes are not published."
+  ]
+}

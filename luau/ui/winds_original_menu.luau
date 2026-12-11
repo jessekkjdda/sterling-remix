@@ -217,11 +217,20 @@ return function(runtime)
     end
     function panel:CreateDropdown(cfg)
      local item=control('Dropdown',cfg);local placeholder=cfg.placeholder or 'None'
+     local visible={}
      local function settings(values)
       values=table.clone(values or {});if #values==0 then values={placeholder} end
+      visible={};for _,value in ipairs(values) do visible[value]=true end
       return {title=cfg.name,flag=item.Flag,options=values,maximum_options=8,multi_dropdown=cfg.Multi==true,callback=function(value)
        if cfg.Multi then
-        local map=selected(vendor._config._flags[item.Flag]);map[placeholder]=nil;emit(item,map)
+        local map=selected(vendor._config._flags[item.Flag]);map[placeholder]=nil
+        if cfg.PreserveSelection then
+         if item._requestedSelection then map=table.clone(item._requestedSelection)
+         else for name,enabled in pairs(item.Value or {}) do if enabled and not visible[name] then map[name]=true end end end
+         local _,list=selected(map);vendor._config._flags[item.Flag]=list
+         if item.Label then item.Label.Text=#list>0 and table.concat(list,', ') or 'Label' end
+        end
+        emit(item,map)
        else emit(item,value~=placeholder and value or nil) end
       end}
      end
@@ -238,9 +247,11 @@ return function(runtime)
      construct(item,false)
      function item:Set(value)
       if cfg.Multi then
-       local _,list=selected(value);vendor._config._flags[self.Flag]=list
+       local map,list=selected(value);vendor._config._flags[self.Flag]=list
+       if cfg.PreserveSelection then self._requestedSelection=map end
        self.Label.Text=#list>0 and table.concat(list,', ') or 'Label'
        self.Native:update(list[1] or placeholder)
+       self._requestedSelection=nil
       else self.Native:update(value~=nil and value or placeholder) end
      end
      function item:SetOptions(values)

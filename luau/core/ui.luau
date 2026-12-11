@@ -97,6 +97,7 @@ return function(runtime)
             local option = state(id, config, config.default)
             local control = self.panel:CreateDropdown({id = id, name = config.text or id, description = config.tip,
                 options = config.values or {}, value = config.default, Multi = config.multi == true,
+                PreserveSelection = config.preserveSelection == true,
                 placeholder = config.placeholder, callback = changed(option, config)})
             bind(option, config, control, true)
             function option:SetValues(values) control:SetOptions(values) end

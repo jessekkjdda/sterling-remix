@@ -9,7 +9,30 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/jessekkjdda/sterling-
 Use sempre esse mesmo comando. Quando uma atualização for publicada, a próxima execução
 carregará o novo `remix.lua`. Uma sessão que já está aberta continua com o código que carregou.
 
-A versão atual é **V67_TESTE**. O Auto Shift Lock voltou ao mecanismo original:
+A versão atual é **V68_TESTE**. Em `Main > Data`, **Auto Spin** usa giros normais
+em lotes de até dez. Pesquise em **Search styles**, marque um ou mais **Target styles**
+e ligue o toggle. A lista vem do catálogo ativo do próprio jogo, de Common até Secret;
+novos estilos aparecem quando estiverem presentes nessa versão do jogo. Filtrar a busca
+preserva os alvos já marcados.
+
+Ao ganhar qualquer alvo selecionado, a automação para e desliga o toggle, inclusive
+se o resultado vier no décimo giro. Só o resultado final retornado pelo servidor conta;
+os nomes da animação não contam como prêmio. Alvos já possuídos também encerram o ciclo.
+Dez resultados sem alvo executam o Data Rollback existente e o rejoin automático;
+na próxima sessão a hub restaura os alvos e inicia outro lote. Não usa Lucky Spins nem
+compra giros. Se restarem menos de dez giros normais, termina o lote ao acabar o saldo;
+se começar sem nenhum, para.
+
+A continuação exige leitura/escrita de arquivos e `queue_on_teleport` funcional, com
+uma fonte da hub atual em `Configs > Autoexec > Script source`. Compartilha a fila com
+Autoexec para evitar carregar a mesma hub duas vezes. Os alvos e o toggle usam o save
+normal; o checkpoint do lote fica em `FalseHub/style_auto_spin.json`. Erro de resultado
+incerto, slot trocado/bloqueado ou falha de rejoin interrompe a automação. Retornar ao
+mesmo servidor interrompe o ciclo para evitar rejoins repetidos. O Data Rollback manual
+continua com a confirmação de dois cliques e cancela Auto Spin antes de executar.
+Veja `validation/data_spin_v68.json`; o ciclo ainda precisa de playtest no Roblox/Delta.
+
+O Auto Shift Lock voltou ao mecanismo original:
 um único alinhamento do personagem à câmera, cerca de 30 ms após o comando de pulo.
 Ele não liga o Shift real, não altera a câmera e não desliga um Shift manual.
 O ícone nativo fica azul enquanto a automação está ligada, somente como indicação visual.
@@ -22,6 +45,9 @@ preserva a rotação original para não prender o personagem após ciclos de hab
 
 O bind padrão continua V. Veja validation/shift_v66.json para testes e limites.
 Playtest no Roblox/Delta continua pendente.
+Na revisão da V68, não foi encontrada uma causa adicional comprovada para o relato de
+Redirection Jump só virar com Shift real. A lógica da habilidade consultada não exige
+esse Shift. Auto Shift, indicador e controle compartilhado de rotação foram preservados.
 
 O Auto Receive mantém a recepção por Set e sua preparação por trajetória. Em
 `Main > Auto Receive`, o seletor **Receive type** permite escolher **Set** ou **Bump**.

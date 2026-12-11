@@ -1,7 +1,7 @@
 {
-  "version": "V67_TESTE",
+  "version": "V68_TESTE",
   "channel": "test",
-  "previous_version": "V66_TESTE",
+  "previous_version": "V67_TESTE",
   "loader_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
   "entrypoint": "remix.lua",
   "modules": [
@@ -66,10 +66,12 @@
     "luau/features/receive_native.luau",
     "luau/features/receive_motion.luau",
     "luau/features/shift_indicator.luau",
-    "luau/features/receive_turn.luau"
+    "luau/features/receive_turn.luau",
+    "luau/features/style_catalog.luau",
+    "luau/features/data_auto_spin.luau"
   ],
-  "bundle_header": "-- sterling remix V67 TESTE | Short observed-turn receive forecast and native minimum-charge Bump option. Live validation pending.",
-  "sha256": "d53ce5a19e496ebde1b59cf53627a2808caae0a15ca0a1c64482ca20335ec519",
+  "bundle_header": "-- sterling remix V68 TESTE | Searchable multiple style targets, bounded regular spins and rollback/rejoin continuation. Live validation pending.",
+  "sha256": "dd53db99529e7e1845b4e93871010aaf947e18c93965b9992f122f0df189806b",
   "historical_luau_checks": 17304,
   "historical_validation": "validation/V56_original.json",
   "release_date": "2026-12-11"

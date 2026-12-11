@@ -1,16 +1,16 @@
 {
-  "version": "V67_TESTE",
-  "status": "verified",
+  "version": "V68_TESTE",
+  "status": "ready_for_public_verification",
   "repository": "jessekkjdda/sterling-remix",
   "branch": "main",
-  "previous_version": "V66_TESTE",
-  "previous_publication": "validation/published_V66.json",
-  "compiled_files": 103,
+  "previous_version": "V67_TESTE",
+  "previous_publication": "validation/published_V67.json",
+  "compiled_files": 112,
   "loader_checks": 48,
-  "public_feature_checks": 8742,
-  "private_native_checks": 928,
-  "total_behavior_checks": 9718,
-  "unchanged_production_modules": 58,
+  "public_feature_checks": 8887,
+  "private_native_checks": 112,
+  "total_behavior_checks": 9047,
+  "unchanged_production_modules": 57,
   "live_roblox_execution": false,
   "public_urls": [
     {
@@ -18,24 +18,28 @@
       "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
       "bytes": 1251,
       "sha256": "f175925dee874c371d1dc2ec3c5427f1233c0d283acae46b57f1925a32bfc0d6",
-      "verified": true,
-      "commit_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/81ba833a496691b634c62d94d6beb5a0365a753b/loader.lua",
-      "commit_url_verified": true,
-      "verification": "Exact bytes match the tested local file at both main and immutable commit URLs."
+      "verified": false
     },
     {
       "file": "remix.lua",
       "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/remix.lua",
-      "bytes": 501778,
-      "sha256": "d53ce5a19e496ebde1b59cf53627a2808caae0a15ca0a1c64482ca20335ec519",
-      "verified": true,
-      "commit_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/81ba833a496691b634c62d94d6beb5a0365a753b/remix.lua",
-      "commit_url_verified": true,
-      "verification": "Exact bytes match the tested local file at both main and immutable commit URLs."
+      "bytes": 523746,
+      "sha256": "dd53db99529e7e1845b4e93871010aaf947e18c93965b9992f122f0df189806b",
+      "verified": false
+    },
+    {
+      "file": "release.json",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/release.json",
+      "bytes": 2872,
+      "sha256": "f52aee8fcd1262a05e9402365ffa256751c7c4dc4cb0740f09e757189836e2a6",
+      "verified": false
+    },
+    {
+      "file": "source_manifest.json",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/source_manifest.json",
+      "bytes": 6496,
+      "sha256": "137439faeed79fafd78f5f4fae7083423b07a78630b1dce302432e0e628b2bbe",
+      "verified": false
     }
-  ],
-  "tested_commit": "81ba833a496691b634c62d94d6beb5a0365a753b",
-  "tested_tree": "1fcd582521683521f05f49ab61a084f40e40b6a4",
-  "source_files_verified": 161,
-  "verified_at": "2026-12-11T02:39:56.413951+00:00"
+  ]
 }

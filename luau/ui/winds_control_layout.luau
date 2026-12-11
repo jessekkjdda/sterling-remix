@@ -1,6 +1,7 @@
 -- Explicit UI ownership: dependencies never decide which unrelated feature is enabled.
 local layout={Parents={},Keybinds={},Buttons={}}
 local names={
+ dataautospin='Auto Spin',
  hitboxenable='Enable Hitbox',autoreceive='Auto Receive',autocorner='Auto Corner',autocounter='Auto Counter',
  kisukidive='Kisuki Dive',akaridash='Akari Dash',leadfeet='Lead Feet',newspike='Silent Spike',
  autoshiftlock='Auto Shift Lock',airmove='Air Movement',characterlines='Character Enemy/Team Line',ballesp='Ball ESP',
@@ -15,6 +16,7 @@ local function children(parent,ids)
 end
 children('hitboxenable',{'hitboxsize','hitboxcolor'})
 children('autoreceive',{'autoreceivepower','autoreceivemove','autoreceiveturn'})
+children('dataautospin',{'dataautosearch','dataautotargets'})
 children('autocorner',{'autocornerreach'})
 children('autocounter',{'autocountermove','autocounternetrange','autocounterlateral','autocounterdelay','autocounterjump'})
 children('kisukidive',{'kisukicharge','kisukiaim'})

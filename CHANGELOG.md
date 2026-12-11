@@ -1,5 +1,16 @@
 # Atualizações
 
+## V68_TESTE — 2026-12-11
+
+- Auto Spin em Main > Data, com toggle nativo da hub, busca e seleção de vários estilos. O catálogo é lido do jogo em execução e inclui os ativos de Common até Secret, sem lista semanal fixa.
+- Usa até dez giros normais por lote. Dez resultados sem alvo acionam o Data Rollback existente e rejoin; os alvos e a opção ativa são restaurados para continuar no próximo servidor.
+- Ganhar qualquer alvo, inclusive no décimo giro, interrompe os giros e desativa a opção salva antes de qualquer rollback. Usa o resultado final do servidor e os slots reais do jogador, sem confundir nomes da animação com o prêmio.
+- Checkpoint com leitura de confirmação antes de cada giro e fila de continuação verificada antes de gastar. A fila compartilha o Autoexec, preservando sua preferência e evitando duplicatas da mesma fonte. Falhas ambíguas, slots trocados/bloqueados e erro de teleporte interrompem o ciclo.
+- A busca mantém seleções que estejam escondidas pelo filtro. Essa preservação é opcional no adaptador e só foi ativada para o novo seletor de alvos.
+- Data Rollback manual mantém payload e confirmação; cancela a automação antes de executar. Saldo menor que dez termina o lote antecipadamente; saldo inicial zero interrompe sem rejoin. Não há compra de giros nem uso de Lucky Spins.
+- Redirection Jump foi revisado, sem causa adicional comprovada para a dependência de Shift relatada. Auto Shift, rotação compartilhada, indicador, TSH, Auto Receive, Auto Corner e loader preservados.
+- Testes locais do ciclo, retomada, seleção múltipla, interface Windows/Android/iOS, save e rollback passaram. Playtest real no Roblox/Delta pendente. Evidência e limites em validation/data_spin_v68.json.
+
 ## V67_TESTE — 2026-12-11
 
 - Auto Receive ganhou Receive type no próprio card. Set mantém o slider e a força salva; Bump usa sempre carga nativa zero e a hitbox correspondente ao movimento.
