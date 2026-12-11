@@ -1,0 +1,1004 @@
+-- Projeto Remasterizado Hub V1 TESTE | cliente independente | Place 75616037906915
+-- Não atualiza loader. Giver não comprovado: candidatos ficam em testes manuais.
+-- RightControl ou botão RM abre/fecha. Automacoes começam desligadas.
+local modules,cache={},{}
+local function loadModule(name)
+ if cache[name]~=nil then return cache[name] end
+ local value=assert(modules[name],"Missing module: "..name)(loadModule)
+ cache[name]=value;return value
+end
+
+-- Module: app
+modules["app"]=function(__require)
+local createCore=__require("core")
+local createUI=__require("ui")
+local createWorld=__require("world")
+local createFeatures=__require("features")
+local Model=__require("model")
+return function(r)
+ local env=type(r.getgenv)=='function' and r.getgenv() or r._G
+ if env.REMASTER_HUB and type(env.REMASTER_HUB.unload)=='function' then pcall(env.REMASTER_HUB.unload) end
+ local c=createCore(r);env.REMASTER_HUB=c
+ local ok,message=xpcall(function()
+  local ui=createUI(c);local world=createWorld(c);local features=createFeatures(c,world);c.features=features
+  local function entries(values)
+   local out={};for _,value in ipairs(values) do out[#out+1]={id=value,label=value} end;return out
+  end
+  local function requireData(parts)
+   local module=c.find(c.S.ReplicatedStorage,parts)
+   if not module or not module:IsA('ModuleScript') then return nil end
+   local success,value=pcall(r.require,module);return success and type(value)=='table' and value or nil
+  end
+  local home=ui.tab('Inicio')
+  local intro=home.section('Projeto Remasterizado')
+  intro.text('Hub independente · V1 TESTE\nRightControl ou botão RM para mostrar/ocultar.\nAutomações começam desligadas. Nenhum loader é atualizado.')
+  local status=intro.text('Lendo dados do personagem...')
+  intro.button('Atualizar dados do servidor',function() c.action('CommF_',{'RequestStats'},function(success,value) if success then c.applyStats(value) end;c.notify(c.describe(value)) end,1.5) end)
+  intro.button('PARAR TODAS AS FUNCOES',features.stopAll)
+  local limits=home.section('Resultado da análise da place')
+  limits.text('Esta cópia não inclui os handlers principais do servidor. GiveFruit/EquipFruit bloqueiam o cliente. Candy possui consulta e compra, sem rotina de entrega gratuita comprovada. GiveBeli/GiveXp existem, mas seus argumentos e permissões não aparecem no dump.')
+  local farm=ui.tab('Farm');local f=farm.section('Inimigos e missões')
+  local enemyControl=f.select('enemy','Alvo do farm',{{id='',label='Qualquer inimigo carregado'}},'',true)
+  local weaponControl=f.select('weapon','Arma para equipar',{{id='',label='Usar arma já equipada'}},'',true)
+  f.select('questMode','Escolha de missão',entries({'Por nivel','Selecionada'}),'Por nivel',true)
+  local questControl=f.select('quest','Missão selecionada',{},'',true)
+  f.toggle('includeBoss','Incluir bosses na escolha por nível')
+  f.toggle('renewQuest','Aceitar/renovar missão durante o farm')
+  f.toggle('farm','Auto Farm',function(value) features.movement('farm',value) end)
+  f.text('Usa a ativação normal da Tool equipada. Escolha Melee/Sword. A habilidade de cada arma e a validação do servidor continuam valendo. Renovação usa a janela de missão do jogo.')
+  f.button('Aceitar missão agora',function() features.startQuest(features.quest()) end)
+  f.button('Abandonar missão atual',function() c.action('QuestRequest',{'AbandonQuest'}) end)
+  f.button('Atualizar inimigos, armas e missões',function() if c.refreshCatalogs then c.refreshCatalogs() end end)
+  local fighting=farm.section('Ajustes do farm')
+  fighting.slider('attackInterval','Intervalo de ativação (s)',.15,2,.35,.05,true)
+  fighting.slider('farmDistance','Distância atrás do alvo',2,12,5,1,true)
+  fighting.slider('farmHeight','Altura em relação ao alvo',0,12,2,1,true)
+  fighting.slider('minHealth','Parar farm abaixo de HP (%)',1,80,15,1,true)
+  fighting.toggle('autoAttack','Ativar arma equipada automaticamente')
+  local fruitTab=ui.tab('Frutas');local fruitSection=fruitTab.section('Catálogo e inventário')
+  local fruitControl=fruitSection.select('fruit','Fruta do catálogo',{},'',true,function(id)
+   local info=c.fruitData and c.fruitData[id]
+   if info then c.notify(id..' · preço de catálogo $'..tostring(info.Price)..(info.inProgress and ' · marcada em desenvolvimento no catálogo.' or '')) end
+  end)
+  fruitSection.text('O catálogo não concede posse. Retirar exige fruta guardada; guardar exige FruitId de uma Tool física real. Nenhuma fruta visual é criada.')
+  local inventoryStatus=fruitSection.text('Inventário ainda não consultado.')
+  local function refreshInventory()
+   c.action('FruitStorage',{'Info'},function(success,value)
+    c.inventory=success and value or nil;inventoryStatus:set(c.describe(value))
+   end,1.5)
+  end
+  fruitSection.button('Consultar frutas guardadas',refreshInventory)
+  local function physicalFruit()
+   local backpack=c.player:FindFirstChild('Backpack')
+   for _,container in ipairs({c.player.Character or false,backpack or false}) do
+    if container then for _,node in ipairs(container:GetChildren()) do if node:IsA('Tool') and node:GetAttribute('PhysicalFruit')==true then return node end end end
+   end
+  end
+  fruitSection.button('Guardar uma fruta física da mochila/mão',function()
+   local tool=physicalFruit();local id=tool and tool:GetAttribute('FruitId')
+   if id==nil then c.notify('Nenhuma fruta física com FruitId encontrada.');return end
+   c.action('FruitStorage',{'Store',tostring(id)},function(success,value) inventoryStatus:set(c.describe(value));c.notify((success and '' or 'Falha: ')..c.describe(value)) end,1.5)
+  end)
+  fruitSection.button('Retirar a fruta selecionada (se guardada)',function()
+   if not c.fruitData or not c.fruitData[c.values.fruit] then c.notify('Escolha uma fruta do catálogo.');return end
+   c.action('FruitStorage',{'Unstore',c.values.fruit},function(success,value) inventoryStatus:set(c.describe(value));c.notify((success and '' or 'Falha: ')..c.describe(value)) end,1.5)
+  end)
+  local fruitWorld=fruitTab.section('Frutas no mapa')
+  fruitWorld.toggle('collectFruit','Coletar frutas físicas do mapa',function(value) features.movement('collectFruit',value) end)
+  fruitWorld.toggle('espFruit','ESP de frutas')
+  fruitWorld.button('Ir à fruta mais próxima',function() local node=world.nearest(world.fruits);if node then world.teleport(node) else c.notify('Nenhuma fruta física carregada no mapa.') end end)
+  fruitWorld.button('Consultar estoque da loja',function() c.action('FruitStockRequest',{'Info'},function(success,value) inventoryStatus:set(c.describe(value));c.notify(success and 'Estoque recebido. Consulte o painel.' or c.describe(value)) end,2) end)
+  local candy=ui.tab('Candy');local candyShop=candy.section('Lojas do evento')
+  candyShop.text('Consulta e compra nativas. Comprar usa seu saldo real de candies; não é giver. As ofertas são preenchidas pela resposta atual do servidor.')
+  candyShop.select('candyCategory','Loja',entries({'Candy','CandyFruit','CandyHats'}),'Candy',true,function() c.offers={};if c.offerControl then c.offerControl:setEntries({}) end end)
+  local balanceLabel=candyShop.text('Saldo ainda não consultado.')
+  local offerControl=candyShop.select('candyOffer','Oferta atual',{},'',false);c.offerControl=offerControl;c.offers={}
+  local function loadCandy()
+   local category=c.values.candyCategory
+   c.action('TestingEvent',{category,'Check'},function(success,balance,offers)
+    if not success then balanceLabel:set(c.describe(balance));return end
+    if category~=c.values.candyCategory then return end
+    if type(balance)~='number' or type(offers)~='table' then balanceLabel:set('Resposta de loja não reconhecida: '..c.describe(balance));return end
+    c.candyBalance=balance;c.offers=Model.offers(category,balance,offers);offerControl:setEntries(c.offers)
+    balanceLabel:set('Candies: '..tostring(balance)..' · ofertas: '..#c.offers)
+   end,2)
+  end
+  candyShop.button('Consultar saldo e ofertas',loadCandy)
+  candyShop.button('COMPRAR oferta selecionada com candies',function()
+   local selected
+   for _,entry in ipairs(c.offers) do if entry.id==c.values.candyOffer and entry.category==c.values.candyCategory then selected=entry;break end end
+   if not selected then c.notify('Consulte as ofertas e selecione uma.');return end
+   if type(c.candyBalance)~='number' or c.candyBalance<selected.price then c.notify('Saldo consultado insuficiente. Atualize a loja.');return end
+   c.action('TestingEvent',{selected.category,'Buy',selected.group,selected.index},function(success,result)
+    local meanings={[1]='Compra concluída pelo servidor.',[2]='Servidor informou candies insuficientes.',[3]='Servidor informou que você já possui o item.'}
+    c.notify(success and (meanings[result] or c.describe(result)) or ('Falha: '..c.describe(result)))
+    c.offers={};offerControl:setEntries({});balanceLabel:set('Atualize o saldo após a compra.')
+   end,2)
+  end)
+  local statsTab=ui.tab('Stats');local statsSection=statsTab.section('Pontos disponíveis')
+  statsSection.select('stat','Atributo',entries({'Melee','Defense','Sword','Gun','Blox Fruit'}),'Melee',true)
+  statsSection.slider('statBatch','Pontos por pedido',1,100,1,1,true)
+  statsSection.text('Distribui apenas pontos disponíveis informados pelo servidor. Não cria EXP, nível ou pontos. Automação envia uma vez por atualização de stats.')
+  statsSection.toggle('autoStats','Distribuir pontos automaticamente')
+  statsSection.button('Distribuir pontos agora',function()
+   local available=c.stats and tonumber(c.stats.AvailablePoints)
+   if not available then c.notify('Atualize os dados na aba Inicio.');return end
+   local amount=math.min(math.floor(available),math.floor(c.values.statBatch or 1))
+   if amount<=0 then c.notify('Nenhum ponto disponível.');return end
+   c.action('RequestAddStat',{c.values.stat,amount})
+  end)
+  local travel=ui.tab('Teleporte');local travelSection=travel.section('Destinos carregados')
+  travelSection.select('travelMode','Movimento',entries({'Tween','Instantaneo'}),'Tween',true)
+  travelSection.slider('travelSpeed','Velocidade do Tween',30,350,180,10,true)
+  local islandControl=travelSection.select('island','Ilha',{},'',true)
+  local npcControl=travelSection.select('npc','NPC',{},'',true)
+  travelSection.text('NPC usa seu ponto carregado. Ilha prioriza SpawnLocation; sem spawn, usa o topo estimado do modelo. Streaming e correções do servidor podem limitar o trajeto.')
+  local destinations={islands={},npcs={}}
+  local function manualMove(callback) features.stopMovement();for _,id in ipairs({'farm','collectFruit','collectChest'}) do if c.values[id] then c.controls[id]:set(false) end end;callback() end
+  travelSection.button('Ir à ilha',function() manualMove(function() world.island(destinations.islands[c.values.island]) end) end)
+  travelSection.button('Ir ao NPC',function() manualMove(function() world.teleport(destinations.npcs[c.values.npc]) end) end)
+  travelSection.button('Voltar à posição anterior',function() manualMove(world.returnPrevious) end)
+  travelSection.button('Cancelar movimento',function() manualMove(world.cancel) end)
+  travelSection.button('Atualizar destinos',function() if c.refreshCatalogs then c.refreshCatalogs() end end)
+  local playerTab=ui.tab('Personagem');local movement=playerTab.section('Movimento local')
+  movement.slider('speed','WalkSpeed',16,150,32,1,true);movement.toggle('speedEnabled','Aplicar velocidade')
+  movement.slider('jump','Força do pulo',40,180,65,1,true);movement.toggle('jumpEnabled','Aplicar pulo')
+  movement.toggle('infiniteJump','Pulo no ar');movement.toggle('noclip','Noclip')
+  movement.text('Ajustes locais são restaurados ao desligar ou fechar a hub. O servidor pode limitar o movimento.')
+  local visual=playerTab.section('Visuais')
+  visual.toggle('fullbright','Fullbright / reduzir neblina')
+  visual.slider('fov','Campo de visão',40,110,70,1,true);visual.toggle('fovEnabled','Aplicar FOV')
+  local esp=ui.tab('ESP e Baus');local espSection=esp.section('Marcadores e coleta')
+  espSection.toggle('espEnemies','ESP de inimigos');espSection.toggle('espPlayers','ESP de jogadores');espSection.toggle('espChest','ESP de baús')
+  espSection.slider('espDistance','Distância dos marcadores',100,10000,4000,100,true)
+  espSection.slider('espLimit','Máximo de marcadores',5,100,40,5,true)
+  espSection.toggle('collectChest','Coletar baús carregados',function(value) features.movement('collectChest',value) end)
+  espSection.button('Ir ao baú mais próximo',function() manualMove(function() local node=world.nearest(world.chests);if node then world.teleport(node) else c.notify('Nenhum baú carregado.') end end) end)
+  espSection.text('Farm, coleta de frutas e coleta de baús compartilham o movimento: ligar um desliga os demais. Marcadores só mostram objetos carregados no cliente.')
+  local diagnostics=ui.tab('Giver / Testes');local giver=diagnostics.section('Investigação de entrega')
+  giver.text('GiveBeli e GiveXp são candidatos sem handler/assinatura recuperados. Os botões abaixo enviam SOMENTE um número como hipótese, uma vez por clique. Não há entrega confirmada, bypass de permissão ou rotina automática. Candy e frutas não têm giver client comprovado.')
+  giver.input('testAmount','Quantidade para o teste manual','100',true)
+  local diagnosis=giver.text('Nenhum teste enviado. Nenhum dado local será editado.')
+  local function persistReport()
+   local report={version=1,placeId=r.game.PlaceId,findings={serverHandlersAvailable=false,
+    fruitGiveClientBlocked=true,candyGrantFound=false,giveBeliProtocolKnown=false,giveXpProtocolKnown=false},tests=c.tests or {},logs=c.logs}
+   local body=c.S.HttpService:JSONEncode(report)
+   return c.saveFile('diagnostico_'..tostring(r.os.time())..'.json',body),body
+  end
+  local function runTest(name)
+   if c.diagnosticBusy then c.notify('Aguarde o teste atual.');return end
+   local amount=Model.number(c.values.testAmount,1,1000000,nil)
+   if not amount then c.notify('Informe um número finito entre 1 e 1000000.');return end
+   amount=math.floor(amount)
+   if not c.remote(name) or not c.remote(name):IsA('RemoteEvent') then c.notify('Candidato não encontrado como RemoteEvent: '..name);return end
+   c.diagnosticBusy=true;diagnosis:set('Lendo dados antes do teste de '..name..'...')
+   local function begin()
+    if c.closed then return end
+    local before=c.snapshot()
+    if not next(before) then c.diagnosticBusy=false;diagnosis:set('Nenhum dado numérico disponível para comparar. Teste cancelado.');return end
+    local sent,reason=c.request(name,{amount},function(success,value)
+     if not success then c.diagnosticBusy=false;diagnosis:set('Falha: '..c.describe(value));return end
+     diagnosis:set('Pedido único enviado. Aguardando dados; envio não confirma ganho.')
+     r.task.delay(2,function()
+      if c.closed then return end
+      local function complete(refreshed)
+       local after=c.snapshot();local delta=Model.deltas(before,after)
+       local record={remote=name,argument=amount,protocolKnown=false,before=before,after=after,deltas=delta,statsRefreshed=refreshed==true,deliveryConfirmed=false,time=r.os.time()}
+       c.tests=c.tests or {};c.tests[#c.tests+1]=record;c.diagnosticBusy=false
+       diagnosis:set(#delta==0 and 'Nenhuma mudança numérica observada. Giver não confirmado.' or ('Mudanças observadas; não comprovam a origem: '..c.describe(delta)))
+       c.log('Teste '..name..': '..#delta..' mudança(s); entrega não comprovada.')
+       persistReport()
+      end
+      local started=c.fetchStats(function(success) complete(success) end)
+      if not started then complete(false) end
+     end)
+    end,5)
+    if not sent then c.diagnosticBusy=false;diagnosis:set(tostring(reason)) end
+   end
+   local started=c.fetchStats(function() begin() end);if not started then begin() end
+  end
+  giver.button('Testar GiveBeli · EXPERIMENTAL',function() runTest('GiveBeli') end)
+  giver.button('Testar GiveXp · EXPERIMENTAL',function() runTest('GiveXp') end)
+  giver.button('Verificar candidatos e diagnóstico',function()
+   local out={}
+   for _,name in ipairs({'GiveBeli','GiveXp','AddXP','TestingEvent','FruitStorage','FruitStockRequest','AdminCommand'}) do local remote=c.remote(name);out[#out+1]=name..': '..(remote and remote.ClassName or 'ausente') end
+   diagnosis:set(table.concat(out,'\n')..'\nPresença não demonstra permissão ou ganho.')
+  end)
+  giver.button('Salvar relatório dos testes',function()
+   local saved=persistReport();c.notify(saved and 'Relatório salvo em RemasterHub/diagnostico_*.json' or 'Executor não conseguiu salvar o relatório.')
+  end)
+  giver.button('Copiar relatório',function()
+   local clipboard=c.fs('setclipboard');if not clipboard then c.notify('Executor sem setclipboard.');return end
+   local _,body=persistReport();clipboard(body);c.notify('Relatório copiado.')
+  end)
+  local settings=ui.tab('Utilidades');local menus=settings.section('Menus do jogo')
+  local function openMenu(name)
+   local object=c.find(c.player,{'PlayerGui','Main',name})
+   if object and object:IsA('GuiObject') then object.Visible=true;c.notify('Menu aberto: '..name) else c.notify('Menu não carregado: '..name) end
+  end
+  for _,name in ipairs({'Inventory','FruitInventory','FruitShop','Stats','Titles','Colors'}) do menus.button('Abrir '..name,function() openMenu(name) end) end
+  local codes=settings.section('Código de resgate')
+  codes.input('redeemCode','Código','',false)
+  codes.button('Resgatar código digitado',function() local code=tostring(c.values.redeemCode):gsub('^%s+',''):gsub('%s+$','');if code~='' then c.action('CODES',{code},nil,3) end end)
+  local config=settings.section('Configuração e sessão')
+  config.text('Salva seleções e ajustes em RemasterHub/settings.json. Farm, testes e demais toggles não voltam ligados automaticamente. Sem bibliotecas externas ou carregamento pela internet.')
+  config.button('Salvar configuração',function() local saved,errorMessage=c.saveSettings();c.notify(saved and 'Configuração salva.' or tostring(errorMessage)) end)
+  config.button('Recarregar configuração',function() features.stopAll();c.loadSettings();c.notify('Ajustes restaurados; automações desligadas.') end)
+  config.button('Rejoin neste jogo',function() features.stopAll();c.S.TeleportService:Teleport(r.game.PlaceId,c.player) end)
+  config.button('Fechar e restaurar funções',c.unload)
+  local function catalogFor(folder,lookup)
+   local out={};table.clear(lookup)
+   if not folder then return out end
+   local nodes=folder:GetChildren();table.sort(nodes,function(a,b) if a.Name~=b.Name then return a.Name<b.Name end;return a:GetFullName()<b:GetFullName() end)
+   local count={}
+   for _,node in ipairs(nodes) do
+    if not node:IsA('Model') and not node:IsA('BasePart') then continue end
+    count[node.Name]=(count[node.Name] or 0)+1;local id=node.Name..' #'..count[node.Name];lookup[id]=node;out[#out+1]={id=id,label=id}
+   end
+   return out
+  end
+  function c.refreshCatalogs()
+   local enemies={{id='',label='Qualquer inimigo carregado'}}
+   for name in pairs(world.enemyNames()) do enemies[#enemies+1]={id=name,label=name} end
+   table.sort(enemies,function(a,b) return a.label<b.label end);enemyControl:setEntries(enemies)
+   local names={};local weapons={{id='',label='Usar arma já equipada'}}
+   for _,container in ipairs({c.player.Character or false,c.player:FindFirstChild('Backpack') or false}) do
+    if container then for _,node in ipairs(container:GetChildren()) do if node:IsA('Tool') and node:GetAttribute('PhysicalFruit')~=true and not names[node.Name] then names[node.Name]=true;weapons[#weapons+1]={id=node.Name,label=node.Name} end end end
+   end
+   weaponControl:setEntries(weapons)
+   islandControl:setEntries(catalogFor(c.world:FindFirstChild('Map'),destinations.islands))
+   npcControl:setEntries(catalogFor(c.world:FindFirstChild('NPCs'),destinations.npcs))
+   c.quests=Model.quests(requireData({'Modules','Quests'}) or requireData({'QuestData'}) or {});questControl:setEntries(c.quests)
+   c.fruitData=requireData({'Assets','FruitsInfo','FruitsInfo_Config'}) or {};fruitControl:setEntries(Model.fruits(c.fruitData))
+  end
+  function c.refreshStatus()
+   local stats=c.stats or {};local _,_,hum=c.character()
+   local money=c.readValue({{'Data','SecondData','Beli'},{'Data','Beli'},{'leaderstats','Beli'},{'PlayerData','Beli'}})
+   status:set('Place: '..r.game.PlaceId..'\nNível: '..tostring(stats.Level or '?')..' · EXP: '..tostring(stats.CurrentXp or '?')..'/'..tostring(stats.RequiredXp or '?')..
+    '\nBeli: '..tostring(money or '?')..' · pontos: '..tostring(stats.AvailablePoints or '?')..'\nHP: '..(hum and math.floor(hum.Health)..'/'..math.floor(hum.MaxHealth) or 'aguardando personagem')..
+    '\nFrutas no mapa: '..#world.objects(world.fruits)..' · baús: '..#world.objects(world.chests)..(world.ready and '' or ' · indexando mapa...'))
+  end
+  c.loadSettings();c.refreshCatalogs();c.fetchStats();c.refreshStatus();c.ready=true;c.notify('Hub V1 pronta. Automações desligadas; giver ainda não comprovado.')
+ end,function(err) return tostring(err) end)
+ if not ok then c.unload();error('Remaster Hub: '..message,0) end
+ return c
+end
+
+end
+
+-- Module: core
+modules["core"]=function(__require)
+return function(r)
+ local c={r=r,closed=false,connections={},cleaners={},controls={},values={},logs={},stats=nil,statsAt=0,statsVersion=0,pending={},lastRequest={},generation=1}
+ c.S={};for _,name in ipairs({'Players','ReplicatedStorage','RunService','UserInputService','TweenService','HttpService','TeleportService','Lighting','StarterGui'}) do c.S[name]=r.game:GetService(name) end
+ c.player=c.S.Players.LocalPlayer;c.world=r.workspace;c.env=type(r.getgenv)=='function' and r.getgenv() or r._G
+ function c.find(root,parts)
+  local node=root
+  for _,name in ipairs(parts) do node=node and node:FindFirstChild(name);if not node then return nil end end
+  return node
+ end
+ function c.character()
+  local char=c.player.Character
+  return char,char and char:FindFirstChild('HumanoidRootPart'),char and char:FindFirstChildOfClass('Humanoid')
+ end
+ function c.log(message)
+  message=tostring(message);c.logs[#c.logs+1]={time=r.os.clock(),message=message}
+  if #c.logs>120 then table.remove(c.logs,1) end
+  if c.onLog then c.onLog(message) end
+ end
+ function c.notify(message)
+  c.log(message)
+  if c.toast then c.toast(message) end
+ end
+ function c.connect(signal,callback)
+  local connection=signal:Connect(function(...)
+   if c.closed then return end
+   local ok,message=pcall(callback,...)
+   if not ok then r.warn('[Remaster Hub] '..tostring(message)) end
+  end)
+  c.connections[#c.connections+1]=connection;return connection
+ end
+ function c.addCleanup(callback) c.cleaners[#c.cleaners+1]=callback end
+ function c.remote(name)
+  return c.find(c.S.ReplicatedStorage,{'Remotes',name})
+ end
+ function c.request(name,args,callback,minimumInterval)
+  callback=callback or function() end
+  local now=r.os.clock()
+  if c.closed then return false,'Hub encerrada' end
+  if c.pending[name] then return false,'Pedido anterior ainda pendente: '..name end
+  if now-(c.lastRequest[name] or -math.huge)<(minimumInterval or .8) then return false,'Aguarde antes de repetir '..name end
+  local remote=c.remote(name)
+  if not remote or not (remote:IsA('RemoteFunction') or remote:IsA('RemoteEvent')) then return false,'Remote indisponível: '..name end
+  c.lastRequest[name]=now
+  local token={done=false};c.pending[name]=token
+  local function respond(ok,...)
+   if token.done or c.closed then return end
+   token.done=true;callback(ok,...)
+  end
+  r.task.delay(10,function()
+   if c.pending[name]==token then respond(false,'Sem resposta em 10s. O pedido continua bloqueado até retornar.') end
+  end)
+  r.task.spawn(function()
+   if c.closed then if c.pending[name]==token then c.pending[name]=nil end;return end
+   local result=table.pack(pcall(function()
+    if remote:IsA('RemoteFunction') then return remote:InvokeServer(table.unpack(args,1,args.n or #args)) end
+    remote:FireServer(table.unpack(args,1,args.n or #args));return 'Enviado; isso não confirma prêmio.'
+   end))
+   if c.pending[name]==token then c.pending[name]=nil end
+   respond(table.unpack(result,1,result.n))
+  end)
+  return true
+ end
+ function c.action(name,args,callback,interval)
+  local accepted,reason=c.request(name,args,callback or function(ok,value) c.notify((ok and '' or 'Falha: ')..c.describe(value)) end,interval)
+  if not accepted then c.notify(reason) end
+  return accepted
+ end
+ function c.describe(value)
+  if type(value)=='table' then local ok,text=pcall(c.S.HttpService.JSONEncode,c.S.HttpService,value);if ok then return text:sub(1,1800) end end
+  return tostring(value):sub(1,1800)
+ end
+ function c.snapshot()
+  local out={}
+  for _,name in ipairs({'Data','PlayerData','leaderstats'}) do
+   local root=c.player:FindFirstChild(name)
+   if root then
+    local list=root:GetDescendants()
+    for index,node in ipairs(list) do
+     if index>2000 then break end
+     if node:IsA('IntValue') or node:IsA('NumberValue') then out[node:GetFullName()]=node.Value end
+    end
+   end
+  end
+  if c.stats then for _,key in ipairs({'Level','CurrentXp','RequiredXp','AvailablePoints'}) do if type(c.stats[key])=='number' then out['Stats.'..key]=c.stats[key] end end end
+  return out
+ end
+ function c.readValue(paths)
+  for _,parts in ipairs(paths) do
+   local node=c.find(c.player,parts)
+   if node and (node:IsA('IntValue') or node:IsA('NumberValue') or node:IsA('StringValue')) then return node.Value end
+  end
+ end
+ function c.fetchStats(callback)
+  return c.request('CommF_',{'RequestStats'},function(ok,value)
+   if ok and type(value)=='table' and type(value.Stats)=='table' then c.applyStats(value) end
+   if callback then callback(ok,value) end
+  end,1.5)
+ end
+ function c.applyStats(value)
+  if type(value)=='table' and type(value.Stats)=='table' then c.stats=value;c.statsAt=r.os.clock();c.statsVersion+=1 end
+ end
+ function c.fs(name)
+  local value=c.env and c.env[name] or r[name]
+  return type(value)=='function' and value or nil
+ end
+ function c.saveFile(filename,body)
+  local write,read=c.fs('writefile'),c.fs('readfile')
+  if not write or not read then return false,'Executor sem readfile/writefile.' end
+  local ok,message=pcall(function()
+   local mkdir,exists=c.fs('makefolder'),c.fs('isfolder')
+   if mkdir and not (exists and exists('RemasterHub')) then pcall(mkdir,'RemasterHub') end
+   assert(write('RemasterHub/'..filename,body)~=false,'Falha ao escrever')
+   assert(read('RemasterHub/'..filename)==body,'Leitura de confirmação falhou')
+  end)
+  return ok,message
+ end
+ function c.saveSettings()
+  local saved={version=1,values={}}
+  for id,control in pairs(c.controls) do if control.persist then saved.values[id]=c.values[id] end end
+  local ok,body=pcall(c.S.HttpService.JSONEncode,c.S.HttpService,saved)
+  if ok then return c.saveFile('settings.json',body) end
+  return false,body
+ end
+ function c.loadSettings()
+  local read=c.fs('readfile');if not read then return end
+  local ok,data=pcall(function() return c.S.HttpService:JSONDecode(read('RemasterHub/settings.json')) end)
+  if ok and type(data)=='table' and type(data.values)=='table' then
+   for id,value in pairs(data.values) do
+    local control=c.controls[id]
+    if control and control.persist and type(value)==type(control.value) then control:set(value,true) end
+   end
+  end
+ end
+ function c.unload()
+  if c.closed then return end
+  if c.ready then c.saveSettings() end;c.closed=true;c.generation+=1
+  for _,connection in ipairs(c.connections) do pcall(connection.Disconnect,connection) end
+  for index=#c.cleaners,1,-1 do pcall(c.cleaners[index]) end
+  if c.gui then c.gui:Destroy() end
+  if c.env and c.env.REMASTER_HUB==c then c.env.REMASTER_HUB=nil end
+ end
+ return c
+end
+
+end
+
+-- Module: features
+modules["features"]=function(__require)
+local Model=__require("model")
+return function(c,world)
+ local r=c.r;local api={};local lastAttack,lastQuest,lastStats,lastApplied,nextScan=-math.huge,-math.huge,-math.huge,-1,0
+ local heldTarget;local touchedHumanoids=setmetatable({},{__mode='k'});local collision=setmetatable({},{__mode='k'})
+ local lightingBaseline;local fovCamera,fovBaseline,fovLast;local espFolder,marks
+ local function restoreHumanoid(hum,record)
+  for property,entry in pairs(record) do if hum.Parent and hum[property]==entry.last then hum[property]=entry.before end end
+ end
+ local function clearHumanoids()
+  for hum,record in pairs(touchedHumanoids) do restoreHumanoid(hum,record) end;table.clear(touchedHumanoids)
+ end
+ local function restoreCollision()
+  for part,original in pairs(collision) do if part.Parent and part.CanCollide==false then part.CanCollide=original end end;table.clear(collision)
+ end
+ local function clearLighting()
+  if lightingBaseline then
+   for key,entry in pairs(lightingBaseline) do if c.S.Lighting[key]==entry.last then c.S.Lighting[key]=entry.before end end
+   lightingBaseline=nil
+  end
+ end
+ local function clearFov()
+  if fovCamera and fovCamera.Parent and fovCamera.FieldOfView==fovLast then fovCamera.FieldOfView=fovBaseline end
+  fovCamera=nil;fovBaseline=nil;fovLast=nil
+ end
+ function api.stopMovement() heldTarget=nil;world.cancel() end
+ function api.movement(name,on)
+  api.stopMovement()
+  if on then
+   for _,id in ipairs({'farm','collectFruit','collectChest'}) do if id~=name and c.controls[id] and c.values[id] then c.controls[id]:set(false) end end
+  end
+ end
+ function api.stopAll()
+  for id,control in pairs(c.controls) do if control.isToggle and control.value then control:set(false) end end
+  api.stopMovement();restoreCollision();clearHumanoids();clearLighting();clearFov()
+ end
+ local function blocked()
+  local char,_,hum=c.character();if not char or not hum or hum.Health<=0 then return true end
+  local busy=c.player:FindFirstChild('Busy')
+  return (busy and busy:IsA('BoolValue') and busy.Value) or char:GetAttribute('Stunned')==true or c.player:GetAttribute('EatingFruit')==true
+ end
+ local function tool()
+  local char,_,hum=c.character();if not char or not hum then return nil end
+  local selected=c.values.weapon
+  if selected and selected~='' then
+   local candidate=char:FindFirstChild(selected) or (c.player:FindFirstChild('Backpack') and c.player.Backpack:FindFirstChild(selected))
+   if candidate and candidate:IsA('Tool') and candidate:GetAttribute('PhysicalFruit')~=true then if candidate.Parent~=char then hum:EquipTool(candidate) end;return candidate end
+   return nil
+  end
+  for _,candidate in ipairs(char:GetChildren()) do if candidate:IsA('Tool') and candidate:GetAttribute('PhysicalFruit')~=true then return candidate end end
+ end
+ local function attack()
+  local now=r.os.clock();if now-lastAttack<(c.values.attackInterval or .35) or blocked() then return end
+  local equipped=tool();if not equipped then return end
+  lastAttack=now;equipped:Activate()
+ end
+ function api.quest()
+  if c.values.questMode=='Selecionada' then for _,entry in ipairs(c.quests or {}) do if entry.id==c.values.quest then return entry end end;return nil end
+  local level=c.stats and tonumber(c.stats.Level) or tonumber(c.readValue({{'Data','SecondData','Level'},{'Data','Level'},{'leaderstats','Level'}})) or 1
+  return Model.bestQuest(c.quests or {},level,world.enemyNames(),c.values.includeBoss)
+ end
+ function api.startQuest(entry)
+  if not entry then c.notify('Selecione uma missão disponível.');return false end
+  return c.action('QuestRequest',{'StartQuest',{Table=entry.group,Number=entry.index}},function(ok,result)
+   c.notify((ok and 'Missão: ' or 'Falha: ')..c.describe(result))
+  end,2)
+ end
+ local function farm()
+  local _,root,hum=c.character();if not root or not hum or blocked() then world.cancel();return end
+  local threshold=(c.values.minHealth or 15)/100
+  if hum.MaxHealth>0 and hum.Health/hum.MaxHealth<threshold then c.controls.farm:set(false);c.notify('Farm parado: HP abaixo do limite.');return end
+  local quest=c.values.renewQuest and api.quest() or nil
+  local filter=c.values.enemy or ''
+  local function eligible(node)
+   local enemyHum=node:IsA('Model') and node:FindFirstChildOfClass('Humanoid')
+   if not enemyHum or enemyHum.Health<=0 or not world.anchor(node) then return false end
+   return quest and quest.tasks[node.Name]~=nil or not quest and (filter=='' or node.Name==filter)
+  end
+  if c.values.renewQuest then
+   if not quest then world.cancel();return end
+   local questFrame=c.find(c.player,{'PlayerGui','Main','Quest'})
+   if questFrame and questFrame.Visible==false and r.os.clock()-lastQuest>4 then lastQuest=r.os.clock();api.startQuest(quest) end
+  end
+  if not heldTarget or not heldTarget.Parent or not eligible(heldTarget) then heldTarget=world.nearest(world.enemies(),eligible) end
+  if not heldTarget then world.cancel();return end
+  local target=world.anchor(heldTarget);if not target then return end
+  local offset=target.CFrame*r.CFrame.new(0,c.values.farmHeight or 2,c.values.farmDistance or 5)
+  if (root.Position-offset.Position).Magnitude>4 then world.move(offset)
+  else world.cancel();root.CFrame=r.CFrame.lookAt(offset.Position,target.Position) end
+  if (root.Position-target.Position).Magnitude<(c.values.farmDistance or 5)+8 then attack() end
+ end
+ local function properties()
+  local char,_,hum=c.character()
+  if hum then
+   local record=touchedHumanoids[hum] or {};touchedHumanoids[hum]=record
+   local desired={}
+   if c.values.speedEnabled then desired.WalkSpeed=c.values.speed or 32 end
+   if c.values.jumpEnabled then
+    if hum.UseJumpPower then desired.JumpPower=c.values.jump or 65
+    else desired.JumpHeight=(c.values.jump or 65)^2/(2*math.max(1,c.world.Gravity)) end
+   end
+   for property,entry in pairs(record) do if desired[property]==nil then if hum[property]==entry.last then hum[property]=entry.before end;record[property]=nil end end
+   for property,value in pairs(desired) do
+    if not record[property] then record[property]={before=hum[property]} end
+    record[property].last=value;hum[property]=value
+   end
+  end
+  if c.values.noclip and char then
+   for _,part in ipairs(char:GetDescendants()) do if part:IsA('BasePart') then if collision[part]==nil then collision[part]=part.CanCollide end;part.CanCollide=false end end
+  elseif next(collision) then restoreCollision() end
+  if c.values.fullbright then
+   lightingBaseline=lightingBaseline or {}
+   for key,value in pairs({Brightness=2,ClockTime=14,GlobalShadows=false,FogEnd=100000,Ambient=r.Color3.fromRGB(180,180,180)}) do
+    if not lightingBaseline[key] then lightingBaseline[key]={before=c.S.Lighting[key]} end
+    lightingBaseline[key].last=value;c.S.Lighting[key]=value
+   end
+  else clearLighting() end
+  local camera=c.world.CurrentCamera
+  if c.values.fovEnabled and camera then
+   if camera~=fovCamera then clearFov();fovCamera=camera;fovBaseline=camera.FieldOfView end
+   fovLast=c.values.fov or 70;camera.FieldOfView=fovLast
+  else clearFov() end
+ end
+ local function clearMarks()
+  if espFolder then espFolder:Destroy();espFolder=nil end;marks=nil
+ end
+ local function esp()
+  if not (c.values.espEnemies or c.values.espFruit or c.values.espChest or c.values.espPlayers) then clearMarks();return end
+  if not espFolder then espFolder=r.Instance.new('Folder');espFolder.Name='RemasterHub_Markers';espFolder.Parent=c.world;marks={} end
+  local _,root=c.character();if not root then clearMarks();return end
+  local candidates={}
+  local function add(node,kind)
+   local part=world.anchor(node);if not part then return end
+   local distance=(root.Position-part.Position).Magnitude
+   if distance<=(c.values.espDistance or 4000) then candidates[#candidates+1]={node=node,part=part,distance=distance,kind=kind} end
+  end
+  if c.values.espEnemies then for _,node in ipairs(world.enemies()) do local h=node:FindFirstChildOfClass('Humanoid');if h and h.Health>0 then add(node,'NPC') end end end
+  if c.values.espFruit then for node in pairs(world.fruits) do if node.Parent then add(node,'FRUTA') end end end
+  if c.values.espChest then for node in pairs(world.chests) do if node.Parent then add(node,'BAU') end end end
+  if c.values.espPlayers then for _,player in ipairs(c.S.Players:GetPlayers()) do if player~=c.player and player.Character then add(player.Character,'PLAYER') end end end
+  table.sort(candidates,function(a,b) return a.distance<b.distance end)
+  local keep={}
+  for index,entry in ipairs(candidates) do
+   if index>(c.values.espLimit or 40) then break end
+   local node=entry.node;keep[node]=true;local marker=marks[node]
+   if not marker then
+    local highlight=r.Instance.new('Highlight');highlight.Name='RM_Highlight';highlight.Adornee=node:IsA('Model') and node or entry.part
+    highlight.FillTransparency=.75;highlight.OutlineTransparency=.1;highlight.DepthMode=r.Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.FillColor=entry.kind=='FRUTA' and r.Color3.fromRGB(220,150,255) or r.Color3.fromRGB(90,180,245);highlight.Parent=espFolder
+    local billboard=r.Instance.new('BillboardGui');billboard.Adornee=entry.part;billboard.Size=r.UDim2.fromOffset(200,42);billboard.StudsOffset=r.Vector3.new(0,3,0);billboard.AlwaysOnTop=true;billboard.Parent=espFolder
+    local text=r.Instance.new('TextLabel');text.Size=r.UDim2.fromScale(1,1);text.BackgroundTransparency=1;text.TextColor3=r.Color3.fromRGB(240,243,255);text.TextStrokeTransparency=.35;text.TextSize=12;text.Font=r.Enum.Font.GothamBold;text.Parent=billboard
+    marker={highlight=highlight,billboard=billboard,text=text};marks[node]=marker
+   end
+   marker.billboard.Adornee=entry.part;marker.text.Text=entry.kind..' · '..node.Name..'\n'..math.floor(entry.distance)..' studs'
+  end
+  for node,marker in pairs(marks) do if not keep[node] then marker.highlight:Destroy();marker.billboard:Destroy();marks[node]=nil end end
+ end
+ local accumulator=0
+ function api.tick(dt)
+  if c.closed then return end
+  properties();accumulator+=dt
+  if accumulator<.15 then return end;accumulator=0
+  local now=r.os.clock()
+  if c.values.farm then farm()
+  elseif c.values.collectFruit then world.collect(world.fruits)
+  elseif c.values.collectChest then world.collect(world.chests) end
+  if c.values.autoAttack and not c.values.farm then attack() end
+  if c.values.autoStats and c.stats and now-c.statsAt<8 and lastApplied~=c.statsVersion then
+   local points=math.floor(tonumber(c.stats.AvailablePoints) or 0)
+   if points>0 then
+    local amount=math.min(points,math.floor(c.values.statBatch or 1));local version=c.statsVersion
+    if c.request('RequestAddStat',{c.values.stat or 'Melee',amount},function() end,1) then lastApplied=version end
+   end
+  end
+  if now-lastStats>8 then lastStats=now;c.fetchStats() end
+  if now>=nextScan then nextScan=now+1;esp();if c.refreshStatus then c.refreshStatus() end end
+ end
+ c.connect(c.S.RunService.Heartbeat,api.tick)
+ c.connect(c.S.UserInputService.JumpRequest,function() if c.values.infiniteJump then local _,_,hum=c.character();if hum and hum.Health>0 then hum:ChangeState(r.Enum.HumanoidStateType.Jumping) end end end)
+ local stats=c.remote('StatsChanged');if stats and stats:IsA('RemoteEvent') then c.connect(stats.OnClientEvent,c.applyStats) end
+ c.connect(c.player.CharacterAdded,function() api.stopMovement();restoreCollision();clearHumanoids() end)
+ c.addCleanup(function() api.stopMovement();restoreCollision();clearHumanoids();clearLighting();clearFov();clearMarks() end)
+ return api
+end
+
+end
+
+-- Module: model
+modules["model"]=function(__require)
+local M={}
+function M.number(value,minimum,maximum,fallback)
+ local n=tonumber(value)
+ if not n or n~=n or math.abs(n)==math.huge then return fallback end
+ return math.clamp(n,minimum,maximum)
+end
+function M.filter(entries,query)
+ local result={};query=string.lower(tostring(query or ''))
+ for _,entry in ipairs(entries) do
+  if query=='' or string.lower(entry.label..' '..tostring(entry.id)):find(query,1,true) then result[#result+1]=entry end
+ end
+ return result
+end
+function M.fruits(data)
+ local entries={}
+ for id,info in pairs(type(data)=='table' and data or {}) do
+  if type(id)=='string' and type(info)=='table' then
+   entries[#entries+1]={id=id,label=tostring(info.Name or id)..' | '..tostring(info.Type or '')..' | $'..tostring(info.Price or '?'),info=info}
+  end
+ end
+ table.sort(entries,function(a,b) local x,y=tonumber(a.info.Price) or 0,tonumber(b.info.Price) or 0;if x~=y then return x<y end;return a.id<b.id end)
+ return entries
+end
+function M.quests(data)
+ local entries={}
+ for group,list in pairs(type(data)=='table' and data or {}) do
+  if type(group)~='string' or type(list)~='table' then continue end
+  for index,quest in pairs(list) do
+   if type(index)~='number' or type(quest)~='table' or type(quest.Task)~='table' then continue end
+   local tasks={};local valid=true
+   for enemy,count in pairs(quest.Task) do
+    if type(enemy)~='string' or enemy=='SpecificPlayer' or type(count)~='number' or count<=0 then valid=false;break end
+    tasks[enemy]=count
+   end
+   if valid and next(tasks) then
+    local level=tonumber(quest.LevelReq) or 0
+    entries[#entries+1]={id=group..':'..index,label=tostring(quest.Name or group)..' | Lv '..level,
+     group=group,index=index,level=level,tasks=tasks,reward=quest.Reward or {}}
+   end
+  end
+ end
+ table.sort(entries,function(a,b) if a.level~=b.level then return a.level<b.level end;return a.id<b.id end)
+ return entries
+end
+function M.bestQuest(entries,level,enemies,bosses)
+ local best
+ for _,entry in ipairs(entries) do
+  if entry.level>level then continue end
+  local available,boss=true,true
+  for name,count in pairs(entry.tasks) do
+   if not enemies[name] then available=false end
+   if count~=1 then boss=false end
+  end
+  if available and (bosses or not boss) and (not best or entry.level>best.level) then best=entry end
+ end
+ return best
+end
+function M.offers(category,balance,groups)
+ local entries={}
+ if type(balance)~='number' or type(groups)~='table' then return entries end
+ for group,list in pairs(groups) do
+  if type(group)~='number' or type(list)~='table' then continue end
+  for index,item in pairs(list) do
+   if type(index)=='number' and type(item)=='table' and type(item[1])=='string' and type(item[2])=='number' and item[2]>=0 then
+    entries[#entries+1]={id=category..':'..group..':'..index,label=item[1]..' | '..item[2]..' candies',
+     category=category,group=group,index=index,price=item[2],name=item[1]}
+   end
+  end
+ end
+ table.sort(entries,function(a,b) if a.price~=b.price then return a.price<b.price end;return a.id<b.id end)
+ return entries
+end
+function M.deltas(before,after)
+ local out={}
+ for key,value in pairs(after) do
+  local old=before[key]
+  if type(value)=='number' and type(old)=='number' and value~=old then out[#out+1]={path=key,before=old,after=value,delta=value-old} end
+ end
+ table.sort(out,function(a,b) return a.path<b.path end)
+ return out
+end
+return M
+
+end
+
+-- Module: ui
+modules["ui"]=function(__require)
+local Model=__require("model")
+return function(c)
+ local r=c.r;local E=r.Enum;local U=r.UDim2
+ local color={bg=r.Color3.fromRGB(21,23,28),card=r.Color3.fromRGB(32,35,42),field=r.Color3.fromRGB(42,46,55),
+  text=r.Color3.fromRGB(235,238,243),muted=r.Color3.fromRGB(167,176,190),accent=r.Color3.fromRGB(80,160,235)}
+ local orders=setmetatable({},{__mode='k'})
+ local function new(class,props,parent)
+  local object=r.Instance.new(class)
+  for key,value in pairs(props) do object[key]=value end
+  if parent and object:IsA('GuiObject') and props.LayoutOrder==nil then orders[parent]=(orders[parent] or 0)+10;object.LayoutOrder=orders[parent] end
+  object.Parent=parent;return object
+ end
+ local function corner(object) new('UICorner',{CornerRadius=r.UDim.new(0,7)},object) end
+ local function label(parent,text,height)
+  return new('TextLabel',{Text=text,TextColor3=color.text,TextSize=14,Font=E.Font.Gotham,
+   TextWrapped=true,TextXAlignment=E.TextXAlignment.Left,TextYAlignment=E.TextYAlignment.Center,
+   BackgroundTransparency=1,Size=U.new(1,0,0,height or 30)},parent)
+ end
+ local function button(parent,text,callback,height)
+  local object=new('TextButton',{Text=text,TextColor3=color.text,TextSize=13,TextWrapped=true,Font=E.Font.GothamMedium,
+   BackgroundColor3=color.field,BorderSizePixel=0,AutoButtonColor=true,Size=U.new(1,0,0,height or 34)},parent)
+  corner(object)
+  c.connect(object.Activated,function() r.task.spawn(function() if not c.closed then local ok,message=pcall(callback);if not ok then c.notify(message) end end end) end)
+  return object
+ end
+ local function layout(parent,padding)
+  return new('UIListLayout',{Padding=r.UDim.new(0,padding or 7),SortOrder=E.SortOrder.LayoutOrder},parent)
+ end
+ local gui=new('ScreenGui',{Name='RemasterHub_V1',ResetOnSpawn=false,DisplayOrder=200000,ZIndexBehavior=E.ZIndexBehavior.Sibling},nil)
+ local parent=c.player:FindFirstChildOfClass('PlayerGui')
+ local ok=pcall(function() gui.Parent=r.game:GetService('CoreGui') end)
+ if not ok or not gui.Parent then gui.Parent=assert(parent,'PlayerGui indisponível') end
+ c.gui=gui
+ local root=new('Frame',{Name='Window',BackgroundColor3=color.bg,BorderSizePixel=0,AnchorPoint=r.Vector2.new(.5,.5),Position=U.fromScale(.5,.5),Size=U.fromOffset(740,540)},gui);corner(root)
+ new('UIStroke',{Color=color.field,Thickness=1},root)
+ local top=new('Frame',{BackgroundTransparency=1,Size=U.new(1,0,0,44),Active=true},root)
+ local title=label(top,'REMASTER HUB · V1',40);title.Position=U.fromOffset(14,0);title.Size=U.new(1,-110,0,40);title.Font=E.Font.GothamBold
+ local close=button(top,'×',c.unload,28);close.Size=U.fromOffset(30,28);close.Position=U.new(1,-40,0,7)
+ local collapse=button(top,'−',function() root.Visible=false end,28);collapse.Size=U.fromOffset(30,28);collapse.Position=U.new(1,-76,0,7)
+ local open=button(gui,'RM',function() root.Visible=not root.Visible end,36);open.Size=U.fromOffset(44,36);open.Position=U.new(0,8,.45,0)
+ local nav=new('ScrollingFrame',{BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=2,CanvasSize=U.fromOffset(0,0),AutomaticCanvasSize=E.AutomaticSize.Y,
+  Position=U.fromOffset(10,48),Size=U.new(0,100,1,-92)},root);layout(nav,6)
+ local content=new('Frame',{BackgroundTransparency=1,Position=U.fromOffset(120,48),Size=U.new(1,-132,1,-92)},root)
+ local status=label(root,'Pronto. Abra uma aba para começar.',30);status.Position=U.new(0,12,1,-36);status.Size=U.new(1,-24,0,30);status.TextSize=12;status.TextColor3=color.muted
+ c.toast=function(message) if status.Parent then status.Text=tostring(message) end end
+ local cameraConnection
+ local function fit()
+  local camera=c.world.CurrentCamera;if not camera then return end
+  local size=camera.ViewportSize
+  root.Size=U.fromOffset(math.min(760,math.max(290,size.X-26)),math.min(570,math.max(240,size.Y-54)))
+ end
+ local function watchCamera()
+  if cameraConnection then cameraConnection:Disconnect() end
+  local camera=c.world.CurrentCamera
+  if camera then cameraConnection=c.connect(camera:GetPropertyChangedSignal('ViewportSize'),fit) end
+  fit()
+ end
+ c.connect(c.world:GetPropertyChangedSignal('CurrentCamera'),watchCamera);watchCamera()
+ local dragging,startPointer,startPosition,dragInput
+ c.connect(top.InputBegan,function(input)
+  if input.UserInputType==E.UserInputType.MouseButton1 or input.UserInputType==E.UserInputType.Touch then
+   dragging=true;dragInput=input;startPointer=input.Position;startPosition=root.Position
+  end
+ end)
+ c.connect(c.S.UserInputService.InputChanged,function(input)
+  if dragging and (input.UserInputType==E.UserInputType.MouseMovement or input==dragInput) then
+   local delta=input.Position-startPointer
+   root.Position=U.new(startPosition.X.Scale,startPosition.X.Offset+delta.X,startPosition.Y.Scale,startPosition.Y.Offset+delta.Y)
+  end
+ end)
+ c.connect(c.S.UserInputService.InputEnded,function(input)
+  if input==dragInput or input.UserInputType==E.UserInputType.MouseButton1 then dragging=false end
+ end)
+ c.connect(c.S.UserInputService.InputBegan,function(input,processed)
+  if not processed and not c.S.UserInputService:GetFocusedTextBox() and input.KeyCode==E.KeyCode.RightControl then root.Visible=not root.Visible end
+ end)
+ local api={tabs={}};c.ui=api
+ local selected
+ function api.tab(name)
+  local page=new('ScrollingFrame',{Name=name,BackgroundTransparency=1,BorderSizePixel=0,Size=U.fromScale(1,1),CanvasSize=U.fromOffset(0,0),AutomaticCanvasSize=E.AutomaticSize.Y,ScrollBarThickness=3,Visible=false},content)
+  layout(page,10);new('UIPadding',{PaddingRight=r.UDim.new(0,6),PaddingBottom=r.UDim.new(0,16)},page)
+  local tab={page=page}
+  local navButton
+  navButton=button(nav,name,function()
+   for _,item in pairs(api.tabs) do item.page.Visible=false;item.button.BackgroundColor3=color.field end
+   page.Visible=true;navButton.BackgroundColor3=color.accent;selected=name
+  end,34)
+  tab.button=navButton;api.tabs[name]=tab
+  if not selected then page.Visible=true;navButton.BackgroundColor3=color.accent;selected=name end
+  function tab.section(name)
+   local frame=new('Frame',{Name=name,BackgroundColor3=color.card,BorderSizePixel=0,Size=U.new(1,0,0,0),AutomaticSize=E.AutomaticSize.Y},page);corner(frame)
+   new('UIPadding',{PaddingTop=r.UDim.new(0,10),PaddingBottom=r.UDim.new(0,10),PaddingLeft=r.UDim.new(0,10),PaddingRight=r.UDim.new(0,10)},frame);layout(frame,7)
+   local heading=label(frame,name,26);heading.TextColor3=color.accent;heading.Font=E.Font.GothamBold
+   local section={frame=frame}
+   function section.text(value)
+    local object=label(frame,value,0);object.AutomaticSize=E.AutomaticSize.Y;object.TextYAlignment=E.TextYAlignment.Top
+    return {set=function(_,text) object.Text=tostring(text) end,object=object}
+   end
+   function section.button(text,callback) return button(frame,text,callback) end
+   local function store(id,control,default,persist,callback)
+    control.value=default;control.persist=persist==true;c.controls[id]=control;c.values[id]=default
+    control.commit=function(value,silent)
+     control.value=value;c.values[id]=value
+     if not silent and callback then callback(value) end
+    end
+    return control
+   end
+   function section.toggle(id,text,callback)
+    local row=new('Frame',{BackgroundTransparency=1,Size=U.new(1,0,0,38)},frame)
+    local caption=label(row,text,38);caption.Size=U.new(1,-60,1,0)
+    local control={isToggle=true};local switch
+    function control:set(value,silent)
+     value=value==true;switch.Text=value and 'ON' or 'OFF';switch.BackgroundColor3=value and color.accent or color.field
+     control.commit(value,silent)
+    end
+    switch=button(row,'OFF',function() control:set(not control.value) end,28);switch.Size=U.fromOffset(52,28);switch.Position=U.new(1,-52,0,5)
+    control.button=switch;store(id,control,false,false,callback);return control
+   end
+   function section.input(id,text,default,persist,callback)
+    label(frame,text,23)
+    local box=new('TextBox',{Text=tostring(default),PlaceholderText=text,ClearTextOnFocus=false,TextColor3=color.text,PlaceholderColor3=color.muted,
+     BackgroundColor3=color.field,BorderSizePixel=0,TextSize=13,Font=E.Font.Gotham,Size=U.new(1,0,0,34)},frame);corner(box)
+    local control={box=box}
+    function control:set(value,silent) value=tostring(value);box.Text=value;control.commit(value,silent) end
+    store(id,control,tostring(default),persist,callback)
+    c.connect(box.FocusLost,function() control:set(box.Text) end)
+    return control
+   end
+   function section.slider(id,text,minimum,maximum,default,step,persist,callback)
+    local caption=label(frame,text,23)
+    local bar=new('TextButton',{Text='',AutoButtonColor=false,BackgroundColor3=color.field,BorderSizePixel=0,Size=U.new(1,0,0,22)},frame);corner(bar)
+    local fill=new('Frame',{BackgroundColor3=color.accent,BorderSizePixel=0,Size=U.fromScale(0,1)},bar);corner(fill)
+    local control={};local down,activeInput
+    function control:set(value,silent)
+     value=Model.number(value,minimum,maximum,default);value=math.clamp(math.round(value/step)*step,minimum,maximum)
+     value=tonumber(string.format('%.4f',value));caption.Text=text..': '..value;fill.Size=U.fromScale((value-minimum)/(maximum-minimum),1)
+     control.commit(value,silent)
+    end
+    store(id,control,default,persist,callback);control:set(default,true)
+    local function update(input)
+     if bar.AbsoluteSize.X<=0 then return end
+     local fraction=math.clamp((input.Position.X-bar.AbsolutePosition.X)/bar.AbsoluteSize.X,0,1)
+     control:set(minimum+(maximum-minimum)*fraction)
+    end
+    c.connect(bar.InputBegan,function(input)
+     if input.UserInputType==E.UserInputType.MouseButton1 or input.UserInputType==E.UserInputType.Touch then down=true;activeInput=input;update(input) end
+    end)
+    c.connect(c.S.UserInputService.InputChanged,function(input) if down and (input==activeInput or input.UserInputType==E.UserInputType.MouseMovement) then update(input) end end)
+    c.connect(c.S.UserInputService.InputEnded,function(input) if input==activeInput or input.UserInputType==E.UserInputType.MouseButton1 then down=false end end)
+    return control
+   end
+   function section.select(id,text,entries,default,persist,callback)
+    label(frame,text,23)
+    local control={entries=entries or {}};local opened=false
+    local holder=new('Frame',{BackgroundTransparency=1,Size=U.new(1,0,0,0),AutomaticSize=E.AutomaticSize.Y,Visible=false},frame);layout(holder,5)
+    local search=new('TextBox',{Text='',PlaceholderText='Pesquisar...',ClearTextOnFocus=false,TextColor3=color.text,PlaceholderColor3=color.muted,BackgroundColor3=color.field,BorderSizePixel=0,TextSize=13,Font=E.Font.Gotham,Size=U.new(1,0,0,30)},holder);corner(search)
+    local list=new('ScrollingFrame',{BackgroundTransparency=1,BorderSizePixel=0,Size=U.new(1,0,0,160),AutomaticCanvasSize=E.AutomaticSize.Y,CanvasSize=U.fromOffset(0,0),ScrollBarThickness=3},holder);layout(list,4)
+    local caption
+    local function redrawCaption()
+     local value=tostring(control.value or '');local display=value=='' and 'Selecione...' or value
+     for _,entry in ipairs(control.entries) do if entry.id==control.value then display=entry.label;break end end
+     caption.Text=display..'  ▾'
+    end
+    function control:set(value,silent) control.commit(tostring(value or ''),silent);redrawCaption() end
+    local rowConnections={}
+    local function render()
+     for _,connection in ipairs(rowConnections) do connection:Disconnect() end;table.clear(rowConnections)
+     for _,child in ipairs(list:GetChildren()) do if child:IsA('TextButton') then child:Destroy() end end
+     for _,entry in ipairs(Model.filter(control.entries,search.Text)) do
+      local object=new('TextButton',{Text=entry.label,TextColor3=color.text,TextWrapped=true,TextSize=12,Font=E.Font.Gotham,BackgroundColor3=color.field,BorderSizePixel=0,Size=U.new(1,-5,0,36)},list);corner(object)
+      rowConnections[#rowConnections+1]=object.Activated:Connect(function()
+       if c.closed then return end
+       control:set(entry.id);opened=false;holder.Visible=false
+      end)
+     end
+    end
+    caption=button(frame,'Selecione...  ▾',function() opened=not opened;holder.Visible=opened;if opened then render() end end,38)
+    -- Place the search list after its button in the same native layout.
+    holder.LayoutOrder=caption.LayoutOrder+1
+    function control:setEntries(value) control.entries=value or {};redrawCaption();if opened then render() end end
+    c.connect(search:GetPropertyChangedSignal('Text'),render)
+    c.addCleanup(function() for _,connection in ipairs(rowConnections) do connection:Disconnect() end end)
+    store(id,control,tostring(default or ''),persist,callback);redrawCaption()
+    return control
+   end
+   return section
+  end
+  return tab
+ end
+ return api
+end
+
+end
+
+-- Module: world
+modules["world"]=function(__require)
+return function(c)
+ local r=c.r;local W=c.world;local api={fruits={},chests={}};c.index=api
+ local function excluded(node)
+  for _,name in ipairs({'Characters','Enemies','NPCs','Boats','Unloaded'}) do
+   local folder=W:FindFirstChild(name)
+   if folder and node:IsDescendantOf(folder) then return true end
+  end
+  local ancestor=node.Parent
+  for _=1,5 do
+   if not ancestor or ancestor==W then break end
+   if ancestor:IsA('Model') and ancestor:FindFirstChildOfClass('Humanoid') then return true end
+   ancestor=ancestor.Parent
+  end
+  return false
+ end
+ local function consider(node)
+  if excluded(node) then return end
+  if node:IsA('Tool') and (node:GetAttribute('PhysicalFruit')==true or string.lower(node.Name):match('fruit$')) then api.fruits[node]=true end
+  local name=string.lower(node.Name)
+  if (node:IsA('Model') or node:IsA('BasePart')) and name:match('^chest%d*$') then
+   if not node.Parent or not string.lower(node.Parent.Name):match('^chest%d*$') then api.chests[node]=true end
+  end
+ end
+ c.connect(W.DescendantAdded,consider)
+ c.connect(W.DescendantRemoving,function(node) api.fruits[node]=nil;api.chests[node]=nil end)
+ r.task.spawn(function()
+  local nodes=W:GetDescendants()
+  for index,node in ipairs(nodes) do
+   if c.closed then return end
+   if node.Parent then consider(node) end
+   if index%1200==0 then r.task.wait() end
+  end
+  api.ready=true
+ end)
+ function api.anchor(node)
+  if not node or not node.Parent then return nil end
+  if node:IsA('BasePart') then return node end
+  local primary=node:IsA('Model') and node.PrimaryPart
+  return node:FindFirstChild('HumanoidRootPart') or node:FindFirstChild('Handle') or primary or node:FindFirstChildWhichIsA('BasePart',true)
+ end
+ function api.enemies()
+  local folder=W:FindFirstChild('Enemies');return folder and folder:GetChildren() or {}
+ end
+ function api.enemyNames()
+  local names={};for _,node in ipairs(api.enemies()) do if node:IsA('Model') then names[node.Name]=true end end;return names
+ end
+ function api.nearest(collection,filter,seen)
+  local _,root=c.character();if not root then return nil end
+  local best,distance
+  for key,value in pairs(collection) do
+   local node=r.typeof(key)=='Instance' and key or value
+   if r.typeof(node)~='Instance' or not node.Parent then continue end
+   if seen and r.os.clock()-(seen[node] or -math.huge)<3 then continue end
+   if filter and not filter(node) then continue end
+   local part=api.anchor(node)
+   if part then local d=(part.Position-root.Position).Magnitude;if not distance or d<distance then best=node;distance=d end end
+  end
+  return best,distance
+ end
+ function api.objects(set)
+  local out={};for node in pairs(set) do if node.Parent and api.anchor(node) then out[#out+1]=node end end;return out
+ end
+ local tween,tweenRoot,destination,lastMove= nil,nil,nil,-math.huge
+ local previous
+ function api.cancel()
+  if tween then tween:Cancel();tween=nil end;tweenRoot=nil;destination=nil
+ end
+ function api.move(cf,instant)
+  local _,root,hum=c.character();if not root or not hum or hum.Health<=0 then return false end
+  if not previous then previous=root.CFrame end
+  if instant or c.values.travelMode=='Instantaneo' then api.cancel();root.CFrame=cf;return true end
+  if tween and tweenRoot==root and destination and (destination.Position-cf.Position).Magnitude<6 then return true end
+  if r.os.clock()-lastMove<.35 then return true end
+  api.cancel();lastMove=r.os.clock();destination=cf;tweenRoot=root
+  local duration=math.clamp((root.Position-cf.Position).Magnitude/(c.values.travelSpeed or 180),.1,45)
+  tween=c.S.TweenService:Create(root,r.TweenInfo.new(duration,r.Enum.EasingStyle.Linear),{CFrame=cf});tween:Play();return true
+ end
+ function api.returnPrevious()
+  if not previous then c.notify('Nenhuma posição anterior registrada.');return end
+  local target=previous;api.cancel();local _,root=c.character();if root then root.CFrame=target;previous=nil end
+ end
+ function api.teleport(node)
+  if not node or not node.Parent then c.notify('Destino não está carregado.');return end
+  local part=api.anchor(node)
+  if part then api.move(part.CFrame*r.CFrame.new(0,4,6));return end
+  c.notify('Destino sem ponto de referência.')
+ end
+ function api.island(node)
+  if not node or not node.Parent then c.notify('Ilha não está carregada.');return end
+  if node:IsA('BasePart') then api.move(node.CFrame*r.CFrame.new(0,6,0));return end
+  local spawn=node:FindFirstChildWhichIsA('SpawnLocation',true)
+  if spawn then api.move(spawn.CFrame*r.CFrame.new(0,5,0));return end
+  if node:IsA('Model') then
+   local ok,cf,size=pcall(node.GetBoundingBox,node)
+   if ok and size.Magnitude>0 then api.move(cf*r.CFrame.new(0,size.Y/2+8,0));return end
+  end
+  c.notify('Não foi encontrado um ponto para essa ilha.')
+ end
+ local touched=setmetatable({},{__mode='k'})
+ function api.collect(set)
+  local node,distance=api.nearest(set,nil,touched);if not node then return end
+  local part=api.anchor(node);if not part then return end
+  api.move(part.CFrame*r.CFrame.new(0,2,0))
+  if distance and distance<8 then
+   touched[node]=r.os.clock();local _,root=c.character();local touch=c.fs('firetouchinterest')
+   if touch and root then pcall(touch,root,part,0);pcall(touch,root,part,1) end
+  end
+ end
+ c.connect(c.player.CharacterAdded,api.cancel)
+ c.addCleanup(api.cancel)
+ return api
+end
+
+end
+return loadModule("app")({game=game,workspace=workspace,Instance=Instance,Enum=Enum,UDim=UDim,UDim2=UDim2,Vector2=Vector2,Vector3=Vector3,CFrame=CFrame,Color3=Color3,TweenInfo=TweenInfo,os=os,task=task,typeof=typeof,require=require,getgenv=getgenv,warn=warn,readfile=readfile,writefile=writefile,makefolder=makefolder,isfolder=isfolder,setclipboard=setclipboard,firetouchinterest=firetouchinterest,_G=_G})

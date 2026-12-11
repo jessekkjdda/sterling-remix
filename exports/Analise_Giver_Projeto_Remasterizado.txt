@@ -1,0 +1,89 @@
+PROJETO REMASTERIZADO — ANÁLISE DA PLACE E HUB V1 TESTE
+Place indicada no anexo: 75616037906915
+Data da análise: 11/12/2026
+
+O QUE FOI INSPECIONADO
+O arquivo contém 106.946 instâncias, 231 remotes e 1.459 objetos de script.
+Os scripts principais do servidor não estão recuperados: suas entradas são
+comentários do UniversalSynSaveInstance dizendo que o source não foi salvo.
+Os LocalScripts e ModuleScripts permitem estudar o protocolo visível ao cliente,
+mas não demonstram permissões nem validações implementadas no servidor real.
+Nenhum script original foi executado nesta análise.
+
+GIVER DE FRUTAS
+Assets/FruitsInfo/FruitClient possui GiveFruit, EquipFruit e GiveSavedFruit.
+Essas funções recusam chamadas no cliente. A entrega acessa ServerStorage e a
+persistência usa _G.ServerData do servidor. Exigir o módulo no executor, mudar
+um Value local ou clonar uma Tool não concede uma fruta persistente no jogo.
+A hub não cria frutas falsas nem apresenta o catálogo como inventário possuído.
+Ela oferece o armazenamento nativo por FruitId de uma Tool física real e a
+retirada de frutas já guardadas, pelas ações Store/Unstore de FruitStorage.
+
+GIVER DE DINHEIRO E EXP
+Há RemoteEvents GiveBeli e GiveXp. Não há chamada cliente para esses dois
+remotes no source extraído, e seus handlers de servidor não estão disponíveis.
+Portanto seus argumentos, permissões, efeito e persistência são desconhecidos.
+A hub oferece TESTES MANUAIS experimentais: um clique envia somente um número
+como hipótese de argumento. Não tenta variantes automaticamente, não repete em
+loop e não declara sucesso apenas porque FireServer não retornou erro.
+Os valores observados antes/depois são registrados. Uma variação pode vir de
+outra atividade do jogo; a hub mantém deliveryConfirmed=false no relatório.
+Os testes não são executados ao abrir a hub e não editam saldos locais.
+
+GIVER DE CANDY
+Foi identificado TestingEvent com as categorias Candy, CandyFruit e CandyHats.
+O cliente consulta saldo e ofertas com a ação Check e compra com Buy, categoria,
+grupo e índice. Isso demonstra uma loja que GASTA candies, não uma entrega
+gratuita. Não foi identificada rotina client comprovada para gerar candy.
+A hub preenche a loja pela resposta atual do servidor e exige escolha e clique
+em COMPRAR. Não envia preços negativos ou um preço definido pelo cliente.
+
+OUTRO CANDIDATO, NÃO COMPROVADO
+O módulo legado Modules/QuestController contém um fluxo de missão que aceita
+relatos de progresso pelo cliente e altera leaderstats.Beli no servidor.
+Porém seus endpoints RemoteEvents/StartQuestRemote e UpdateQuestRemote NÃO
+estão presentes nas instâncias desta cópia, não há referência cliente ao módulo,
+e a UI ativa utiliza QuestRequest e Data.SecondData.Beli. Não há evidência de
+que esse módulo seja usado no jogo atual ou entregue a moeda salva real.
+A hub não exige esse módulo de servidor no cliente nem fabrica seus remotes.
+
+FUNÇÕES IMPLEMENTADAS
+- Interface própria, pesquisável nos seletores, tamanho adaptável e botão RM.
+- RightControl mostra/oculta a janela; controle de toque pelos botões.
+- Auto Farm por inimigo carregado, arma possuída, HP mínimo e ajustes de posição.
+- Missões pelo protocolo QuestRequest: seleção manual ou escolha por nível,
+  opção de bosses e renovação conforme a janela de missão do jogo.
+- Ativação normal da Tool equipada; não inventa dano, acerto ou kill no servidor.
+- Distribuição de pontos disponíveis pelo RequestAddStat, sem criar pontos.
+- Catálogo de frutas lido do jogo, consulta de inventário/estoque e Store/Unstore.
+- Coleta de frutas e baús carregados, teleporte a NPCs e ilhas, Tween configurável,
+  cancelamento de movimento e retorno à posição anterior.
+- ESP de inimigos, jogadores, frutas e baús com distância e limite de marcadores.
+- Velocidade, pulo, pulo no ar, noclip, FOV e fullbright, com limpeza ao encerrar.
+- Abertura de inventário/menus nativos e resgate de código digitado pelo usuário.
+- Ajustes salvos em RemasterHub/settings.json quando houver APIs de arquivo.
+- Relatórios de testes em RemasterHub/diagnostico_*.json; cópia para clipboard.
+- Botão para parar tudo e encerramento que remove conexões, movimento e visuais.
+
+USO
+Execute o conteúdo de Projeto_Remasterizado_Hub_V1_TESTE.txt no cliente do jogo.
+Todos os toggles começam desligados. Selecione uma arma Melee/Sword para o farm.
+Farm/coleta de frutas/coleta de baús usam um único dono do movimento: ligar um
+desliga os demais. Atualize os catálogos ao carregar novas áreas ou trocar armas.
+Os testes de giver ficam exclusivamente na aba Giver / Testes.
+Não há atualização do loader Sterling, autoexec de rejoin ou biblioteca baixada.
+
+LIMITES DA VALIDAÇÃO
+Os testes usam limites de engine, rede, GUI e filesystem simulados. Não houve
+playtest no Roblox, aceite de servidor medido ou teste de persistência em rejoin.
+Tool:Activate depende da arma aceitar a ativação normal; scripts que escutam
+outros inputs podem exigir uma adaptação após o playtest.
+Streaming limita destinos e objetos encontrados. Correções do servidor podem
+limitar movimento; posições de ilhas sem SpawnLocation usam o topo estimado.
+Os módulos e nomes de remotes podem mudar em futuras versões do jogo.
+
+CONCLUSÃO
+Há uma hub V1 implementada com os fluxos identificados. Não há evidência
+suficiente neste arquivo para anunciar giver persistente de candy, EXP, Beli
+ou frutas como funcionando. Os testes manuais distinguem pedidos enviados de
+mudanças observadas e permitem coletar evidência sem falsificar dados locais.
