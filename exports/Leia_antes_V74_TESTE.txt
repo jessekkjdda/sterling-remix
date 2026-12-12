@@ -1,0 +1,27 @@
+STERLING REMIX V74 TESTE — 12/12/2026
+
+Auto Receive: bolas altas e quedas rápidas
+1. Uma ação de receive já aberta agora reaproveita a checagem original de colisão também nas fases Heartbeat/RenderStepped. Um contato observado não precisa esperar outra retomada do loop nativo para ser enviado. A checagem, chave, alvo, regras do jogo, especiais, payload, animações e cooldown continuam no fluxo nativo.
+2. No Adaptive, a previsão procura um contato válido durante a sobreposição. Antes, o primeiro toque de uma hitbox grande podia ser descartado porque o centro da bola estava fora do limite nativo de 20 studs, embora entrasse no alcance logo depois na mesma descida. Agora considera esse contato posterior, inclusive quando a esfera ampliada já está sobreposta.
+
+COMO TESTAR
+Execute o TXT completo Sterling_Remix_V74_TESTE.txt.
+Em Main > Auto Receive, mantenha suas opções. Adaptive recebe as duas correções. Classic conserva a antecipação curta e recebe a melhoria da checagem da ação já aberta. Set mantém o slider de força e Bump continua sempre na força mínima. Predict turns permanece com a mesma mecânica.
+
+CONTINUIDADE APÓS REJOIN
+A V74 inclui a correção do Auto Spin da V73. Para que o próximo rejoin carregue esta versão, use este link em Configs > Autoexec > Script source:
+https://raw.githubusercontent.com/jessekkjdda/sterling-remix/exports/sterling-v74-test-20261212/exports/Sterling_Remix_V74_TESTE.txt
+A preferência/fonte do Autoexec não foi alterada automaticamente. O loader normal/main continuam na V68.
+
+PRESERVAÇÃO
+62 dos 66 módulos estão idênticos à V73, incluindo Auto Spin/rejoin, Auto Shift, TSH Bar Lock, Auto Corner e Score Effect Changer. Só os três módulos do receive mudam funcionalmente; UI Settings recebe a identificação do relatório V74. Não foram aumentados o alcance, a duração da ação ou o horizonte; a previsão sozinha não envia uma batida.
+
+VALIDAÇÃO
+132 arquivos compilados, 48 checks do loader, 10.590 verificações públicas e 5.788 de integração nativa privada passaram. A nova matriz integra 480 mundos: Set/Bump, Classic/Adaptive, duas equipes/places, 15/30/60/144/240 FPS, queda vertical, diagonal alta, lateral, jogador em movimento, giro e hitbox ampliada. Também cobre cancelamento, expiração, posse, estados e ausência de envio duplicado; regressões anteriores de ping, geometria, UI, configuração e outras funções passaram.
+
+Os testes usam fronteiras de engine/rede simuladas, sem uma partida real no Roblox. Não garantem recepção de toda bola com qualquer ping/FPS. A captura segura da etapa de colisão usa debug.info padrão do Luau; se estiver ausente ou incompatível, conserva a leitura nativa original.
+
+Para diagnóstico no seu executor:
+UI Settings > Menu > Performance report > Save
+FalseHub/performance_V74.json
+Inclui frame_poll_available, frame_polls e frame_poll_fallbacks, além de FPS/ping e estatísticas existentes. O relatório não é enviado automaticamente.
