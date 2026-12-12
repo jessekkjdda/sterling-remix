@@ -1,0 +1,30 @@
+STERLING REMIX V73 TESTE — 12/12/2026
+
+Correção do Auto Spin após rejoin
+O Auto Spin agora grava uma continuação própria antes do rollback/rejoin. Na nova sessão, depois da restauração normal da hub, ele religa o seu toggle mesmo se o estado geral o trouxe desligado, usando os estilos já selecionados. Se a seleção estiver ausente, o checkpoint também guarda os IDs dos alvos.
+
+Ligue Auto Spin uma vez com seus alvos. Depois dos lotes de até dez giros normais, os próximos rejoins automáticos retomam o ciclo. O alvo continua parando a função e desligando o toggle. Desligar manualmente ou falhar o rejoin cancela a continuação.
+
+Também foi coberto o caso em que Teleport descarrega a sessão antes de a função retornar: o registro necessário já estará salvo. A recuperação aguarda os dados de estilos ficarem disponíveis e não retoma em outro usuário/jogo, no mesmo servidor ou com um registro inválido/antigo.
+
+CONFIGURAÇÃO NECESSÁRIA PARA TESTAR A V73 NO REJOIN
+O loader normal/main continuam na V68. A fonte do seu Autoexec não foi alterada automaticamente.
+Antes de ligar Auto Spin, coloque este link em Configs > Autoexec > Script source:
+https://raw.githubusercontent.com/jessekkjdda/sterling-remix/exports/sterling-v73-test-20261212/exports/Sterling_Remix_V73_TESTE.txt
+
+Execute o TXT completo Sterling_Remix_V73_TESTE.txt na sessão atual. Se a fonte continuar apontando para V72/V68 ou outro arquivo antigo, o próximo lobby carregará o código antigo e não terá esta correção. A fila temporária de continuação do Auto Spin continua compartilhada com Autoexec; não exige mudar a preferência geral do toggle Autoexec.
+
+Preservado
+- Até dez giros normais por lote, múltiplos alvos, parada ao obter um deles e rollback/rejoin existentes.
+- Layout V72: pesquisa/seletor visíveis enquanto desligado, rolagem e status compacto.
+- Auto Receive/Heartbeat, otimizações, Auto Shift, TSH, Auto Corner e Score Effect Changer.
+- Serviço global de configurações, fila e fonte/preferências do Autoexec.
+
+A única alteração funcional está no Auto Spin. Outros 64 módulos de produção estão idênticos à V72. O relatório recebeu só a identificação/caminho V73:
+UI Settings > Menu > Performance report > Save
+FalseHub/performance_V73.json
+
+Validação
+130 arquivos compilados, 48 verificações do loader e 10.494 checks públicos passaram. Os novos testes incluem 78 de continuação/checkpoint e 52 com a hub, configuração, fila e encerramento reais do projeto, em perfis Windows/Android. Cobrem o toggle desligado com alvos mantidos, vários rejoins, catálogo atrasado, alvo, parada manual, falhas e preservação de outras opções.
+
+A simulação não executa um rejoin real no Roblox. Ainda é necessário confirmar o ciclo na sua partida. O checkpoint válido da V73 é criado antes de um rejoin automático; uma sessão comum salva desligada não é ativada por padrão. Nenhum relatório do executor é enviado automaticamente.
