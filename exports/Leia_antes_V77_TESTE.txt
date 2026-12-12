@@ -1,0 +1,25 @@
+STERLING REMIX V77 TESTE — AUTO CORNER
+
+ENTREGA SEPARADA
+Execute o arquivo Sterling_Remix_V77_TESTE.txt completo no executor. Main e loader normal continuam na V76. Nenhuma configuração de Autoexec é alterada automaticamente.
+
+MUDANÇAS
+O Auto Corner do TSH usa a gravidade medida nos seus testes e um modelo que considera carga, tilt corporal, contato, altura e distância até a rede. Escolhe o tilt da cortada no intervalo nativo e mantém LookVector horizontal. Não gira câmera/personagem e não modifica Shift.
+O canto continua sendo escolhido pela câmera. Há uma margem padrão de 3 studs para dentro das linhas; ajuste Corner margin (studs) no card do Auto Corner, de 1 a 6.
+O cálculo de voo ficou mais leve. Redirect/Sanju não sobrescrevem o plano final do Corner. Se não houver uma previsão segura e próxima do canto, ou a situação estiver fora do domínio medido, a batida original é preservada. Outros estilos conservam o modelo anterior.
+
+PRESERVADO
+Auto Rec, Auto Shift, TSH Bar Lock/carregamento/visual, Auto Spin Lucky/timeout/rejoin, Score Effect, configurações e Autoexec mantêm seu código da V76. Não houve publicação no loader.
+
+VERIFICAÇÃO E LIMITES
+139 arquivos compilados, 48 checks de loader e 14.661 verificações públicas passaram. Inclui comparação do voo com integração independente, rede, dois times, 15/30/60/144/240 FPS, PC/Android/iOS/Windows com toque, desativação/unload, campos do pacote e ordem dos hooks Redirect/Sanju. Mais 459 comparações numéricas com dados privados passaram.
+Isso é verificação local com engine/rede simuladas. Ainda precisa de playtest real. A coleta não registrou impactos reais no chão; não há precisão de 95% ou 100% medida.
+O modelo TSH foi ajustado com potência normal >=95%, gravidade base 17 e contatos controlados. Carga especial intermediária usa interpolação de velocidade. Levantamentos em movimento, mira independente do corpo e condições fora da coleta não têm validação em partida.
+
+PARA TESTAR
+Ative Auto Corner, use TSH com carga cheia e alterne os dois cantos pela câmera. Comece com margem 3. Confira se a bola fica dentro, passa pela rede e se a direção melhora com os tilts. O TXT é a hub inteira.
+Se precisar registrar o comportamento: UI Settings > Menu > Performance report > Save. Arquivo FalseHub/performance_V77.json. Não é enviado automaticamente.
+
+AUTOEXEC (SOMENTE SE QUISER CONTINUAR TESTANDO A V77 APÓS REJOIN)
+Em Configs > Autoexec > Script source, coloque APENAS a URL abaixo, sem loadstring, sem aspas e sem parênteses. Isso vale para o próximo rejoin; execute o TXT completo para usar a V77 agora.
+https://raw.githubusercontent.com/jessekkjdda/sterling-remix/exports/sterling-v77-test-20261212/exports/Sterling_Remix_V77_TESTE.txt
