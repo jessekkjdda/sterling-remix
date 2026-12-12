@@ -1,0 +1,30 @@
+STERLING REMIX V76 TESTE — 12/12/2026
+
+AUTO SPIN: SOMENTE LUCKY SPINS
+A V75 usava giros regulares. Nesta versão, o Auto Spin lê LuckySpins e solicita Roll(true), conforme o contrato nativo do jogo. Não tenta gastar regular se Lucky acabar. Continua limitado a dez por lote, com o mesmo seletor de vários estilos e timeout de 30 a 150 segundos da V75.
+
+PARADA AO GANHAR UM ALVO
+O ciclo fica bloqueado durante a chamada e o processamento do resultado. Confere o ID FINAL retornado pelo servidor contra os alvos selecionados no pedido e os atuais. Nomes que aparecem no meio da animação não contam como prêmio.
+
+Ao confirmar um alvo, desliga a automação e o toggle antes de salvar. Limpa pendência, contagem regressiva e continuação; não solicita outro giro. Também verifica os estilos do jogo antes de cada pedido, durante o timeout e antes/depois do RPC de rollback. Se o alvo chegar no décimo giro, não inicia o rollback. Resultado malformado/ambíguo ou ID desconhecido interrompe o ciclo sem outro giro/rollback.
+
+O QUE FOI VERIFICADO
+136 arquivos compilados, 48 checks de loader e 11.337 verificações públicas passaram. Os 497 novos checks incluem alvo em cada posição 1–10, dois alvos possíveis, timeout ligado/desligado, perfil ainda atrasado em relação à resposta, falsos alvos na animação, reentrância, falha ao salvar, alvo tardio e migração. O fluxo da hub em Windows/Android/iOS/Windows com toque verifica separadamente os saldos Lucky e regular.
+
+Isso comprova os caminhos testados, com engine/rede/arquivos simulados. Não é uma garantia absoluta diante de queda do executor, falha de servidor/salvamento ou código de outra versão. Uma chamada já enviada ao servidor não pode ser desfeita. Playtest real continua necessário; em dados ambíguos a preferência é parar.
+
+ATUALIZE A FONTE DO AUTOEXEC
+Execute o TXT completo Sterling_Remix_V76_TESTE.txt. Para que após o rejoin continue usando Lucky e estas proteções, coloque em Configs > Autoexec > Script source:
+https://raw.githubusercontent.com/jessekkjdda/sterling-remix/exports/sterling-v76-test-20261212/exports/Sterling_Remix_V76_TESTE.txt
+
+Se a fonte continuar na V75 ou anterior, o próximo rejoin pode carregar a versão que usa regular. A fonte/preferência do Autoexec não é alterada automaticamente.
+
+ATUALIZAÇÃO DURANTE LOTE ANTIGO
+Os giros antigos já confirmados continuam contando no limite de dez para evitar excedê-lo na troca de versão. Todas as NOVAS chamadas são Lucky. Um giro regular antigo ainda incerto interrompe sem rollback; não compara seu saldo antigo com o saldo Lucky. O novo servidor inicia um lote Lucky novo.
+
+PRESERVADO
+64 dos 66 módulos estão idênticos à V75. Seletor/pesquisa/toque, timeout, Auto Receive V74, Auto Shift, TSH, Auto Corner, Score Effect Changer, configurações e mecanismo de rollback permanecem. Só Auto Spin e identificação do relatório mudam. Main/loader normal continuam na V68.
+
+Relatório opcional: UI Settings > Menu > Performance report > Save
+FalseHub/performance_V76.json
+Não é enviado automaticamente.
