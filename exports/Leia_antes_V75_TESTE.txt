@@ -1,0 +1,31 @@
+STERLING REMIX V75 TESTE — 12/12/2026
+
+AUTO SPIN: TIMEOUT E SELEÇÃO PC/MOBILE
+No mesmo card Main > Auto Spin:
+- Rejoin timeout: habilita a espera antes do rollback/rejoin automático.
+- Timeout (s): de 30 a 150 segundos, padrão 60. O toggle vem desligado.
+
+Exemplo: com timeout ligado em 60, termina o lote de até dez giros, mostra a contagem regressiva e aguarda 60 segundos antes do par original rollback/rejoin. Não gira uma décima primeira vez. A UI continua funcionando. Desligar Auto Spin ou detectar qualquer alvo cancela a espera/rollback. Mudar a duração conta a partir do término do lote; desligar só o timeout libera o lote concluído na próxima verificação. Data Rollback manual conserva sua confirmação e execução originais.
+
+CORREÇÕES
+Pesquisa filtra ao digitar. Perder o foco sem alterar os resultados não recria a linha durante o toque. A lista preserva abertura/rolagem e seleção escondida pela pesquisa. Usa ativação de botão para mouse/toque, com linhas maiores no Android/iOS.
+
+A automação lê a seleção atual da UI sem depender de um callback atrasado. Rótulos com vírgulas permanecem literais. IDs estáveis preservam os alvos quando o jogo muda seus nomes, tanto na sessão quanto na retomada após rejoin. A recuperação aguarda os alvos salvos necessários carregarem e preserva uma escolha atual válida diferente da anterior. Se já possuir um dos alvos, continua parando antes de gastar giros.
+
+RETOMADA APÓS REJOIN
+Execute o TXT completo Sterling_Remix_V75_TESTE.txt. Para que o próximo rejoin carregue esta mesma versão, coloque em Configs > Autoexec > Script source:
+https://raw.githubusercontent.com/jessekkjdda/sterling-remix/exports/sterling-v75-test-20261212/exports/Sterling_Remix_V75_TESTE.txt
+
+A fonte/preferência do Autoexec não foi alterada automaticamente. Fonte antiga pode carregar uma versão sem estas correções. A continuação mantém o mecanismo da V73 para religar Auto Spin após rejoin, mesmo quando o toggle geral é restaurado desligado.
+
+PRESERVADO
+60 dos 66 módulos estão idênticos à V74. Auto Receive V74, Auto Shift, TSH Bar Lock, Auto Corner, Score Effect Changer, catálogo dinâmico, formato de configurações, fila de Autoexec e payload do rollback foram preservados. Ajustes da lista são optativos no componente e ativados somente no seletor do Auto Spin. Main/loader normal continuam na V68.
+
+VALIDAÇÃO
+135 arquivos compilados, 48 verificações de loader e 10.832 checks públicos passaram. Novos 214 checks cobrem timeout 30/60/150, ajuste/cancelamento, alvo tardio, checkpoint, retomada, nomes alterados, várias seleções e o caminho completo da hub com toque/mouse em Windows, Android, iOS e Windows com toque. Regressões anteriores de outras funções também passaram.
+
+Engine, toque, arquivos e rede são simulados nos testes; playtest real no executor continua necessário. A causa da tela preta de carregamento não foi confirmada; o intervalo permite testar a hipótese de rejoin rápido.
+
+Relatório opcional: UI Settings > Menu > Performance report > Save
+FalseHub/performance_V75.json
+Não é enviado automaticamente.
