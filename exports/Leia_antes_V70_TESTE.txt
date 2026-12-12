@@ -1,0 +1,40 @@
+STERLING REMIX V70 TESTE — 12/12/2026
+
+Correção solicitada
+O Auto Receive voltou a verificar no Heartbeat e no RenderStepped, como na V68. Isso vale para Classic e Adaptive e recupera a oportunidade de preparar a ação quando dados novos chegam entre renders.
+
+A única mudança de funcionamento em relação à V69 é restaurar essa conexão do Heartbeat. O relatório recebeu somente a identificação e o nome de arquivo da V70. Os outros 64 módulos de produção estão idênticos aos da V69.
+
+Preservado da V69
+- Antecipação Adaptive baseada em ping, variação de rede e duração do frame; Classic mantém a previsão curta.
+- Cache da geometria, acompanhamento de tags por eventos, filtro conservador de distância e ausência de outra varredura de candidatos durante uma ação pendente.
+- Otimizações de UI, leitura compartilhada de ping, blur mobile e Landing Marker.
+- Set com slider de força e Bump sempre na carga mínima; movimentos manuais mantêm sua carga.
+- Auto Shift, TSH, Auto Corner, Auto Spin e configurações.
+
+As verificações voltam a ocorrer nas duas fases, então o custo do Heartbeat restaurado também volta. O cache e as outras reduções de trabalho continuam. Não foi medido um ganho real de FPS em aparelho.
+
+Como testar
+Execute o conteúdo completo de Sterling_Remix_V70_TESTE.txt. No card Main > Auto Receive, escolha Set/Bump e Receive timing Adaptive/Classic. Não precisa alterar outro ajuste para a correção do Heartbeat funcionar.
+
+Teste principalmente as cortadas rápidas perto da rede que atrasaram na V69. Preparar cedo não concede contato futuro: a batida continua exigindo contato atual ou passagem observada e as validações nativas. Hitbox, duração e cooldown não foram aumentados.
+
+Relatório opcional
+UI Settings > Menu > Performance report > Save
+Arquivo: FalseHub/performance_V70.json
+Registra FPS/ping, modo e contadores locais. Duração do callback não mede GPU nem todo o trabalho nativo assíncrono. O relatório fica no seu executor e não é enviado automaticamente.
+
+Download separado
+O loader normal/main continuam na V68. Esta V70 foi entregue somente em TXT separado.
+Link direto desta versão de teste:
+https://raw.githubusercontent.com/jessekkjdda/sterling-remix/exports/sterling-v70-test-20261212/exports/Sterling_Remix_V70_TESTE.txt
+
+Se o seu Autoexec ainda aponta para o loader normal, um rejoin carrega a V68. Para continuar testando V70 após rejoin, selecione o link do TXT acima em Configs > Autoexec > Script source, ou execute o TXT manualmente na nova sessão.
+
+Validação local
+- 121 arquivos compilados e 48 verificações do loader.
+- 10.141 verificações públicas, incluindo 312 da regressão entre fases com Set/Bump e Classic/Adaptive, de 15 a 240 FPS.
+- 1.820 verificações com o pipeline nativo original de duas places, incluindo 556 da comparação V68/V69/V70.
+- Nenhuma divergência nos testes finais.
+
+O atraso de preparação entre fases foi corrigido nos cenários reproduzidos. Rede/engine são simuladas nesses testes; ainda é necessário validar o resultado em partida. Não é uma garantia de receber toda bola nem de resolver todas as falhas relatadas.
