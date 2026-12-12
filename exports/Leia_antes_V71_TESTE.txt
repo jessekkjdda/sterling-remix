@@ -1,0 +1,34 @@
+STERLING REMIX V71 TESTE — 12/12/2026
+
+Score Effect Changer
+O efeito escolhido na hub agora substitui o efeito equipado no processamento nativo do seu ponto. A versão anterior tocava o equipado e disparava outro HitGround por cima. Esse segundo evento foi removido: agora há um efeito/som/indicador nativo por ponto, com o efeito escolhido.
+
+Ao desligar a troca, o processamento original volta a usar o efeito equipado atual informado pelo jogo. Se Random Effect também estiver ligado, desligue os dois modos para voltar ao equipado. A hub não compra nem equipa esses itens no servidor; a mudança visual é local ao seu cliente.
+
+Outros jogadores, bolas fora, previews e replays mantêm o efeito original. As proteções Anti-Pull/Anti-Emote/Block Slow Motion continuam disponíveis para o efeito escolhido.
+
+Pesquisa e ordem
+Em Visuals > Score Effect > ScoreEffect Changer, use Search effects.
+- Os nomes ficam em ordem alfabética, sem diferenciar maiúsculas/minúsculas.
+- A pesquisa usa texto literal e filtra a lista principal e o pool aleatório.
+- Uma escolha escondida pela pesquisa continua selecionada. O pool aleatório também preserva os itens ocultos.
+- Limpar a pesquisa mostra todos novamente. O texto de pesquisa não é salvo nas configurações.
+
+Base preservada
+Esta V71 inclui o Heartbeat + RenderStepped da V70, os modos Classic/Adaptive e todas as outras otimizações da V70. Auto Receive, Auto Shift, TSH, Auto Corner e Auto Spin não tiveram alterações. A identificação do relatório passou para V71:
+UI Settings > Menu > Performance report > Save
+FalseHub/performance_V71.json
+
+Como executar
+Execute o TXT completo Sterling_Remix_V71_TESTE.txt e selecione o efeito em Visuals > Score Effect. Ligue ScoreEffect Changer e faça um ponto. Depois desligue a troca e confirme o retorno do equipado.
+
+Entrega separada
+O loader normal/main seguem na V68. Link do TXT desta versão:
+https://raw.githubusercontent.com/jessekkjdda/sterling-remix/exports/sterling-v71-test-20261212/exports/Sterling_Remix_V71_TESTE.txt
+
+Se o Autoexec estiver apontando para o loader normal, rejoin carrega V68. Para continuar testando V71 após rejoin, use o link do TXT acima em Configs > Autoexec > Script source, ou execute o TXT manualmente na nova sessão.
+
+Validação
+125 arquivos compilados, 48 checks do loader e 10.232 checks públicos passaram. Os testes específicos incluem 51 checks de comportamento e 40 de interface em Windows/Android/iOS/touch. Mais 32 checks com o HitGround original das duas places confirmaram efeito/som/indicador únicos e restauração.
+
+Os testes usam fronteiras de engine, interface e renderização simuladas. Ainda é necessário confirmar a aparência e o comportamento em partida real. Nenhum relatório do seu executor é enviado automaticamente.
