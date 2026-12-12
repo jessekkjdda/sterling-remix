@@ -67,7 +67,7 @@ return function(runtime)
                 for model,entry in pairs(entries) do
                     local part,box=entry.part,entry.box
                     if part and box then
-                        if part.Parent and box.Parent then box.CFrame=part.CFrame else remove(model) end
+                        if part.Parent and box.Parent then if box.CFrame~=part.CFrame then box.CFrame=part.CFrame end else remove(model) end
                     end
                 end
             end))

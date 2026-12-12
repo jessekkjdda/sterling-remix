@@ -1,4 +1,5 @@
 -- Initializer 598; helpers 1232-1248 and 5643-5651.
+local isMobile=require('../ui/mobile_device')
 return function(runtime)
     return function(context)
         local ui,player,services=context.ui,context.LP,context.S
@@ -7,6 +8,7 @@ return function(runtime)
         local green=runtime.Color3.fromRGB(60,220,90);local red=runtime.Color3.fromRGB(235,60,60);local orange=runtime.Color3.fromRGB(250,180,40)
         local rotation=runtime.CFrame.Angles(0,0,math.rad(90));local offset=runtime.Vector3.new(0,.1,0)
         local enabled=false;local maid=context.Maid.new();local balls={}
+        local interval=isMobile(runtime) and .1 or .05
         local physics,controller,marker,label,lastPart,lastPosition,lastColor,lastText,net
         local lastTime,nextLoad,nextGravity,nextNet=0,0,0,0
         local lastVelocity=runtime.Vector3.zero;local gravity=17
@@ -148,7 +150,7 @@ return function(runtime)
             maid:Give(workspace.ChildAdded:Connect(track))
             maid:Give(workspace.ChildRemoved:Connect(function(ball) balls[ball]=nil end))
             local elapsed=0
-            maid:Give(run.Heartbeat:Connect(function(dt) elapsed+=dt;if elapsed<.05 then return end;elapsed=0;step() end))
+            maid:Give(run.Heartbeat:Connect(function(dt) elapsed+=dt;if elapsed<interval then return end;elapsed=0;step() end))
         end
         local function stop()
             enabled=false;maid:Clean();table.clear(balls);destroyMarker()

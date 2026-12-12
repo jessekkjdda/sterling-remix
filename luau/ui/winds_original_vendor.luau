@@ -1,4 +1,5 @@
 -- Native Winds UI; component declarations and callback bodies retained.
+local createPerformance=require('../core/performance')
 return function(runtime)
  local game=runtime.game;local workspace=runtime.workspace or game:GetService('Workspace')
  local Enum,Font,TweenInfo=runtime.Enum,runtime.Font,runtime.TweenInfo
@@ -6,6 +7,7 @@ return function(runtime)
  local NumberSequence,NumberSequenceKeypoint=runtime.NumberSequence,runtime.NumberSequenceKeypoint
  local UDim,UDim2,Vector2,Vector3,CFrame=runtime.UDim,runtime.UDim2,runtime.Vector2,runtime.Vector3,runtime.CFrame
  local os,typeof,UserSettings,warn=runtime.os,runtime.typeof,runtime.UserSettings,runtime.warn
+ local performance=createPerformance(runtime)
  local private={};local function getgenv() return private end
  local LPH_NO_VIRTUALIZE,convertStringToTable,convertTableToString,optionSkibidi
  local function cloneref(value)
@@ -276,6 +278,7 @@ function AcrylicBlur:render(distance: number)
 	end
 
 	local function update()
+		if self._shown==false or self._quality_visible==false then return end
 		local top_left = positions.top_left
 		local top_right = positions.top_right
 		local bottom_right = positions.bottom_right
@@ -311,6 +314,7 @@ function AcrylicBlur:render(distance: number)
 	Connections['frame_absolute_position'] = ownedConnect(self._frame:GetPropertyChangedSignal('AbsolutePosition'),on_change)
 	Connections['frame_absolute_size'] = ownedConnect(self._frame:GetPropertyChangedSignal('AbsoluteSize'),on_change)
 
+	self._update=on_change
 	task.spawn(update)
 end
 
@@ -335,6 +339,7 @@ function AcrylicBlur:change_visiblity(state: boolean)
     local visible=self._shown~=false and state
     self._root.Transparency=visible and .98 or 1
     if self._effect then self._effect.Enabled=visible end
+    if visible and self._update then self._update() end
 end
 
 local Config = setmetatable({
@@ -908,7 +913,6 @@ function Library:create_ui()
 	Role.Parent = TextHolder
 
 	local RunService = game:GetService("RunService")
-	local Stats = game:GetService("Stats")
 
 	local StatsCapsule = Instance.new("Frame")
 	StatsCapsule.Name = "StatsCapsule"
@@ -942,24 +946,16 @@ function Library:create_ui()
 	StatsLabel.TextColor3 = Color3.fromRGB(230, 230, 235)
 	StatsLabel.Parent = StatsCapsule
 
-	local fps = 0
-	local frames = 0
-	local lastTick = os.clock()
-
-	ownedConnect(RunService.RenderStepped,function()
-		frames += 1
+	ownedConnect(RunService.RenderStepped,function(delta)
+		performance.frame(delta)
 		local now = os.clock()
-		if now - lastTick >= 1 then
-			fps = frames
-			frames = 0
-			lastTick = now
+
+		if now-(self._statsUpdated or -math.huge)>=.5 and self._ui_open~=false and Winds.Enabled~=false then
+			self._statsUpdated=now
+			local ping,_,available=performance.network()
+			local caption=string.format("FPS: %d  |  Ping: %s",performance.fps,available and (math.floor(ping*1000)..' ms') or '?')
+			if StatsLabel.Text~=caption then StatsLabel.Text=caption end
 		end
-
-		local ping = math.floor(
-			Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
-		)
-
-		StatsLabel.Text = string.format("FPS: %d  |  Ping: %d ms", fps, ping)
 	end)
 
 	local UIScale = Instance.new('UIScale')
@@ -2779,6 +2775,17 @@ end
 				function DropdownManager:update(option: string)
 
 					if settings.multi_dropdown then
+						if settings.touch_safe then
+							local entries = Library._config._flags[settings.flag]
+							if type(entries) ~= 'table' then entries = {} end
+							CurrentOption.Text = table.concat(entries, ', ')
+							for _, object in Options:GetChildren() do
+								if object.Name == 'Option' then
+									object.TextTransparency = table.find(entries, object.Text) and 0.2 or 0.6
+								end
+							end
+							Library._config._flags[settings.flag] = entries
+						else
 
 						if not Library._config._flags[settings.flag] then
 							Library._config._flags[settings.flag] = {};
@@ -2856,6 +2863,7 @@ end
 						CurrentOption.Text = table.concat(selected, ", ");
 
 						Library._config._flags[settings.flag] = convertStringToTable(CurrentOption.Text);
+						end
 					else
 
 						CurrentOption.Text = (typeof(option) == "string" and option) or option.Name
@@ -2939,7 +2947,7 @@ end
 					for index, value in settings.options do
 						local Option = Instance.new('TextButton')
 						Option.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-						Option.Active = false
+						Option.Active = settings.touch_safe == true
 						Option.TextTransparency = 0.6000000238418579
 						Option.AnchorPoint = Vector2.new(0, 0.5)
 						Option.TextSize = 10
@@ -2966,7 +2974,7 @@ end
 						}
 						UIGradient.Parent = Option
 
-						ownedConnect(Option.MouseButton1Click,function()
+						ownedConnect(settings.touch_safe and Option.Activated or Option.MouseButton1Click,function()
 							if not Library._config._flags[settings.flag] then
 								Library._config._flags[settings.flag] = {};
 							end;
@@ -3004,7 +3012,7 @@ end
 					DropdownManager:update(settings.options[1])
 				end
 
-				ownedConnect(Dropdown.MouseButton1Click,function()
+				ownedConnect(settings.touch_safe and Dropdown.Activated or Dropdown.MouseButton1Click,function()
 					DropdownManager:unfold_settings()
 				end)
 

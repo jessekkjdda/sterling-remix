@@ -1,0 +1,157 @@
+{
+  "version": "V71_TESTE",
+  "passed": true,
+  "bundle_sha256": "9b01de33e8645be3f3f8278ea0d823334ba18612f1d32039c6be5fdc2f6919ba",
+  "behavior": [
+    "Replace the native own in-bounds HitGround payload before its visual/audio branch; do not synthesize another remote/indicator.",
+    "Restore the prior native renderer on disable/unload. Preserve other players, out-of-bounds, replay and preview rendering.",
+    "Search both effect lists literally, case-insensitively; sort/deduplicate locally and preserve hidden single/multiple selections.",
+    "Random pool accepts both array and native dictionary selections. The temporary search does not enter saved configs.",
+    "V70 receive/Heartbeat and all other optimization modules are byte-identical. UI settings only relabels report version/path."
+  ],
+  "changed_modules": [
+    "luau/features/scoreeffect.luau",
+    "luau/features/uisettings.luau",
+    "luau/ui/winds_control_layout.luau"
+  ],
+  "unchanged_modules": 63,
+  "compiled_files": 125,
+  "loader_checks": 48,
+  "public_feature_checks": 10232,
+  "score_behavior_checks": 51,
+  "score_native_ui_checks": 40,
+  "score_original_native_checks": 32,
+  "original_native_places": 2,
+  "public_suites": [
+    {
+      "name": "test_scoreeffect_v71",
+      "checks": 51,
+      "mismatches": 0
+    },
+    {
+      "name": "test_scoreeffect_ui_v71",
+      "checks": 40,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_heartbeat_v70",
+      "checks": 312,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_adaptive_v69",
+      "checks": 488,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_broadphase_v69",
+      "checks": 395,
+      "mismatches": 0
+    },
+    {
+      "name": "test_performance_v69",
+      "checks": 17,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_ui_v69",
+      "checks": 42,
+      "mismatches": 0
+    },
+    {
+      "name": "test_auto_spin_v68",
+      "checks": 47,
+      "mismatches": 0
+    },
+    {
+      "name": "test_style_catalog_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_queue_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_ui_v68",
+      "checks": 40,
+      "mismatches": 0
+    },
+    {
+      "name": "test_data_rollback_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_turn_v67",
+      "checks": 67,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_modes_v67",
+      "checks": 49,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_ui_v67",
+      "checks": 32,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_visual_v64",
+      "checks": 5695,
+      "mismatches": 0
+    },
+    {
+      "name": "test_original_shift_v66",
+      "checks": 77,
+      "mismatches": 0
+    },
+    {
+      "name": "test_shift_indicator_v66",
+      "checks": 52,
+      "mismatches": 0
+    },
+    {
+      "name": "test_autoreceive_v60",
+      "checks": 131,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_motion_v60",
+      "checks": 456,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_geometry_v57",
+      "checks": 18,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_power_ui_v60",
+      "checks": 68,
+      "mismatches": 0
+    },
+    {
+      "name": "test_ui_clicks_v57",
+      "checks": 2080,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_loss_v59",
+      "checks": 45,
+      "mismatches": 0
+    }
+  ],
+  "mismatches": 0,
+  "main_loader_updated": false,
+  "live_roblox_execution": false,
+  "limitations": [
+    "Engine, GUI input and rendering/audio boundaries are simulated; no live Roblox/executor playtest.",
+    "Replacement is local to the client; it does not equip/purchase an item on the server or change what other players see.",
+    "Random Effect is independently enabled; both changer modes must be off to resume equipped effects.",
+    "Replays and previews intentionally keep their original native payload. Unavailable native handler retries once per second until disabled/ready.",
+    "No private native bodies, hashes, places or user logs are uploaded."
+  ]
+}

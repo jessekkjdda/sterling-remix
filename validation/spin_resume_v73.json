@@ -1,0 +1,169 @@
+{
+  "version": "V73_TESTE",
+  "passed": true,
+  "bundle_sha256": "abc5d36cfc66a0e9ce956ffc010ea1d325f73587a01bd1f5db5aff2ed8d30879",
+  "problem": "The retained target selection could coexist with a saved-off toggle after rejoin. The prior checkpoint was only consumed by start(), so it could not re-enable the feature. Post-Teleport bookkeeping could also be skipped by immediate unload.",
+  "behavior": [
+    "Write a user/place-bound handoff with stable target IDs before rollback/Teleport can unload the client.",
+    "After normal hub/config startup, a valid handoff re-enables only Auto Spin. Existing target selections take precedence; missing selection can recover from IDs.",
+    "Wait for late style catalog entries; consume handoff in the new batch. Manual stop, found targets and failed rejoin clear continuation.",
+    "Reject old/invalid, uncertain, wrong-user/place and same-server handoffs. Preserve ten-spin regular batches and the existing rollback/queue mechanisms.",
+    "Other 64 production modules, global config/Autoexec source and queue, V72 UI, Auto Receive/Heartbeat, Score Effect Changer are byte-identical. UI Settings only relabels version/report path."
+  ],
+  "changed_modules": [
+    "luau/features/uisettings.luau",
+    "luau/features/data_auto_spin.luau"
+  ],
+  "unchanged_modules": 64,
+  "compiled_files": 130,
+  "loader_checks": 48,
+  "public_feature_checks": 10494,
+  "new_checkpoint_checks": 78,
+  "new_actual_config_ui_checks": 52,
+  "suites": [
+    {
+      "name": "test_spin_resume_v73",
+      "checks": 78,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_resume_ui_v73",
+      "checks": 52,
+      "mismatches": 0
+    },
+    {
+      "name": "test_data_layout_v72",
+      "checks": 132,
+      "mismatches": 0
+    },
+    {
+      "name": "test_scoreeffect_v71",
+      "checks": 51,
+      "mismatches": 0
+    },
+    {
+      "name": "test_scoreeffect_ui_v71",
+      "checks": 40,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_heartbeat_v70",
+      "checks": 312,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_adaptive_v69",
+      "checks": 488,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_broadphase_v69",
+      "checks": 395,
+      "mismatches": 0
+    },
+    {
+      "name": "test_performance_v69",
+      "checks": 17,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_ui_v69",
+      "checks": 42,
+      "mismatches": 0
+    },
+    {
+      "name": "test_auto_spin_v68",
+      "checks": 47,
+      "mismatches": 0
+    },
+    {
+      "name": "test_style_catalog_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_queue_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_ui_v68",
+      "checks": 40,
+      "mismatches": 0
+    },
+    {
+      "name": "test_data_rollback_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_turn_v67",
+      "checks": 67,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_modes_v67",
+      "checks": 49,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_ui_v67",
+      "checks": 32,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_visual_v64",
+      "checks": 5695,
+      "mismatches": 0
+    },
+    {
+      "name": "test_original_shift_v66",
+      "checks": 77,
+      "mismatches": 0
+    },
+    {
+      "name": "test_shift_indicator_v66",
+      "checks": 52,
+      "mismatches": 0
+    },
+    {
+      "name": "test_autoreceive_v60",
+      "checks": 131,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_motion_v60",
+      "checks": 456,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_geometry_v57",
+      "checks": 18,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_power_ui_v60",
+      "checks": 68,
+      "mismatches": 0
+    },
+    {
+      "name": "test_ui_clicks_v57",
+      "checks": 2080,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_loss_v59",
+      "checks": 45,
+      "mismatches": 0
+    }
+  ],
+  "mismatches": 0,
+  "main_loader_updated": false,
+  "live_roblox_execution": false,
+  "limitations": [
+    "Engine/files/RPC/Teleport are mocked. No real game rejoin was executed.",
+    "The queue source is intentionally unchanged. It must load V73 on the next lobby for this correction to be present.",
+    "Recovery requires a valid pre-rejoin checkpoint; it does not enable ordinary saved-off sessions or revive stopped/found/uncertain runs.",
+    "An unavailable catalog times out rather than spending on unknown targets. Handoff expires after one hour."
+  ]
+}

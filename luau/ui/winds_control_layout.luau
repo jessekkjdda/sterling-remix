@@ -11,12 +11,12 @@ local names={
  autoapplyjersey='Auto Apply Jersey',akarianimation='Akari Dash Animation',
  notif_master='Show Notifications',attributesenable='Attributes',copyavatarenable='Copy Avatar',
 }
-local function children(parent,ids)
- for _,id in ipairs(ids) do layout.Parents[id]={id=parent,name=names[parent]} end
+local function children(parent,ids,editableWhenOff)
+ for _,id in ipairs(ids) do layout.Parents[id]={id=parent,name=names[parent],editableWhenOff=editableWhenOff} end
 end
 children('hitboxenable',{'hitboxsize','hitboxcolor'})
-children('autoreceive',{'autoreceivepower','autoreceivemove','autoreceiveturn'})
-children('dataautospin',{'dataautosearch','dataautotargets'})
+children('autoreceive',{'autoreceivepower','autoreceivemove','autoreceiveturn','autoreceivetiming'})
+children('dataautospin',{'dataautosearch','dataautotargets','dataautostatus','dataautotimeout','dataautotimeoutseconds'},true)
 children('autocorner',{'autocornerreach'})
 children('autocounter',{'autocountermove','autocounternetrange','autocounterlateral','autocounterdelay','autocounterjump'})
 children('kisukidive',{'kisukicharge','kisukiaim'})
@@ -26,7 +26,7 @@ children('ballesp',{'ballespcolor'})
 children('customprotect',{'customprotectname'})
 children('visuallevel',{'visuallevelvalue'})
 children('visualstreak',{'visualstreakvalue'})
-children('scoreeffect',{'effectselect'})
+children('scoreeffect',{'effectsearch','effectselect'})
 children('randomeffect',{'randomeffectpool'})
 children('supernovastick',{'supernovastickduration'})
 children('blockslowmo',{'slowmoduration','slowmodebug'})
@@ -52,6 +52,9 @@ layout.Buttons['Visuals/Visual Level']={['Apply Visual Level']='visuallevel',['A
 layout.Buttons['Character/Copy Avatar']={['Copy Avatar']='copyavatarenable',['Restore Original Avatar']='copyavatarenable'}
 function layout.owner(group,method,options)
  local id=options.id
+ if method=='CreateButton' and group.Tab.Name=='Main' and group.Name=='Data' and options.name=='Data Rollback' then
+  return {id='utility:Data Rollback',name='Data Rollback',utility=true,compactHeader=true,cleanActions=true}
+ end
  if method=='CreateKeybind' and layout.Keybinds[id] then return layout.Keybinds[id] end
  if layout.Parents[id] then return layout.Parents[id] end
  if type(id)=='string' and id:sub(1,6)=='notif_' and id~='notif_master' then return {id='notif_master',name=names.notif_master} end
@@ -62,7 +65,7 @@ function layout.owner(group,method,options)
  end
  if group.Tab.Name=='Configs' and group.Name=='Lag Switch' then return {id='lagswitch',name='Lag Switch'} end
  if group.Tab.Name=='Configs' and group.Name=='Autoexec' then return {id='Autoexec',name='Autoexec',editableWhenOff=true} end
- if method=='CreateToggle' then return {id=id or options.name,name=options.name} end
+ if method=='CreateToggle' then return {id=id or options.name,name=options.name,editableWhenOff=id=='dataautospin'} end
  return {id='utility:'..group.Name,name=group.Name,utility=true}
 end
 return layout

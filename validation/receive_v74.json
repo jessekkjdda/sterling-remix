@@ -1,0 +1,41 @@
+{
+  "version": "V74_TESTE",
+  "passed": true,
+  "baseline": "V73_TESTE",
+  "public_checks": 10590,
+  "compiled": 132,
+  "loader_checks": 48,
+  "private_native_checks": {
+    "native_v60": 64,
+    "edges_v60": 744,
+    "modes_turn_v67": 120,
+    "adaptive_v69": 336,
+    "heartbeat_v70": 556,
+    "high_ball_v74": 128,
+    "variations_v74": 3840
+  },
+  "private_native_checks_total": 5788,
+  "new_native_variation_worlds": 480,
+  "modules_changed": [
+    "luau/features/autoreceive.luau",
+    "luau/features/receive_forecast.luau",
+    "luau/features/receive_native.luau",
+    "luau/features/uisettings.luau"
+  ],
+  "modules_identical": 62,
+  "bundle_sha256": "2deeab184fbcfa39e00fd4100221e3d0f2e1c95056ee5d5c460a8c0cac305a42",
+  "normal_loader_sha256": "f175925dee874c371d1dc2ec3c5427f1233c0d283acae46b57f1925a32bfc0d6",
+  "loader_identical_to_v73": true,
+  "live_roblox_execution": false,
+  "network_and_engine": "simulated boundaries; native action bodies used privately",
+  "main_updated": false,
+  "fixes": [
+    "Adaptive searches for later native-eligible contact inside the same geometric contact interval, including enlarged current overlap with invalid center range",
+    "Owned active receives reuse the original native collision-step closure at Heartbeat/RenderStepped; original outer action cleanup and cooldown remain"
+  ],
+  "limits": [
+    "Standard Luau debug.info is needed for safe callback capture; unavailable or incompatible contracts retain original native polling",
+    "Native duration, debounce, range, side, attribution and actual/observed contact requirements remain",
+    "Predictions can still be invalidated by trajectory/player/network changes; no guarantee against latency or FPS loss"
+  ]
+}

@@ -1,5 +1,5 @@
 local hub=(function()
--- sterling remix V68 TESTE | Searchable multiple style targets, bounded regular spins and rollback/rejoin continuation. Live validation pending.
+-- sterling remix V76 TESTE | Lucky-only Auto Spin and serialized final-result stop guards. Separate experimental download.
 local modules,cache,loading={},{},{}
 local function requireBundled(name)
  if cache[name]~=nil then return cache[name] end
@@ -956,6 +956,64 @@ end
 
 end
 
+-- Module: core/performance
+modules["core/performance"]=function(__bundleRequire)
+-- Shared, bounded sampling. Network statistics are read at most twice per second.
+local shared=setmetatable({},{__mode='k'})
+return function(runtime)
+    local key=runtime.game
+    if shared[key] then return shared[key] end
+    local api={fps=0,frameTime=1/60,rtt=0,jitter=0,networkValid=false,networkSource='unavailable'}
+    local frames,lastFrame,nextNetwork=0,runtime.os.clock(),0
+    local stats,player
+    local function finite(value) return type(value)=='number' and value==value and math.abs(value)<math.huge end
+    function api.frame(delta)
+        frames+=1
+        if finite(delta) and delta>0 and delta<1 then api.frameTime=api.frameTime*.8+delta*.2 end
+        local now=runtime.os.clock();local elapsed=now-lastFrame
+        if elapsed>=.5 then api.fps=math.floor(frames/elapsed+.5);frames=0;lastFrame=now end
+    end
+    function api.network()
+        local now=runtime.os.clock()
+        if now<nextNetwork then return api.rtt,api.jitter,api.networkValid end
+        nextNetwork=now+.5
+        local ok,value=pcall(function()
+            stats=stats or runtime.game:GetService('Stats')
+            return stats.Network.ServerStatsItem['Data Ping']:GetValue()/1000
+        end)
+        local source='Data Ping'
+        if not ok or not finite(value) or value<0 or value>5 then
+            ok,value=pcall(function()
+                player=player or runtime.game:GetService('Players').LocalPlayer
+                return player:GetNetworkPing()*2
+            end)
+            source='GetNetworkPing estimate'
+        end
+        if ok and finite(value) and value>=0 and value<=5 then
+            if api.networkValid then api.jitter=api.jitter*.75+math.abs(value-api.rtt)*.25 end
+            api.rtt=value;api.networkValid=true;api.networkSource=source
+        end
+        return api.rtt,api.jitter,api.networkValid
+    end
+    function api.lead(delta,duration)
+        local rtt,jitter,valid=api.network()
+        local step=finite(delta) and delta>0 and math.clamp(delta,1/240,.1) or api.frameTime
+        duration=finite(duration) and duration>0 and duration or .3
+        -- Budget observed-state age plus delivery and a frame margin. This is not
+        -- a promise of exact one-way latency, and never lengthens the native action.
+        local maximum=math.max(.01,math.min(.25,duration*.65,duration-math.max(.05,step)))
+        return math.min(maximum,math.max(.04,(valid and rtt or 0)+2*jitter+step*1.5+.02))
+    end
+    function api.snapshot()
+        api.network()
+        return {fps=api.fps,frame_ms=api.frameTime*1000,ping_ms=api.rtt*1000,jitter_ms=api.jitter*1000,
+            network_available=api.networkValid,network_source=api.networkSource}
+    end
+    shared[key]=api;return api
+end
+
+end
+
 -- Module: core/roster
 modules["core/roster"]=function(__bundleRequire)
 -- core/roster: initializer 576; list/cache helpers 1131-1136.
@@ -1256,6 +1314,8 @@ return function(runtime)
             local control = self.panel:CreateDropdown({id = id, name = config.text or id, description = config.tip,
                 options = config.values or {}, value = config.default, Multi = config.multi == true,
                 PreserveSelection = config.preserveSelection == true,
+                TouchSafe = config.touchSafe == true, StableOptions = config.stableOptions == true,
+                MaxOptions = config.maxOptions, RowHeight = config.rowHeight, Scrollbar = config.scrollbar,
                 placeholder = config.placeholder, callback = changed(option, config)})
             bind(option, config, control, true)
             function option:SetValues(values) control:SetOptions(values) end
@@ -1264,7 +1324,7 @@ return function(runtime)
         function Group:AddInput(id, config)
             local option = state(id, config, config.default or '')
             local control = self.panel:CreateInput({id = id, name = config.text or id, description = config.tip,
-                value = option.Value, placeholder = config.placeholder or '', callback = changed(option, config)})
+                value = option.Value, placeholder = config.placeholder or '', Height = config.height, callback = changed(option, config)})
             bind(option, config, control, true)
             return save(api.options, id, config, option)
         end
@@ -1292,8 +1352,9 @@ return function(runtime)
             return self.panel:CreateButton({name = config.label or config.text or 'Run',
                 text = config.text or 'Run', description = config.tip, callback = config.callback})
         end
-        function Group:AddLabel(text)
-            return self.panel:CreateText({name = text})
+        function Group:AddLabel(text, config)
+            config = config or {}
+            return self.panel:CreateText({id = config.id, name = text, compact = config.compact})
         end
         return api
     end
@@ -1927,13 +1988,17 @@ end
 modules["features/autoreceive"]=function(__bundleRequire)
 -- Predictive preparation and continuous contacts through the selected native receive action.
 local createNative=__bundleRequire("features/receive_native")
+local createPerformance=__bundleRequire("core/performance")
 return function(runtime)
     return function(context)
         local services,ui,player=context.S,context.ui,context.LP
         local storage,run,collection=services.ReplicatedStorage,services.RunService,services.CollectionService
         local native=createNative(runtime)(context)
+        local performance=createPerformance(runtime)
         local enabled,stepping,warned,generation=false,false,false,0
         local entries,hits={},{};local serial=0;local hitConnection
+        local tracked,balls,seen={},{},{};local tagSignals=false
+        local metrics={steps=0,cpu_total=0,cpu_max=0,own_touch_ack=0}
         local power=1;local active
         local maid=context.Maid.new()
         ui.registerNotify('autoreceive','Auto Receive')
@@ -1946,10 +2011,13 @@ return function(runtime)
                 and state~=runtime.Enum.HumanoidStateType.Jumping and state~=runtime.Enum.HumanoidStateType.Freefall
         end
         local function collect()
-            local balls,seen={},{}
+            table.clear(balls);table.clear(seen)
             -- The native controller tags a ball before parenting/naming it. Sampling its
             -- live collection also catches spawns renamed after Workspace.ChildAdded.
-            for _,ball in ipairs(collection:GetTagged('Ball')) do
+            if not tagSignals then
+                table.clear(tracked);for _,ball in ipairs(collection:GetTagged('Ball')) do tracked[ball]=true end
+            end
+            for ball in pairs(tracked) do
                 if ball:IsA('Model') and ball.Parent and ball.Name:match('^CLIENT_BALL_%d+$') then
                     balls[#balls+1]=ball;seen[ball]=true
                     if not entries[ball] then entries[ball]={handled=false,id=ball:GetAttribute('ServerId'),revision=0} end
@@ -1958,6 +2026,7 @@ return function(runtime)
             for ball,entry in pairs(entries) do
                 if not seen[ball] then
                     if entry.id~=nil then hits[entry.id]=nil end
+                    native.releaseBall(ball)
                     entries[ball]=nil
                 end
             end
@@ -1971,6 +2040,13 @@ return function(runtime)
                 local team=storage:GetAttribute('LastHitTeam')
                 local hitter=storage:GetAttribute('LastHitter')
                 local timestamp=storage:GetAttribute('LastHitTimestamp')
+                -- A per-ball server touch can arrive before the replicated global
+                -- attributes. Trust that identified touch only while the observed
+                -- global timestamp is still unchanged; a newer rally invalidates it.
+                if event and event.pending and type(event.team)=='string' and event.team~='' and event.hitter
+                    and timestamp==event.observedStamp and (team~=event.team or hitter~=event.hitter) then
+                    return event.team,event.serial,event.hitter
+                end
                 if type(team)=='string' and team~='' then
                     local actor=type(hitter)=='string' and services.Players:FindFirstChild(hitter) or nil
                     -- Attribute replication is not atomic. Wait if the hitter and team
@@ -2029,7 +2105,7 @@ return function(runtime)
                     native.invalidate(ball)
                     if name==player.Name then
                         entry.handled=true
-                        if active and active.ball==ball then active.confirmed=true end
+                        if active and active.ball==ball then active.confirmed=true;metrics.own_touch_ack+=1 end
                     end
                 end
             end
@@ -2058,20 +2134,12 @@ return function(runtime)
             local balls=collect();if #balls==0 then cancelActive();return end
             if not enabled or cycle~=generation then return end
             for _,ball in ipairs(balls) do refresh(ball,#balls) end
-            local contacts,forecasts=native.candidates(character,balls,delta)
-            if not contacts or not enabled or cycle~=generation then return end
-            local inside={};for _,ball in ipairs(contacts) do inside[ball]=true end
-            local blocked=false
-            for _,ball in ipairs(balls) do
-                local entry=entries[ball]
-                if not inside[ball] then entry.handled=false
-                elseif entry.team==nil or entry.team==team.Name or entry.hitter==player.Name then
-                    blocked=true
-                end
-            end
+            -- An owned action already samples its native hitbox. Do not run a
+            -- second full candidate/trajectory pass while that action is pending.
             if active then
                 stopEmotes(active)
                 local entry=entries[active.ball]
+                native.poll(active)
                 if active.context and active.context.IsHit and not active.observedHit then
                     active.observedHit=true
                     if entry and entry.revision==active.revision then entry.handled=true end
@@ -2082,22 +2150,42 @@ return function(runtime)
                     active=nil
                 else return end
             end
-            if blocked or not native.ready(character) or not enabled or cycle~=generation then return end
-            local target
+            if not native.ready(character) or not enabled or cycle~=generation then return end
+            local opponent=false
+            for _,ball in ipairs(balls) do local entry=entries[ball];if entry.team and entry.team~=team.Name and entry.hitter~=player.Name then opponent=true;break end end
+            if not opponent then return end
+            local contacts,forecasts=native.candidates(character,balls,delta)
+            if not contacts or not enabled or cycle~=generation then return end
+            local inside={};for _,ball in ipairs(contacts) do inside[ball]=true end
+            local blocked=false
+            for _,ball in ipairs(balls) do
+                local entry=entries[ball]
+                if not inside[ball] then entry.handled=false
+                elseif entry.team==nil or entry.team==team.Name or entry.hitter==player.Name then blocked=true end
+            end
+            if blocked then return end
+            local target,preparation,canPrepare
             for _,ball in ipairs(contacts) do
                 local entry=entries[ball]
                 if entry and not entry.handled and entry.team and entry.team~=team.Name
-                    and entry.hitter~=player.Name and native.canInteract(ball) then target=ball;break end
+                    and entry.hitter~=player.Name and native.canInteract(ball) then target=ball;canPrepare=true;break end
             end
             if not target then
                 for _,candidate in ipairs(forecasts or {}) do
                     local entry=entries[candidate.ball]
-                    if entry and entry.team and entry.team~=team.Name and entry.hitter~=player.Name
-                        and native.canInteract(candidate.ball) then target=candidate.ball;break end
+                    if entry and not entry.handled and entry.team and entry.team~=team.Name and entry.hitter~=player.Name then
+                        local allowed
+                        if native.timingMode~='Classic' and candidate.position then allowed=native.canInteractAt(candidate.ball,candidate.position)
+                        else allowed=native.canInteract(candidate.ball) end
+                        if allowed then target=candidate.ball;preparation=candidate;canPrepare=true;break end
+                    end
                 end
             end
             local entry=target and entries[target]
-            if not entry or entry.handled or not native.canInteract(target) then return end
+            if not entry or entry.handled then return end
+            -- Future position is considered only for opening the receive. The
+            -- native collision wrapper still requires real current/observed contact.
+            if not canPrepare then return end
             local function eligible()
                 if not enabled or cycle~=generation or player.Character~=character or not player.Team
                     or not grounded(character) or storage:GetAttribute('IsBallInPlay')==false
@@ -2108,27 +2196,47 @@ return function(runtime)
             end
             local ticket=native.begin(character,target,power,eligible)
             if ticket then
-                ticket.revision=entry.revision;active=ticket
+                ticket.revision=entry.revision;ticket.predicted_time=preparation and preparation.time;active=ticket
+                metrics.last_requested_lead_ms=preparation and preparation.time*1000 or 0
                 if ticket.context and ticket.context.IsHit then entry.handled=true;ticket.observedHit=true end
                 stopEmotes(ticket)
             elseif not warned then warned=true;notify('Auto Receive: native '..native.move..' action is not ready') end
         end
         local function step(delta)
             if not enabled or stepping then return end
-            stepping=true;local ok,message=pcall(frame,delta);stepping=false
+            local began=runtime.os.clock();stepping=true;local ok,message=pcall(frame,delta);stepping=false
+            local elapsed=math.max(0,runtime.os.clock()-began);metrics.steps+=1;metrics.cpu_total+=elapsed;metrics.cpu_max=math.max(metrics.cpu_max,elapsed)
             if not ok and not warned and enabled then warned=true;notify('Auto Receive: '..tostring(message)) end
         end
         local function reset() generation+=1;cancelActive();table.clear(entries);table.clear(hits);native.close() end
         local function stop()
-            enabled=false;generation+=1;maid:Clean();hitConnection=nil;reset()
+            enabled=false;generation+=1;maid:Clean();hitConnection=nil;tagSignals=false;table.clear(tracked);table.clear(balls);reset()
         end
         local function start()
             if enabled then return end
             enabled=true;generation+=1;warned=false
             bindHits()
             maid:Give(player.CharacterAdded:Connect(reset))
+            if type(collection.GetInstanceAddedSignal)=='function' and type(collection.GetInstanceRemovedSignal)=='function' then
+                local ok,added,removed=pcall(function() return collection:GetInstanceAddedSignal('Ball'),collection:GetInstanceRemovedSignal('Ball') end)
+                if ok and added and removed then
+                    tagSignals=true
+                    maid:Give(added:Connect(function(ball) tracked[ball]=true end))
+                    maid:Give(removed:Connect(function(ball) tracked[ball]=nil end))
+                    for _,ball in ipairs(collection:GetTagged('Ball')) do tracked[ball]=true end
+                end
+            end
+            -- Preserve both V68 opportunities: new network/touch data can become
+            -- available between rendered ball updates. Keep V69 caches/fast paths.
             maid:Give(run.Heartbeat:Connect(step))
             maid:Give(run.RenderStepped:Connect(step))
+        end
+        context.receivePerformance=function()
+            local out=table.clone(native.stats);out.enabled=enabled;out.mode=native.timingMode;out.move=native.move
+            out.steps=metrics.steps;out.callback_mean_ms=metrics.steps>0 and metrics.cpu_total*1000/metrics.steps or 0
+            out.callback_max_ms=metrics.cpu_max*1000;out.last_requested_lead_ms=metrics.last_requested_lead_ms
+            out.own_touch_ack=metrics.own_touch_ack;out.environment=performance.snapshot()
+            return out
         end
         context.maid:Give(stop)
         local group=ui.group('Main','Auto Receive','Left')
@@ -2139,6 +2247,9 @@ return function(runtime)
         end})
         group:AddToggle('autoreceiveturn',{text='Predict turns',tip='Short prediction for an ongoing body turn; real contact is still required',default=true,
             callback=function(value) native.predictTurns=value==true end})
+        group:AddDropdown('autoreceivetiming',{text='Receive timing',values={'Adaptive','Classic'},default='Adaptive',
+            tip='Adaptive prepares earlier using ping, frame time and the native action window. Actual contact remains native.',
+            callback=function(value) if (value=='Adaptive' or value=='Classic') and native.timingMode~=value then reset();native.timingMode=value end end})
         group:AddSlider('autoreceivepower',{text='Receive Power (%)',tip='Set charge; Bump always uses minimum charge. Manual moves keep their own charge',
             default=100,min=0,max=100,step=1,callback=function(value)
                 if type(value)=='number' and value==value then power=math.clamp(value,0,100)/100 end
@@ -2708,6 +2819,7 @@ end
 -- Module: features/ballprediction
 modules["features/ballprediction"]=function(__bundleRequire)
 -- Initializer 598; helpers 1232-1248 and 5643-5651.
+local isMobile=__bundleRequire("ui/mobile_device")
 return function(runtime)
     return function(context)
         local ui,player,services=context.ui,context.LP,context.S
@@ -2716,6 +2828,7 @@ return function(runtime)
         local green=runtime.Color3.fromRGB(60,220,90);local red=runtime.Color3.fromRGB(235,60,60);local orange=runtime.Color3.fromRGB(250,180,40)
         local rotation=runtime.CFrame.Angles(0,0,math.rad(90));local offset=runtime.Vector3.new(0,.1,0)
         local enabled=false;local maid=context.Maid.new();local balls={}
+        local interval=isMobile(runtime) and .1 or .05
         local physics,controller,marker,label,lastPart,lastPosition,lastColor,lastText,net
         local lastTime,nextLoad,nextGravity,nextNet=0,0,0,0
         local lastVelocity=runtime.Vector3.zero;local gravity=17
@@ -2857,7 +2970,7 @@ return function(runtime)
             maid:Give(workspace.ChildAdded:Connect(track))
             maid:Give(workspace.ChildRemoved:Connect(function(ball) balls[ball]=nil end))
             local elapsed=0
-            maid:Give(run.Heartbeat:Connect(function(dt) elapsed+=dt;if elapsed<.05 then return end;elapsed=0;step() end))
+            maid:Give(run.Heartbeat:Connect(function(dt) elapsed+=dt;if elapsed<interval then return end;elapsed=0;step() end))
         end
         local function stop()
             enabled=false;maid:Clean();table.clear(balls);destroyMarker()
@@ -3166,7 +3279,17 @@ return function(runtime)
         local ui = context.ui
         ui.registerNotify('data', 'Data Rollback')
         local confirmUntil = 0
+        local confirmCycle, confirmTask, rollbackButton = 0, nil, nil
         local autoSpin
+        local function buttonText(value)
+            if rollbackButton and type(rollbackButton.SetText)=='function' then rollbackButton:SetText(value) end
+        end
+        local function resetConfirmation()
+            confirmCycle+=1;confirmUntil=0
+            if confirmTask then pcall(runtime.task.cancel,confirmTask);confirmTask=nil end
+            buttonText('Rollback & rejoin')
+        end
+        context.maid:Give(resetConfirmation)
         local function rollback(allowed)
             if allowed and not allowed() then return false,'Cancelled' end
             local remote = context.knit.remote('SettingsService', 'RF', 'UpdateKeybind')
@@ -3179,11 +3302,17 @@ return function(runtime)
             return joined,reason
         end
         local group=ui.group('Main', 'Data', 'Right')
-        group:AddButton({label = 'Data Rollback', text = 'Run',
+        rollbackButton=group:AddButton({label = 'Data Rollback', text = 'Rollback & rejoin',
             tip = 'Resets your data state and rejoins the game', callback = function()
-                if runtime.os.clock() < confirmUntil then confirmUntil = 0;if autoSpin then autoSpin.cancel() end;rollback()
+                if runtime.os.clock() < confirmUntil then resetConfirmation();if autoSpin then autoSpin.cancel() end;rollback()
                 else
+                    resetConfirmation()
                     confirmUntil = runtime.os.clock() + 5
+                    local token=confirmCycle;buttonText('Confirm rollback')
+                    confirmTask=runtime.task.delay(5,function()
+                        if token~=confirmCycle or runtime.os.clock()<confirmUntil then return end
+                        confirmTask=nil;confirmUntil=0;buttonText('Rollback & rejoin')
+                    end)
                     ui.notify('Press Data Rollback again within 5s to confirm (you will be teleported).', 5, 'data')
                 end
             end})
@@ -3195,18 +3324,22 @@ end
 
 -- Module: features/data_auto_spin
 modules["features/data_auto_spin"]=function(__bundleRequire)
--- Sequential regular spins, a strict ten-spin checkpoint, and verified continuation.
+-- Sequential Lucky spins, a strict ten-spin checkpoint, and verified continuation.
 local createCatalog=__bundleRequire("features/style_catalog")
+local isMobile=__bundleRequire("ui/mobile_device")
 return function(runtime)
     return function(context,group,rollback)
         local ui,player=context.ui,context.LP
         local catalog=createCatalog(runtime)(context)
         local active,busy,departing,generation=false,false,false,0
-        local toggle,targets,status;local selected,search={},''
+        local toggle,targets,status,timeoutToggle,timeoutAmount;local search=''
         local ledger,slot,deadline,pendingDeadline,nextAt,failures,queued
         local worker;local nextCatalog=0;local catalogSignature
+        local resumeChecked=false;local resumeAt=runtime.os.clock()+.25;local resumeDeadline
+        local waitAnchor,waitStamp
+        local statusText
         local file=(context.config.folder or 'FalseHub')..'/style_auto_spin.json'
-        local function text(value) if status then status:Set(value) end end
+        local function text(value) if status and statusText~=value then statusText=value;status:Set(value) end end
         local function fs()
             local files=context.env.fs
             if files and files.read and files.write then return files.read,files.write end
@@ -3235,48 +3368,115 @@ return function(runtime)
         end
         local function finish(message,found)
             active=false;departing=false;generation+=1;disconnect()
-            if ledger then ledger.active=false;ledger.phase=found and 'found' or 'stopped';ledger.found=found;save() end
+            if ledger then ledger.active=false;ledger.phase=found and 'found' or 'stopped';ledger.found=found;ledger.resume=nil;ledger.wait=nil end
+            waitAnchor=nil;waitStamp=nil
             if toggle and toggle.Value then toggle:SetValue(false) end
+            if ledger then save() end
             if type(context.config.flush)=='function' then context.config.flush() end
             text(message);ui.notify('Auto Spin: '..message,6,'data')
         end
-        local function targetIds() return catalog.targets(selected) end
+        local function selection() return targets and type(targets.Value)=='table' and targets.Value or {} end
+        local function targetIds() return catalog.targets(selection()) end
+        local function timeoutSeconds()
+            if not timeoutToggle or timeoutToggle.Value~=true then return 0 end
+            local seconds=timeoutAmount and tonumber(timeoutAmount.Value) or 60
+            if not seconds or seconds~=seconds or math.abs(seconds)==math.huge then seconds=60 end
+            return math.clamp(math.floor(seconds+.5),30,150)
+        end
+        local function completedBatch()
+            waitAnchor=runtime.os.clock();waitStamp=runtime.os.time()
+            local seconds=timeoutSeconds()
+            ledger.phase=seconds>0 and 'waiting' or 'rollback'
+            ledger.wait=seconds>0 and {at=waitStamp,seconds=seconds} or nil
+            return save()
+        end
+        local function waiting(now)
+            local seconds=timeoutSeconds()
+            if seconds==0 then ledger.wait=nil;ledger.phase='rollback';return false end
+            if not waitAnchor then
+                local stored=type(ledger.wait)=='table' and ledger.wait.at
+                local wall=runtime.os.time()
+                local valid=type(stored)=='number' and stored==stored and math.abs(stored)<math.huge and stored<=wall+5
+                waitStamp=valid and stored or wall
+                waitAnchor=now-math.max(0,wall-waitStamp)
+            end
+            local remaining=seconds-(now-waitAnchor)
+            if remaining<=0 then ledger.wait=nil;ledger.phase='rollback';return false end
+            if ledger.phase~='waiting' or type(ledger.wait)~='table' or ledger.wait.seconds~=seconds then
+                ledger.phase='waiting';ledger.wait={at=waitStamp,seconds=seconds}
+                local ok,message=save();if not ok then finish('Could not save timeout: '..tostring(message));return true end
+            end
+            text(ledger.count..'/10 — rejoin in '..math.ceil(remaining)..'s...')
+            return true
+        end
         local function snapshot()
             local controller=context.knit.controller('StyleController')
             if not controller or type(controller.Styles)~='function' or type(controller.CurrentStyleSlot)~='function'
-                or type(controller.Spins)~='function' then return nil end
+                or type(controller.LuckySpins)~='function' then return nil end
             local ok,value=pcall(function()
-                local styles,index,spins=controller.Styles(),controller.CurrentStyleSlot(),controller.Spins()
-                if type(styles)~='table' or type(index)~='number' or type(spins)~='number' then return nil end
+                local styles,index,spins=controller.Styles(),controller.CurrentStyleSlot(),controller.LuckySpins()
+                if type(styles)~='table' or type(index)~='number' or index<1 or index%1~=0
+                    or type(spins)~='number' or spins<0 or spins%1~=0 then return nil end
+                if type(styles[index])~='string' or styles[index]=='' then return nil end
                 local locks=type(controller.LockedSlots)=='function' and controller.LockedSlots() or {}
+                local pending=type(controller.PendingRoll)=='function' and controller.PendingRoll() or nil
                 return {styles=styles,index=index,spins=spins,locked=locks and locks[index]==true,
+                    pending=type(pending)=='table' and pending.Slot==index and type(pending.Name)=='string' and pending.Name or nil,
                     rolling=controller.IsRolling==true or type(controller.IsSpinning)=='function' and controller.IsSpinning()==true}
             end)
             return ok and value or nil
         end
         local function owned(data,ids)
             for _,id in pairs(data.styles) do if type(id)=='string' and ids[id] then return id end end
+            if data.pending and ids[data.pending] then return data.pending end
         end
-        local function found(id)
-            if ledger then ledger.pending=false;ledger.lastResult=id end
-            finish('Found '..catalog.name(id)..'. Auto Spin stopped.',id)
+        local function found(id,source)
+            if ledger then ledger.pending=false;ledger.lastResult=id;ledger.foundSource=source or 'game_state' end
+            local entry=catalog.byId[id]
+            finish('Found '..(entry and entry.name or id)..'. Auto Spin stopped.',id)
+        end
+        local function finalResult(result)
+            if type(result)=='string' then return result~='' and result or nil end
+            if type(result)~='table' or #result==0 then return nil end
+            local length,count=#result,0
+            for key,value in pairs(result) do
+                if type(key)~='number' or key<1 or key>length or key%1~=0 or type(value)~='string' or value=='' then return nil end
+                count+=1
+            end
+            return count==length and result[length] or nil
         end
         local function flush()
             if type(context.config.flush)~='function' then return false,'Config persistence unavailable' end
             return context.config.flush()
         end
         local function refresh()
+            local remapped={};local rename=false
+            for key,value in pairs(selection()) do
+                local name=type(key)=='string' and value==true and key or type(value)=='string' and value or nil
+                local entry=name and (catalog.byLabel[name] or catalog.byId[name])
+                if name then remapped[#remapped+1]={name=name,id=entry and entry.id} end
+            end
             local ok=catalog.refresh()
             if ok and targets then
                 local signature=table.concat(catalog.labels,'\0')
-                if signature~=catalogSignature then catalogSignature=signature;targets:SetValues(catalog.search(search)) end
+                if signature~=catalogSignature then
+                    catalogSignature=signature;targets:SetValues(catalog.search(search))
+                    local values={}
+                    for _,saved in ipairs(remapped) do
+                        local current=saved.id and catalog.byId[saved.id]
+                        local label=current and current.label or saved.name
+                        values[label]=true;if label~=saved.name then rename=true end
+                    end
+                    if rename then targets:SetValue(values) end
+                end
             end
             return ok
         end
-        local function live(token) return active and generation==token and not context.unloaded end
+        local function live(token) return active and toggle.Value==true and generation==token and not context.unloaded end
         local function step()
-            if not active or busy or departing or context.unloaded or context.config.applying then return end
+            if not active or toggle.Value~=true or departing or context.unloaded or context.config.applying then return end
             if context.env.genv and context.env.genv.FALSEHUB_BOOTING then return end
+            local token=generation
             local now=runtime.os.clock()
             if now<nextAt then return end
             nextAt=now+.15
@@ -3288,7 +3488,11 @@ return function(runtime)
                 return
             end
             local ids=targetIds()
-            if not next(ids) then finish('Select at least one available target style.');return end
+            if not next(ids) then
+                -- A restored selection can precede the game's weekly style registry.
+                if next(selection()) and now<=deadline then refresh();text('Waiting for selected styles...');return end
+                finish('Select at least one available target style.');return
+            end
             local existing=owned(data,ids);if existing then found(existing);return end
             if slot and slot~=data.index then finish('Active style slot changed; stopped.');return end
             slot=data.index
@@ -3304,6 +3508,7 @@ return function(runtime)
                 if not ok then finish('Automatic rejoin needs a working teleport queue.');return end
                 queued=true
             end
+            if not live(token) then return end
             if ledger.pending then
                 if data.spins<(ledger.balanceBefore or -1) or data.styles[slot]~=ledger.beforeId then
                     ledger.pending=false
@@ -3312,17 +3517,25 @@ return function(runtime)
                     finish('Previous spin result is uncertain; stopped without rollback.');return
                 else text('Waiting for the previous spin result...');return end
             end
-            if ledger.count>=10 or ledger.phase=='rollback' then
+            if ledger.count>=10 or ledger.phase=='rollback' or ledger.phase=='waiting' then
+                if waiting(now) then return end
                 local ok,message=flush();if not ok then finish('Could not save continuation: '..tostring(message));return end
-                ledger.phase='rollback';ok,message=save();if not ok then finish(tostring(message));return end
-                local token=generation;busy=true;text(tostring(ledger.count)..'/10 — rollback and rejoin...')
+                local targetList={};for id in pairs(ids) do targetList[#targetList+1]=id end;table.sort(targetList)
+                -- Save intent and targets before Teleport can unload this context.
+                ledger.phase='rollback';ledger.resume={at=runtime.os.time(),targets=targetList,user=player.UserId}
+                ok,message=save();if not ok then finish(tostring(message));return end
+                if not live(token) then return end
+                departing=true;text(tostring(ledger.count)..'/10 — rollback and rejoin...')
                 local worked,result,reason=pcall(rollback,function()
                     if not live(token) then return false end
-                    local latest=snapshot();local match=latest and owned(latest,targetIds())
+                    local latest=snapshot()
+                    if not latest then finish('Style verification unavailable; rejoin stopped.');return false end
+                    local current=targetIds()
+                    if not next(current) then finish('No valid targets; rejoin stopped.');return false end
+                    local match=owned(latest,ids) or owned(latest,current)
                     if match then found(match);return false end
                     return true
                 end)
-                busy=false
                 if not live(token) then return end
                 if not worked or result==false then finish('Rejoin failed: '..tostring(worked and reason or result));return end
                 departing=true;ledger.phase='teleporting';save();return
@@ -3333,15 +3546,33 @@ return function(runtime)
                 return
             end
             if data.spins<=0 then
-                if ledger.count>0 then ledger.phase='rollback';save();return end
-                finish('No regular spins available.');return
+                if ledger.count>0 then
+                    local ok,message=completedBatch();if not ok then finish(tostring(message)) end;return
+                end
+                finish('No Lucky spins available.');return
             end
             -- Reserve before invoking: reloads cannot submit an eleventh spin in this batch.
             ledger.count+=1;ledger.pending=true;ledger.balanceBefore=data.spins;ledger.beforeId=data.styles[slot]
             local stored,message=save();if not stored then finish('Could not save spin checkpoint: '..tostring(message));return end
-            local token=generation;busy=true;text('Spinning '..ledger.count..'/10...')
-            local ok,accepted,result=pcall(remote.InvokeServer,remote,false)
-            busy=false
+            if not live(token) then return end
+            text('Lucky spin '..ledger.count..'/10...')
+            local before=snapshot();local current=targetIds()
+            if not before then finish('Style verification unavailable; stopped without spinning.');return end
+            if not next(current) then finish('No valid targets; stopped without spinning.');return end
+            local match=owned(before,ids) or owned(before,current)
+            if match then ledger.count-=1;found(match);return end
+            if before.index~=slot or before.locked or before.rolling then finish('Style state changed; stopped without spinning.');return end
+            if before.spins<=0 then
+                ledger.count-=1;ledger.pending=false
+                if ledger.count>0 then
+                    local ok,message=completedBatch();if not ok then finish(tostring(message)) end
+                else finish('No Lucky spins available.') end
+                return
+            end
+            local requestIds=ids
+            for id in pairs(current) do requestIds[id]=true end
+            if not live(token) then return end
+            local ok,accepted,result=pcall(remote.InvokeServer,remote,true)
             if not live(token) then return end
             if not ok then finish('Spin result is uncertain: '..tostring(accepted));return end
             if accepted~=true then
@@ -3350,7 +3581,9 @@ return function(runtime)
                 local reason=tostring(result or 'Spin rejected')
                 local lower=string.lower(reason)
                 if lower:find('enough',1,true) and lower:find('spin',1,true) then
-                    if ledger.count>0 then ledger.phase='rollback';save() else finish(reason) end
+                    if ledger.count>0 then
+                        local ok,message=completedBatch();if not ok then finish(tostring(message)) end
+                    else finish(reason) end
                     return
                 end
                 failures+=1
@@ -3359,29 +3592,37 @@ return function(runtime)
             end
             failures=0
             -- Native Roll returns an animation sequence. Only its final ID is the result.
-            local id=type(result)=='table' and result[#result] or type(result)=='string' and result or nil
-            if type(id)~='string' or id=='' then finish('Unknown spin result; stopped without rollback.');return end
+            local id=finalResult(result)
+            if not id then finish('Unknown spin result; stopped without rollback.');return end
             ledger.pending=false;ledger.lastResult=id
-            local saved,errorMessage=save();if not saved then finish(tostring(errorMessage));return end
-            if targetIds()[id] then found(id);return end
-            local latest=snapshot();local match=latest and owned(latest,targetIds())
+            if requestIds[id] or targetIds()[id] then found(id,'server_result');return end
+            if not catalog.get(id) then finish('Unrecognized style result; stopped without rollback.');return end
+            local latest=snapshot();local match=latest and (owned(latest,requestIds) or owned(latest,targetIds()))
             if match then found(match);return end
-            if ledger.count==10 then ledger.phase='rollback';save() end
+            local saved,errorMessage=save();if not saved then finish(tostring(errorMessage));return end
+            if ledger.count==10 then
+                local ok,message=completedBatch();if not ok then finish(tostring(message));return end
+            end
             nextAt=runtime.os.clock()+.55
             text(ledger.count..'/10 — '..catalog.name(id))
         end
         local function safeStep()
+            if busy then return end
+            busy=true
             local ok,message=pcall(step)
-            if not ok and active then busy=false;finish('Stopped: '..tostring(message)) end
+            busy=false
+            if not ok and active then finish('Stopped: '..tostring(message)) end
         end
         local function stop()
             if not active then return end
             active=false;departing=false;generation+=1;disconnect()
-            if ledger then ledger.active=false;ledger.phase='stopped';save() end
+            if ledger then ledger.active=false;ledger.phase='stopped';ledger.resume=nil;ledger.wait=nil;save() end
+            waitAnchor=nil;waitStamp=nil
             text('Auto Spin stopped.')
         end
         local function start()
-            if active then return end
+            if active or context.unloaded or not toggle or not toggle.Value then return end
+            resumeChecked=true
             if busy then
                 if toggle then toggle:SetValue(false,true) end
                 ui.notify('Auto Spin: wait for the pending result before restarting.',5,'data');return
@@ -3389,30 +3630,96 @@ return function(runtime)
             local job=tostring(runtime.game.JobId or '')
             if job=='' then finish('Server identity is unavailable; cannot track rejoin batches.');return end
             local previous=readLedger()
-            if previous and previous.active==true and previous.job==job and previous.place==runtime.game.PlaceId and previous.phase=='teleporting' then
+            if previous and previous.active==true and previous.job==job and previous.place==runtime.game.PlaceId
+                and (previous.phase=='teleporting' or previous.phase=='rollback' and previous.resume~=nil) then
                 ledger=previous;finish('Rejoin returned to the same server; stopped to avoid a rejoin loop.');return
             end
+            if previous and previous.active==true and previous.job==job and previous.place==runtime.game.PlaceId
+                and previous.spinType~='Lucky' and previous.pending then
+                ledger=previous;finish('Previous regular spin is uncertain; stopped without rollback.');return
+            end
             ledger=previous and previous.active==true and previous.job==job and previous.place==runtime.game.PlaceId and previous or
-                {version=1,job=job,place=runtime.game.PlaceId,count=0,pending=false,phase='rolling'}
+                {version=1,job=job,place=runtime.game.PlaceId,count=0,pending=false,phase='rolling',spinType='Lucky'}
             if type(ledger.count)~='number' or ledger.count<0 or ledger.count>10 or ledger.count%1~=0 then ledger.count=0;ledger.pending=false end
+            if ledger.spinType~='Lucky' then ledger.carriedRegular=ledger.count;ledger.spinType='Lucky' end
             ledger.active=true
             local stored,message=save()
             if not stored then finish('File checkpoint unavailable: '..tostring(message));return end
             active=true;generation+=1;departing=false;slot=nil;failures=0;queued=false
+            waitAnchor=nil;waitStamp=nil
             deadline=runtime.os.clock()+20;pendingDeadline=runtime.os.clock()+4;nextAt=0
             worker=context.S.RunService.Heartbeat:Connect(safeStep)
             runtime.task.defer(safeStep)
         end
-        toggle=group:AddToggle('dataautospin',{text='Auto Spin',tip='Up to 10 regular spins, then rollback/rejoin. Stop on any selected target.',default=false,
+        toggle=group:AddToggle('dataautospin',{text='Auto Spin',tip='Up to 10 Lucky spins, then rollback/rejoin.',default=false,
             callback=function(value) if value then start() else stop() end end})
-        group:AddInput('dataautosearch',{text='Search styles',placeholder='Name, ID or rarity',default='',noSave=true,
-            callback=function(value) search=tostring(value or '');if targets then targets:SetValues(catalog.search(search)) end end})
-        targets=group:AddDropdown('dataautotargets',{text='Target styles',values={},default={},multi=true,preserveSelection=true,
-            callback=function(value) selected=type(value)=='table' and value or {} end})
-        status=group:AddLabel('Select targets, then enable Auto Spin.\nMaximum 10 regular spins per batch.')
+        local searchInput,input
+        searchInput=group:AddInput('dataautosearch',{text='Search styles',placeholder='Name, ID or rarity',height=24,default='',noSave=true,
+            callback=function(value) search=tostring(input and input.Text or value or '');if targets then targets:SetValues(catalog.search(search)) end end})
+        targets=group:AddDropdown('dataautotargets',{text='Target styles',placeholder='Select styles',values={},default={},multi=true,preserveSelection=true,
+            maxOptions=5,rowHeight=isMobile(runtime) and 32 or 24,scrollbar=true,touchSafe=true,stableOptions=true})
+        input=searchInput.control and searchInput.control.Input
+        if input then context.maid:Give(input:GetPropertyChangedSignal('Text'):Connect(function()
+            search=tostring(input.Text or '');targets:SetValues(catalog.search(search))
+        end)) end
+        timeoutToggle=group:AddToggle('dataautotimeout',{text='Rejoin timeout',tip='Wait after a batch before rollback/rejoin.',default=false})
+        timeoutAmount=group:AddSlider('dataautotimeoutseconds',{text='Timeout (s)',default=60,min=30,max=150,step=1,suffix='s'})
+        status=group:AddLabel('Choose styles before enabling.\nUp to 10 Lucky spins per batch.',{id='dataautostatus',compact=true})
+        local function resumeAfterRejoin()
+            if resumeChecked or context.unloaded or context.config.applying then return end
+            if context.env.genv and context.env.genv.FALSEHUB_BOOTING then return end
+            local now=runtime.os.clock();if now<resumeAt then return end
+            if active or toggle.Value then resumeChecked=true;return end
+            local previous=readLedger();local handoff=previous and previous.resume
+            if not previous or previous.active~=true or type(handoff)~='table'
+                or previous.place~=runtime.game.PlaceId or type(previous.job)~='string' or handoff.user~=player.UserId
+                or previous.pending==true or type(previous.count)~='number' or previous.count<1 or previous.count>10 or previous.count%1~=0
+                or (previous.phase~='rollback' and previous.phase~='teleporting')
+                or type(handoff.at)~='number' or handoff.at~=handoff.at or handoff.at>runtime.os.time()+5
+                or runtime.os.time()-handoff.at>3600 or type(handoff.targets)~='table' or #handoff.targets==0 then
+                resumeChecked=true;return
+            end
+            local job=tostring(runtime.game.JobId or '')
+            if job=='' then return end
+            if job==previous.job then
+                resumeChecked=true;ledger=previous;finish('Rejoin returned to the same server; stopped to avoid a rejoin loop.');return
+            end
+            resumeAt=now+.5;resumeDeadline=resumeDeadline or now+20
+            if not refresh() or #catalog.entries==0 then
+                if now>resumeDeadline then resumeChecked=true;ledger=previous;finish('Style data is not ready for Auto Spin continuation.') end
+                return
+            end
+            local values=selection();local ids=catalog.targets(values)
+            local handoffIds={};for _,id in ipairs(handoff.targets) do if type(id)=='string' then handoffIds[id]=true end end
+            local unresolved=false
+            for key,value in pairs(values) do
+                local name=type(key)=='string' and value==true and key or type(value)=='string' and value or nil
+                if name and not catalog.byLabel[name] and not catalog.byId[name] then unresolved=true end
+            end
+            local compatible=true;for id in pairs(ids) do if not handoffIds[id] then compatible=false;break end end
+            local recover=not next(values) or unresolved and compatible
+            local complete=true
+            if recover then
+                values={}
+                for _,id in ipairs(handoff.targets) do
+                    local entry=type(id)=='string' and catalog.byId[id]
+                    if entry then values[entry.label]=true else complete=false end
+                end
+            end
+            if not complete or not next(catalog.targets(values)) then
+                if now>resumeDeadline then resumeChecked=true;ledger=previous;finish('Saved target styles are unavailable; Auto Spin stopped.') end
+                return
+            end
+            resumeChecked=true
+            -- Touch only this feature's controls, after general config restoration.
+            if recover then targets:SetValue(values) end
+            text('Resuming Auto Spin after rejoin...');toggle:SetValue(true)
+            if type(context.config.flush)=='function' then context.config.flush() end
+        end
         context.maid:Give(context.S.RunService.Heartbeat:Connect(function()
             local now=runtime.os.clock()
             if now>=nextCatalog then nextCatalog=now+15;refresh() end
+            if not resumeChecked then resumeAfterRejoin() end
         end))
         local remote=context.knit.remote('StyleService','RE','RefreshStyles')
         if remote and remote.Parent and remote.OnClientEvent then context.maid:Give(remote.OnClientEvent:Connect(refresh)) end
@@ -3556,7 +3863,7 @@ return function(runtime)
                 for model,entry in pairs(entries) do
                     local part,box=entry.part,entry.box
                     if part and box then
-                        if part.Parent and box.Parent then box.CFrame=part.CFrame else remove(model) end
+                        if part.Parent and box.Parent then if box.CFrame~=part.CFrame then box.CFrame=part.CFrame end else remove(model) end
                     end
                 end
             end))
@@ -4215,6 +4522,67 @@ end
 
 end
 
+-- Module: features/receive_forecast
+modules["features/receive_forecast"]=function(__bundleRequire)
+-- A forecast only opens the native action. It never grants predicted contact.
+local motion=__bundleRequire("features/receive_motion")
+return function(runtime)
+    local zero=runtime.Vector3.zero
+    return function(frame,size,parts,velocity,acceleration,horizon,frameVelocity,eligible)
+        if horizon<=0 then return nil end
+        acceleration=acceleration or zero;frameVelocity=frameVelocity or zero
+        local curved=acceleration.Magnitude>1e-4
+        local steps=curved and math.clamp(math.ceil(horizon/.035),2,8) or 1
+        local half=size*.5;local first
+        local function accepted(start,finish)
+            if start>1e-6 and (not eligible or eligible(start)) then return start end
+            if not eligible or finish<=1e-6 then return nil end
+            -- A geometric entry can precede the native range/team-side window.
+            -- Search only inside this contact interval; prediction still cannot hit.
+            local count=math.clamp(math.ceil((finish-start)*120),1,24)
+            local previous=start
+            for index=1,count do
+                local time=start+(finish-start)*index/count
+                if time>1e-6 and eligible(time) then
+                    local low,high=previous,time
+                    for _=1,7 do
+                        local middle=(low+high)*.5
+                        if middle>1e-6 and eligible(middle) then high=middle else low=middle end
+                    end
+                    return high
+                end
+                previous=time
+            end
+            return nil
+        end
+        for _,part in pairs(parts) do
+            local previous=frame:PointToObjectSpace(part.position)
+            for index=1,steps do
+                local time=horizon*index/steps
+                local world=part.position+(velocity-frameVelocity)*time+acceleration*(.5*time*time)
+                local current=frame:PointToObjectSpace(world)
+                local enter,leave=motion.segment(previous,current,half,part.radius)
+                if enter and leave>enter then
+                    -- Preserve the current-query rule for an approximation that
+                    -- already overlaps at t0. Only a currently ineligible contact
+                    -- may search onward to a later legal receive window.
+                    if index==1 and enter<=1e-6 and eligible and eligible(0) then break end
+                    local start=horizon*(index-1+enter)/steps
+                    local finish=horizon*(index-1+leave)/steps
+                    if first and start>=first then break end
+                    local hit=accepted(start,math.min(finish,first or finish))
+                    if hit then first=hit;break end
+                    if not eligible then break end
+                end
+                previous=current
+            end
+        end
+        return first
+    end
+end
+
+end
+
 -- Module: features/receive_motion
 modules["features/receive_motion"]=function(__bundleRequire)
 -- Continuous sphere contact with a box, in the box's own coordinates.
@@ -4223,6 +4591,13 @@ local motion={}
 local function finite(n) return type(n)=='number' and n==n and math.abs(n)<math.huge end
 function motion.segment(a,b,half,radius)
     if not finite(radius) or radius<=0 then return nil end
+    -- Conservative slab rejection avoids allocations and quadratic work for
+    -- trajectories that cannot reach even the rounded box's bounding volume.
+    if not finite(a.X) or not finite(a.Y) or not finite(a.Z) or not finite(b.X) or not finite(b.Y) or not finite(b.Z)
+        or not finite(half.X) or not finite(half.Y) or not finite(half.Z) or half.X<=0 or half.Y<=0 or half.Z<=0 then return nil end
+    if math.min(a.X,b.X)>half.X+radius or math.max(a.X,b.X)<-half.X-radius
+        or math.min(a.Y,b.Y)>half.Y+radius or math.max(a.Y,b.Y)<-half.Y-radius
+        or math.min(a.Z,b.Z)>half.Z+radius or math.max(a.Z,b.Z)<-half.Z-radius then return nil end
     local p={a.X,a.Y,a.Z};local q={b.X,b.Y,b.Z};local h={half.X,half.Y,half.Z}
     local d={};local cuts={0,1}
     for i=1,3 do
@@ -4272,19 +4647,27 @@ modules["features/receive_native"]=function(__bundleRequire)
 -- Native Set/Bump adapter; continuous contacts and charge apply only to owned auto actions.
 local motion=__bundleRequire("features/receive_motion")
 local createTurn=__bundleRequire("features/receive_turn")
+local createForecast=__bundleRequire("features/receive_forecast")
+local createPerformance=__bundleRequire("core/performance")
 return function(runtime)
     return function(context)
         local services,player=context.S,context.LP
         local workspace,storage=services.Workspace,services.ReplicatedStorage
-        local api={move='Set',predictTurns=true}
+        local api={move='Set',predictTurns=true,timingMode='Adaptive',stats={queries=0,candidate_passes=0,broad_skips=0,shape_builds=0,prepared=0,contacts=0,lead_ms=0,frame_polls=0,frame_poll_fallbacks=0}}
         local turns=createTurn(runtime)
+        local forecast=createForecast(runtime)
+        local performance=createPerformance(runtime)
         local dependencies,loading,nextTry,epoch=nil,false,0,0
         local probe,params
+        local filterBalls,querySet,querySeen={},{},{}
+        local shapes={}
+        local sampleWork,nearWork={},{}
         local history={}
         local configs=setmetatable({},{__mode='k'})
         local contexts=setmetatable({},{__mode='k'})
         local tickets={}
         local installation,closed=nil,false
+        local debugInfo=(runtime.debug or debug).info
         local function finite(n) return type(n)=='number' and n==n and math.abs(n)<math.huge end
         local function vector(v) return runtime.typeof(v)=='Vector3' and finite(v.X) and finite(v.Y) and finite(v.Z) end
         local function find(root,names)
@@ -4313,6 +4696,7 @@ return function(runtime)
                     handlers=requireAt(controller,{'Handlers'}),
                     orchestrator=requireAt(controller,{'Actions','Move','DoMove','Orchestrator'}),
                     client=requireAt(controller,{'Actions','Move','DoMove','ClientHitbox'}),
+                    config=requireAt(storage,{'Configuration','Game'}),
                 }
                 result.special=context.knit.controller('SpecialController')
                 result.controller=context.knit.controller('GameController')
@@ -4403,10 +4787,20 @@ return function(runtime)
                 local class=runtime.OverlapParams or OverlapParams
                 params=class.new();params.FilterType=runtime.Enum.RaycastFilterType.Include
                 params.MaxParts=0
+                params.FilterDescendantsInstances={}
             end
-            probe.CFrame=frame;probe.Size=size;params.FilterDescendantsInstances=balls
+            if probe.CFrame~=frame then probe.CFrame=frame end
+            if probe.Size~=size then probe.Size=size end
+            local changed=#filterBalls~=#balls
+            if not changed then for index,ball in ipairs(balls) do if filterBalls[index]~=ball then changed=true;break end end end
+            if changed then
+                table.clear(filterBalls);for index,ball in ipairs(balls) do filterBalls[index]=ball end
+                params.FilterDescendantsInstances=filterBalls
+            end
+            api.stats.queries+=1
             local parts=workspace:GetPartsInPart(probe,params)
-            local set,seen,result={},{},{}
+            local set,seen,result=querySet,querySeen,{}
+            table.clear(set);table.clear(seen)
             for _,ball in ipairs(balls) do set[ball]=true end
             for _,part in ipairs(parts) do
                 local node=part
@@ -4425,37 +4819,75 @@ return function(runtime)
             local root=ball and ball.PrimaryPart
             return root and root.Parent and root.Position or nil
         end
-        local function velocity(ball,d)
+        local function ballState(ball,d)
             local active=d.balls and d.balls.ActiveBalls
             if type(active)=='table' then
                 local candidate=active[ball:GetAttribute('ServerId')]
-                if candidate and candidate.Ball==ball and vector(candidate.Velocity) then return candidate.Velocity end
+                if candidate and candidate.Ball==ball and vector(candidate.Velocity) then return candidate end
                 for _,item in pairs(active) do
-                    if type(item)=='table' and item.Ball==ball and vector(item.Velocity) then return item.Velocity end
+                    if type(item)=='table' and item.Ball==ball and vector(item.Velocity) then return item end
                 end
             end
+        end
+        function api.releaseBall(ball)
+            history[ball]=nil
+            sampleWork[ball]=nil
+            for index=#nearWork,1,-1 do if nearWork[index]==ball then table.remove(nearWork,index) end end
+            table.clear(querySet);table.clear(querySeen)
+            if table.find(filterBalls,ball) then
+                table.clear(filterBalls);if params then params.FilterDescendantsInstances={} end
+            end
+            local cached=shapes[ball]
+            if cached then for _,connection in ipairs(cached.connections) do connection:Disconnect() end;shapes[ball]=nil end
+        end
+        local function shapeParts(ball,root)
+            local cached=shapes[ball]
+            if cached and cached.root~=root then api.releaseBall(ball);cached=nil end
+            if not cached then
+                cached={root=root,parts={},connections={},dirty=true};shapes[ball]=cached
+                local function changed(node) if not node or node:IsA('BasePart') then cached.dirty=true end end
+                if ball.DescendantAdded then cached.connections[#cached.connections+1]=ball.DescendantAdded:Connect(changed) end
+                if ball.DescendantRemoving then cached.connections[#cached.connections+1]=ball.DescendantRemoving:Connect(changed) end
+            end
+            if cached.dirty then
+                cached.dirty=false;table.clear(cached.parts);api.stats.shape_builds+=1
+                for _,part in ipairs(ball:GetDescendants()) do if part:IsA('BasePart') then cached.parts[#cached.parts+1]=part end end
+            end
+            return cached.parts
         end
         local function snapshot(ball,frame,size,d,move)
             local root=ball.PrimaryPart
             if not root or not root.Parent then return nil end
-            local parts={}
-            for _,part in ipairs(ball:GetDescendants()) do
-                if part:IsA('BasePart') and part.CanQuery~=false then
+            local parts={};local near=false;local half=size*.5
+            for _,part in ipairs(shapeParts(ball,root)) do
+                if part.Parent and part:IsDescendantOf(ball) and part.CanQuery~=false then
+                    local position=part.CFrame.Position
+                    -- The bounding sphere contains every orientation and shape
+                    -- of this physical part. It can reject a query, never grant one.
+                    local bound=part.Size.Magnitude*.5+.001 -- Float rounding guard; exact contact is unchanged.
+                    if vector(position) and finite(bound) then
+                        local point=frame:PointToObjectSpace(position)
+                        local x=math.max(0,math.abs(point.X)-half.X)
+                        local y=math.max(0,math.abs(point.Y)-half.Y)
+                        local z=math.max(0,math.abs(point.Z)-half.Z)
+                        if x*x+y*y+z*z<=bound*bound then near=true end
+                    else near=true end
                     local shape=part:IsA('Part') and part.Shape==runtime.Enum.PartType.Ball
                     -- The game simulates native ball roots as spheres even for mesh skins.
                     -- Cosmetic meshes do not become additional continuous hitboxes.
                     local mesh=part==root and part:IsA('MeshPart')
                     if shape or mesh then
                         local radius=math.min(part.Size.X,part.Size.Y,part.Size.Z)*.5
-                        if finite(radius) and radius>0 then parts[part]={position=part.CFrame.Position,radius=radius} end
+                        if finite(radius) and radius>0 then parts[part]={position=position,radius=radius} end
                     end
                 end
             end
-            return {time=runtime.os.clock(),frame=frame,size=size,parts=parts,position=root.Position,
-                id=ball:GetAttribute('ServerId'),velocity=velocity(ball,d),character=player.Character,move=move or api.move}
+            local state=ballState(ball,d)
+            return {time=runtime.os.clock(),frame=frame,size=size,parts=parts,near=near,root=root,position=root.Position,
+                id=ball:GetAttribute('ServerId'),velocity=state and state.Velocity,ballState=state,character=player.Character,move=move or api.move}
         end
         local function compatible(a,b)
-            if not a or not b or a.id~=b.id or a.character~=b.character or a.move~=b.move then return false end
+            if not a or not b or a.id~=b.id or a.root~=b.root or a.character~=b.character or a.move~=b.move then return false end
             local dt=b.time-a.time
             if dt<=1e-5 or dt>.15 or (a.size-b.size).Magnitude>.001 then return false end
             if a.frame.LookVector:Dot(b.frame.LookVector)<.9659 or a.frame.UpVector:Dot(b.frame.UpVector)<.9659 then return false end
@@ -4464,14 +4896,26 @@ return function(runtime)
             return (b.position-a.position).Magnitude/dt<=math.max(600,speed*2+50)
         end
         function api.candidates(character,balls,delta)
+            api.stats.candidate_passes+=1
             local generation=epoch
             local d=resolve();local frame,size=api.bounds(character)
             if not d or not frame or generation~=epoch then return nil end
-            local current=query(frame,size,balls)
+            table.clear(sampleWork);table.clear(nearWork)
+            for _,ball in ipairs(balls) do
+                local sample=snapshot(ball,frame,size,d);sampleWork[ball]=sample
+                if sample and sample.near then nearWork[#nearWork+1]=ball end
+            end
+            local current
+            if #nearWork>0 then current=query(frame,size,nearWork)
+            else current={};api.stats.broad_skips+=1 end
             local present={};for _,ball in ipairs(current) do present[ball]=true end
             local forecasts={};local live={}
             local dt=finite(delta) and delta>0 and math.clamp(delta,1/240,1/15) or 1/60
-            local horizon=math.min(.1,dt*2)
+            local classicHorizon=math.min(.1,dt*2)
+            local duration=d.config and d.config.Ball and d.config.Ball.DefaultHitboxDuration
+            local adaptive=api.timingMode~='Classic'
+            local horizon=adaptive and performance.lead(delta,duration) or classicHorizon
+            api.stats.lead_ms=horizon*1000
             local turn
             if api.predictTurns then turn=turns.observe(character,aliveRoot(character),frame,size,runtime.os.clock(),delta)
             else turns.reset() end
@@ -4479,28 +4923,54 @@ return function(runtime)
             scale=finite(scale) and scale>0 and scale or 1
             for _,ball in ipairs(balls) do
                 live[ball]=true
-                local sample=snapshot(ball,frame,size,d);local previous=history[ball]
+                local sample=sampleWork[ball];local previous=history[ball]
                 if sample then
                     local forecasted=false
                     local speed=sample.velocity and sample.velocity*scale
                     local frameSpeed=runtime.Vector3.zero
                     if compatible(previous,sample) then
                         local elapsed=sample.time-previous.time
-                        speed=(sample.position-previous.position)/elapsed
+                        if not adaptive or not vector(speed) then speed=(sample.position-previous.position)/elapsed end
                         frameSpeed=(sample.frame.Position-previous.frame.Position)/elapsed
                     end
                     if not previous or sample.time-previous.time>.1 or (sample.position-previous.position).Magnitude>1e-5
                         or (sample.frame.Position-previous.frame.Position).Magnitude>1e-5
                         or sample.frame.LookVector:Dot(previous.frame.LookVector)<.99999 then history[ball]=sample end
-                    if not present[ball] and vector(speed) and speed.Magnitude>.01 then
-                        local first
-                        for _,part in pairs(sample.parts) do
-                            local start=frame:PointToObjectSpace(part.position)
-                            local finish=frame:PointToObjectSpace(part.position+(speed-frameSpeed)*horizon)
-                            local entry,exit=motion.segment(start,finish,size*.5,part.radius)
-                            if entry and entry>1e-6 and exit>entry and (not first or entry<first) then first=entry end
+                    local currentAllowed=present[ball] and adaptive and api.canInteractAt(ball,sample.position)
+                    if (not present[ball] or adaptive and not currentAllowed) and vector(speed) and speed.Magnitude>.01 then
+                        local acceleration=runtime.Vector3.zero;local window=horizon
+                        local state=sample.ballState
+                        if adaptive and state then
+                            if state.Target or type(state.Step)=='function' or vector(state.Jerk) and state.Jerk.Magnitude>.001 then window=classicHorizon
+                            else
+                                local gravity=d.config and d.config.Physics and d.config.Physics.Gravity or 0
+                                if d.state.Id.Modifier~=nil then
+                                    local ok,value=pcall(d.state.get,storage,d.state.Id.Modifier,'BallGravity',gravity)
+                                    if ok and finite(value) then gravity=value end
+                                end
+                                local multiplier=finite(state.GravityMultiplier) and state.GravityMultiplier or 1
+                                acceleration=((vector(state.Acceleration) and state.Acceleration or runtime.Vector3.zero)
+                                    -runtime.Vector3.new(0,gravity*multiplier,0))*scale*scale
+                                if not vector(acceleration) or acceleration.Magnitude>10000 then acceleration=runtime.Vector3.zero;window=classicHorizon end
+                            end
                         end
-                        if first then forecasts[#forecasts+1]={ball=ball,time=first*horizon};forecasted=true end
+                        local permitted
+                        if adaptive then
+                            local cache={}
+                            permitted=function(time)
+                                local allowed=cache[time]
+                                if allowed==nil then
+                                    allowed=api.canInteractAt(ball,sample.position+speed*time+acceleration*(.5*time*time))
+                                    cache[time]=allowed
+                                end
+                                return allowed
+                            end
+                        end
+                        local first=forecast(frame,size,sample.parts,speed,acceleration,window,frameSpeed,permitted)
+                        if first then
+                            local position=sample.position+speed*first+acceleration*(.5*first*first)
+                            forecasts[#forecasts+1]={ball=ball,time=first,position=position,kind=adaptive and 'early' or 'classic'};forecasted=true
+                        end
                     end
                     if turn and not present[ball] and not forecasted then
                         local ballVelocity=sample.velocity and sample.velocity*scale or speed
@@ -4509,7 +4979,7 @@ return function(runtime)
                     end
                 end
             end
-            for ball in pairs(history) do if not live[ball] then history[ball]=nil end end
+            for ball in pairs(shapes) do if not live[ball] then api.releaseBall(ball) end end
             table.sort(forecasts,function(a,b) return a.time<b.time end)
             return current,forecasts
         end
@@ -4530,6 +5000,19 @@ return function(runtime)
             local ok,value=pcall(ticket.eligible)
             return ok and value==true
         end
+        function api.poll(ticket)
+            if not ticket or ticket.polling or not ticket.nativePoll or ticket.done or not valid(ticket)
+                or not ticket.context or ticket.context.Cancelled or ticket.context.IsHit
+                or not api.canInteract(ticket.ball,ticket.move) then return end
+            ticket.polling=true
+            local ok,result=pcall(ticket.nativePoll)
+            ticket.polling=false
+            api.stats.frame_polls+=1
+            -- A changed native contract falls back to its original scheduler.
+            if not ok or type(result)~='boolean' then
+                ticket.nativePoll=nil;ticket.pollUnavailable=true;api.stats.frame_poll_fallbacks+=1
+            end
+        end
         local function restore()
             if not installation or not closed or next(tickets) then return end
             local installed=installation;installation=nil;installed.dead=true
@@ -4537,12 +5020,17 @@ return function(runtime)
             if d.orchestrator.prepare==installed.prepare then d.orchestrator.prepare=installed.oldPrepare end
             if d.orchestrator.buildContext==installed.build then d.orchestrator.buildContext=installed.oldBuild end
             if d.client.new==installed.new then d.client.new=installed.oldNew end
+            if installed.process and d.orchestrator.processHitboxCollision==installed.process then
+                d.orchestrator.processHitboxCollision=installed.oldProcess
+            end
         end
         local function install(d)
             if installation then return true end
             if type(d.orchestrator.prepare)~='function' or type(d.orchestrator.buildContext)~='function'
                 or type(d.client.new)~='function' then return false end
-            local state={dependencies=d,oldPrepare=d.orchestrator.prepare,oldBuild=d.orchestrator.buildContext,oldNew=d.client.new}
+            local state={dependencies=d,oldPrepare=d.orchestrator.prepare,oldBuild=d.orchestrator.buildContext,oldNew=d.client.new,
+                oldProcess=d.orchestrator.processHitboxCollision}
+            api.stats.frame_poll_available=type(state.oldProcess)=='function' and type(debugInfo)=='function'
             local oldPrepare,oldBuild,oldNew=state.oldPrepare,state.oldBuild,state.oldNew
             state.prepare=function(config,...)
                 local ticket=not state.dead and configs[config]
@@ -4550,6 +5038,7 @@ return function(runtime)
                 if not valid(ticket) then ticket.rejected=true;return false,nil,nil end
                 local values=table.pack(oldPrepare(config,...))
                 ticket.accepted=values[1]==true;ticket.rejected=not ticket.accepted
+                if ticket.accepted then api.stats.prepared+=1 end
                 return table.unpack(values,1,values.n)
             end
             state.build=function(config,charge,power,...)
@@ -4569,17 +5058,36 @@ return function(runtime)
                 local previous=frame and snapshot(ticket.ball,frame,size,d,ticket.move)
                 local hitbox=oldNew(owned,...);ticket.hitbox=hitbox
                 local originalTry=hitbox.tryCollidingWithBall
+                local function contact(kind)
+                    ticket.contact=kind
+                    if not ticket.contactCounted then ticket.contactCounted=true;api.stats.contacts+=1 end
+                    return ticket.ball
+                end
                 hitbox.tryCollidingWithBall=function(...)
+                    if ticket.nativeThread and not ticket.nativePoll and not ticket.pollUnavailable and ticket.nativeThread==coroutine.running() then
+                        -- Capture only the collision step currently executing inside
+                        -- this owned native stage. Its original closure keeps all
+                        -- serve checks, special behavior, payload and one-hit guards.
+                        local ok,caller=pcall(debugInfo,3,'f')
+                        local args,n,vararg=false,nil,nil
+                        local source,callerSource=false,nil
+                        if ok and type(caller)=='function' and caller~=state.oldProcess then
+                            args,n,vararg=pcall(debugInfo,caller,'a')
+                            source,callerSource=pcall(debugInfo,caller,'s')
+                        end
+                        if args and n==0 and vararg==false and source and callerSource==state.processSource then ticket.nativePoll=caller
+                        else ticket.pollUnavailable=true;api.stats.frame_poll_fallbacks+=1 end
+                    end
                     if not valid(ticket) or ticket.context.Cancelled or ticket.context.IsHit then return nil end
                     local result=originalTry(...)
                     if not valid(ticket) or not api.canInteract(ticket.ball,ticket.move) or hitbox.isDead() then return nil end
-                    if result==ticket.ball then ticket.contact='native';return result end
+                    if result==ticket.ball then return contact('native') end
                     local transform=hitbox.getTransform()
                     local now=snapshot(ticket.ball,transform.CFrame,transform.Size,d,ticket.move)
                     if ticket.motionChanged then previous=nil;ticket.motionChanged=nil end
                     -- Exact current query first, restricted to the registered target.
-                    if query(transform.CFrame,transform.Size,{ticket.ball})[1] then
-                        ticket.contact='native_target';return ticket.ball
+                    if now and now.near and query(transform.CFrame,transform.Size,{ticket.ball})[1] then
+                        return contact('native_target')
                     end
                     local past=previous
                     if now and (not previous or now.time>previous.time+1e-5) then previous=now end
@@ -4593,7 +5101,7 @@ return function(runtime)
                                 if entry then
                                     local contactPosition=past.position:Lerp(now.position,entry)
                                     if api.canInteractAt(ticket.ball,contactPosition,ticket.move) then
-                                        ticket.contact='continuous';return ticket.ball
+                                        return contact('continuous')
                                     end
                                 end
                             end
@@ -4604,6 +5112,20 @@ return function(runtime)
                 return hitbox
             end
             d.orchestrator.prepare=state.prepare;d.orchestrator.buildContext=state.build;d.client.new=state.new
+            if type(state.oldProcess)=='function' and type(debugInfo)=='function' then
+                local ok,source=pcall(debugInfo,state.oldProcess,'s')
+                if ok then state.processSource=source end
+                state.process=function(nativeContext,...)
+                    local ticket=not state.dead and contexts[nativeContext]
+                    if not ticket then return state.oldProcess(nativeContext,...) end
+                    ticket.nativeThread=coroutine.running()
+                    local values=table.pack(pcall(state.oldProcess,nativeContext,...))
+                    ticket.nativeThread=nil;ticket.nativePoll=nil
+                    if not values[1] then error(values[2],0) end
+                    return table.unpack(values,2,values.n)
+                end
+                d.orchestrator.processHitboxCollision=state.process
+            end
             installation=state
             return true
         end
@@ -4621,6 +5143,7 @@ return function(runtime)
             if not valid(ticket) then return nil end
             configs[config]=ticket;tickets[ticket]=true
             local function settled()
+                ticket.nativePoll=nil;ticket.nativeThread=nil
                 ticket.done=true;tickets[ticket]=nil;configs[config]=nil
                 if ticket.context then contexts[ticket.context]=nil end
                 restore()
@@ -4642,6 +5165,7 @@ return function(runtime)
         function api.cancel(ticket)
             if not ticket then return end
             ticket.cancelled=true
+            ticket.nativePoll=nil
             if ticket.context then ticket.context.Cancelled=true end
             if ticket.hitbox and type(ticket.hitbox.destroy)=='function' then pcall(ticket.hitbox.destroy) end
         end
@@ -4657,8 +5181,9 @@ return function(runtime)
             turns.reset()
             for ticket in pairs(tickets) do api.cancel(ticket) end
             table.clear(history)
+            for ball in pairs(shapes) do api.releaseBall(ball) end
             if probe then probe:Destroy();probe=nil end
-            params=nil
+            params=nil;table.clear(filterBalls);table.clear(querySet);table.clear(querySeen);table.clear(sampleWork);table.clear(nearWork)
             restore()
         end
         return api
@@ -4772,10 +5297,9 @@ return function(runtime)
         local services,ui,util,items,inventory,player=context.S,context.ui,context.util,context.items,context.inventory,context.LP
         local workspace,run=services.Workspace,services.RunService
         ui.registerNotify('score','Score Effect Changer')
-        local remote=context.knit.remote('BallService','RE','HitGround')
-        local green=runtime.Color3.fromRGB(0,255,0)
         local state={changer=false,random=false,effect='SupernovaScoreEffect',pool={},pull=true,emote=true,slow=true,guardTime=4,slowTime=4,debug=false}
-        local maid=context.Maid.new();local localScore,busy,watching=false,false,false
+        local maid=context.Maid.new();local watching,installation=false,nil;local watchCycle=0
+        local names,search={},''
         local kinds={SupernovaScoreEffect='pull',BlackHoleScoreEffect='pull',BallPortalScoreEffect='pull',GreenEnergyScoreEffect='pull',
             SixSeven2ScoreEffect='emote',EverybodyDanceScoreEffect='emote',TimeStopperEasterScoreEffect='slow',TimeStopperScoreEffect='slow'}
         local movers={BodyVelocity=true,BodyPosition=true,BodyForce=true,BodyThrust=true,BodyGyro=true,BodyAngularVelocity=true,
@@ -4887,36 +5411,83 @@ return function(runtime)
                 end))
             end
         end
-        local function fireScore(position)
-            if busy or not localScore or not remote or not context.env.firesignal then return end
-            busy=true
-            if state.random then local chosen=util.pick(items.lists.ScoreEffect,state.pool);if chosen then state.effect=chosen;ui.notify('Random Effect: '..chosen,nil,'score') end end
-            local effect=state.effect;local special=true
-            if effect=='GroundHit1' or effect=='GroundHit2' then special=effect=='GroundHit2';effect=nil end
-            local kind=effect and kinds[effect]
-            if kind and state[kind] then protect(kind,kind=='slow' and state.slowTime or state.guardTime) end
-            context.env.firesignal(remote.OnClientEvent,position,special,false,5,effect,player.Character,vector(-.0000020885916001134,1,-.000004710930170404))
-            runtime.task.wait(.5);busy=false;localScore=false
+        local function install(token)
+            if not watching or token~=watchCycle then return false end
+            if installation then return true end
+            local node=services.ReplicatedFirst
+            for _,name in ipairs({'Controllers','GameController','Effects','Registry','HitGround'}) do
+                node=node and node:FindFirstChild(name)
+            end
+            if not node then return false end
+            local ok,native=pcall(runtime.require,node)
+            if not ok or type(native)~='table' or type(native.play)~='function' or not watching or token~=watchCycle then return false end
+            local owned={native=native,original=native.play,dead=false}
+            owned.wrapper=function(payload,...)
+                local character=player.Character
+                if owned.dead or not watching or not (state.changer or state.random) or type(payload)~='table'
+                    or not character or payload.Character~=character or payload.IsOutOfBounds~=false
+                    or payload.IsReplay==true or payload.IsPreview==true then return owned.original(payload,...) end
+                local effect=state.effect
+                if state.random then
+                    local chosen=util.pick(names,state.pool)
+                    if chosen then effect=chosen;ui.notify('Random Effect: '..chosen,nil,'score') end
+                end
+                if type(effect)~='string' or effect=='' then return owned.original(payload,...) end
+                -- Replace the native payload before any visual/sound is spawned.
+                -- No second HitGround event, indicator, highlight or replay cue.
+                local replacement=table.clone(payload)
+                replacement.IsHardHit=effect~='GroundHit1'
+                replacement.ScoreEffect=(effect~='GroundHit1' and effect~='GroundHit2') and effect or nil
+                local kind=kinds[effect]
+                if kind and state[kind] then protect(kind,kind=='slow' and state.slowTime or state.guardTime) end
+                return owned.original(replacement,...)
+            end
+            local applied=pcall(function() native.play=owned.wrapper end)
+            if not applied then owned.dead=true;return false end
+            installation=owned;return true
         end
         local function stop()
-            watching=false;maid:Clean();stopGuard();busy=false;localScore=false
+            watching=false;watchCycle+=1;maid:Clean();stopGuard()
+            local owned=installation;installation=nil
+            if owned then
+                owned.dead=true
+                if owned.native.play==owned.wrapper then pcall(function() owned.native.play=owned.original end) end
+            end
         end
         context.maid:Give(stop)
         local function start()
-            if watching or not remote then return end
-            watching=true;local name=player.Name
-            maid:Give(remote.OnClientEvent:Connect(function(...)
-                for index=1,select('#',...) do if tostring(select(index,...))==name then localScore=true;break end end
-            end))
-            maid:Give(workspace.DescendantAdded:Connect(function(object)
-                if object.Name=='HitIndicator' and object:IsA('BasePart') and object.Color==green then fireScore(object.Position) end
-            end))
-            maid:Give(workspace.DescendantRemoving:Connect(function(object) if object.Name=='HitIndicator' then busy=false;localScore=false end end))
+            if watching then return end
+            watching=true;watchCycle+=1;local token=watchCycle;local pending
+            local function attempt()
+                pending=nil
+                if not watching or token~=watchCycle or install(token) then return end
+                pending=runtime.task.delay(1,attempt)
+            end
+            maid:Give(function() if pending then pcall(runtime.task.cancel,pending);pending=nil end end)
+            attempt()
+            if not installation then ui.notify('Waiting for the native score-effect handler.',5,'score') end
         end
         local function update() local enabled=state.changer or state.random;if enabled then start() else stop() end;inventory.mark('ScoreEffect',enabled) end
         inventory.painter('ScoreEffect',function(value) local effect=value or inventory.realEquipped.ScoreEffect;if effect then state.effect=effect end end)
+        local function rebuild()
+            names={};local seen={}
+            for _,name in ipairs(items.lists.ScoreEffect or {}) do
+                if type(name)=='string' and name~='' and not seen[name] then seen[name]=true;names[#names+1]=name end
+            end
+            table.sort(names,function(a,b) local x,y=string.lower(a),string.lower(b);return x==y and a<b or x<y end)
+        end
+        local function filtered()
+            local result={};local query=string.lower(search):match('^%s*(.-)%s*$')
+            for _,name in ipairs(names) do if query=='' or string.find(string.lower(name),query,1,true) then result[#result+1]=name end end
+            return result
+        end
+        rebuild();state.effect=names[1] or state.effect
         local group=ui.group('Visuals','Score Effect','Left')
-        local selected=group:AddDropdown('effectselect',{text='Select Score Effect',values=items.lists.ScoreEffect,default=items.lists.ScoreEffect and items.lists.ScoreEffect[1] or 'SupernovaScoreEffect',callback=function(value)
+        local selected,pool
+        local function refresh() local values=filtered();if selected then selected:SetValues(values) end;if pool then pool:SetValues(values) end end
+        group:AddInput('effectsearch',{text='Search effects',placeholder='Effect name',default='',noSave=true,
+            callback=function(value) search=tostring(value or '');refresh() end})
+        selected=group:AddDropdown('effectselect',{text='Select Score Effect',values=filtered(),default=state.effect,callback=function(value)
             if value then state.effect=value;ui.notify('Selected Effect: '..value,nil,'score') end
         end})
         group:AddToggle('scoreeffect',{text='ScoreEffect Changer',default=false,callback=function(value) state.changer=value;update() end})
@@ -4927,8 +5498,14 @@ return function(runtime)
         group:AddSlider('supernovastickduration',{text='Protection Duration',tip='Seconds the protection stays active after the effect fires',default=4,min=1,max=10,step=.5,callback=function(value) state.guardTime=value end})
         group:AddSlider('slowmoduration',{text='Slow Motion Protection',tip='Seconds to keep your movement normal after a Time Stopper effect',default=8,min=2,max=20,step=.5,callback=function(value) state.slowTime=value end})
         group:AddToggle('slowmodebug',{text='Log Slow Motion Changes',default=false,noSave=true,tip='Prints what the Time Stopper effect changed to the console (F9), for troubleshooting',callback=function(value) state.debug=value end})
-        local pool=group:AddDropdown('randomeffectpool',{text='Random Effect Pool',tip='Empty means all effects',values=items.lists.ScoreEffect,default={},multi=true,callback=function(values) state.pool=util.toSet(values) end})
-        items.onReady(function() selected:SetValues(items.lists.ScoreEffect);pool:SetValues(items.lists.ScoreEffect) end)
+        pool=group:AddDropdown('randomeffectpool',{text='Random Effect Pool',tip='Empty means all effects',values=filtered(),default={},multi=true,preserveSelection=true,callback=function(values)
+            state.pool={}
+            for key,value in pairs(values or {}) do
+                if type(key)=='string' and value==true then state.pool[key]=true
+                elseif type(value)=='string' then state.pool[value]=true end
+            end
+        end})
+        items.onReady(function() rebuild();refresh() end)
     end
 end
 
@@ -5629,7 +6206,7 @@ return function(runtime)
             api.ready=true;return true
         end
         function api.search(query)
-            query=string.lower(tostring(query or ''));local labels={}
+            query=string.lower(tostring(query or '')):match('^%s*(.-)%s*$');local labels={}
             for _,entry in ipairs(api.entries) do if query=='' or entry.search:find(query,1,true) then labels[#labels+1]=entry.label end end
             return labels
         end
@@ -6239,6 +6816,7 @@ end
 -- Module: features/uisettings
 modules["features/uisettings"]=function(__bundleRequire)
 -- Initializer 591; controls 1204-1212; mobile button 5618-5628/7976-7981.
+local createPerformance=__bundleRequire("core/performance")
 return function(runtime)
     return function(context)
         local ui, window = context.ui, context.ui.window
@@ -6340,6 +6918,17 @@ return function(runtime)
         context.maid:Give(function() if buttonMaid then buttonMaid:Clean();buttonMaid = nil end end)
         menu:AddKeybind('MenuKeybind', {text = 'Menu bind', default = 'RightShift', menuKey = true})
         menu:AddButton({label = 'Unload', text = 'Unload', tip = 'Remove the hub and undo all changes', callback = function() context.unload() end})
+        menu:AddButton({label='Performance report',text='Save',tip='Save current FPS, ping and Auto Receive counters for this test build',callback=function()
+            local report={version='V76_TESTE',environment=createPerformance(runtime).snapshot(),
+                receive=type(context.receivePerformance)=='function' and context.receivePerformance() or nil,
+                live_server_acceptance_verified=false,time=runtime.os.time()}
+            local ok,body=pcall(http.JSONEncode,http,report)
+            if not ok then ui.notify('Could not encode performance report.',5);return end
+            local config=context.config
+            if not config or type(config.writeSetting)~='function' then ui.notify('File saving is unavailable in this executor.',5);return end
+            local path=config.folder..'/performance_V76.json';local saved,message=config.writeSetting(path,body)
+            ui.notify(saved and ('Report saved: '..path) or ('Could not save report: '..tostring(message)),6)
+        end})
         local keybinds = ui.group('UI Settings', 'Keybinds', 'Left')
         keybinds:AddButton({label='Clear All Binds',text='Clear',tip='Remove every feature binding; keep the menu key so the hub can be reopened',callback=function()
             if type(ui.window.ClearFeatureBindings)=='function' then ui.window:ClearFeatureBindings() end
@@ -6868,12 +7457,12 @@ local names={
  autoapplyjersey='Auto Apply Jersey',akarianimation='Akari Dash Animation',
  notif_master='Show Notifications',attributesenable='Attributes',copyavatarenable='Copy Avatar',
 }
-local function children(parent,ids)
- for _,id in ipairs(ids) do layout.Parents[id]={id=parent,name=names[parent]} end
+local function children(parent,ids,editableWhenOff)
+ for _,id in ipairs(ids) do layout.Parents[id]={id=parent,name=names[parent],editableWhenOff=editableWhenOff} end
 end
 children('hitboxenable',{'hitboxsize','hitboxcolor'})
-children('autoreceive',{'autoreceivepower','autoreceivemove','autoreceiveturn'})
-children('dataautospin',{'dataautosearch','dataautotargets'})
+children('autoreceive',{'autoreceivepower','autoreceivemove','autoreceiveturn','autoreceivetiming'})
+children('dataautospin',{'dataautosearch','dataautotargets','dataautostatus','dataautotimeout','dataautotimeoutseconds'},true)
 children('autocorner',{'autocornerreach'})
 children('autocounter',{'autocountermove','autocounternetrange','autocounterlateral','autocounterdelay','autocounterjump'})
 children('kisukidive',{'kisukicharge','kisukiaim'})
@@ -6883,7 +7472,7 @@ children('ballesp',{'ballespcolor'})
 children('customprotect',{'customprotectname'})
 children('visuallevel',{'visuallevelvalue'})
 children('visualstreak',{'visualstreakvalue'})
-children('scoreeffect',{'effectselect'})
+children('scoreeffect',{'effectsearch','effectselect'})
 children('randomeffect',{'randomeffectpool'})
 children('supernovastick',{'supernovastickduration'})
 children('blockslowmo',{'slowmoduration','slowmodebug'})
@@ -6909,6 +7498,9 @@ layout.Buttons['Visuals/Visual Level']={['Apply Visual Level']='visuallevel',['A
 layout.Buttons['Character/Copy Avatar']={['Copy Avatar']='copyavatarenable',['Restore Original Avatar']='copyavatarenable'}
 function layout.owner(group,method,options)
  local id=options.id
+ if method=='CreateButton' and group.Tab.Name=='Main' and group.Name=='Data' and options.name=='Data Rollback' then
+  return {id='utility:Data Rollback',name='Data Rollback',utility=true,compactHeader=true,cleanActions=true}
+ end
  if method=='CreateKeybind' and layout.Keybinds[id] then return layout.Keybinds[id] end
  if layout.Parents[id] then return layout.Parents[id] end
  if type(id)=='string' and id:sub(1,6)=='notif_' and id~='notif_master' then return {id='notif_master',name=names.notif_master} end
@@ -6919,7 +7511,7 @@ function layout.owner(group,method,options)
  end
  if group.Tab.Name=='Configs' and group.Name=='Lag Switch' then return {id='lagswitch',name='Lag Switch'} end
  if group.Tab.Name=='Configs' and group.Name=='Autoexec' then return {id='Autoexec',name='Autoexec',editableWhenOff=true} end
- if method=='CreateToggle' then return {id=id or options.name,name=options.name} end
+ if method=='CreateToggle' then return {id=id or options.name,name=options.name,editableWhenOff=id=='dataautospin'} end
  return {id='utility:'..group.Name,name=group.Name,utility=true}
 end
 return layout
@@ -6931,6 +7523,7 @@ modules["ui/winds_original_menu"]=function(__bundleRequire)
 -- Data/callback bridge only. All visible controls are constructed by the supplied Winds UI.
 local createVendor=__bundleRequire("ui/winds_original_vendor")
 local layoutRules=__bundleRequire("ui/winds_control_layout")
+local isMobile=__bundleRequire("ui/mobile_device")
 return function(runtime)
  local input=runtime.game:GetService('UserInputService')
  local library={Windows={}}
@@ -6953,6 +7546,7 @@ return function(runtime)
   local window={MenuKey=keyName(config.menuKey),Width=698,Height=479,ScaleMultiplier=1,Tabs={},TabList={},Controls={},LogicalControls={},_serial=0,_keyControls={},_toggleBindings={},_panelsByTarget={}}
   if window.MenuKey=='None' then window.MenuKey='RightShift' end
   local adapted=table.clone(runtime);local vendor
+  if adapted.EnableAcrylic==nil and isMobile(runtime) then adapted.EnableAcrylic=false end
   adapted.MenuKey=function() return runtime.Enum.KeyCode[window.MenuKey] end
   adapted.MenuInputAllowed=function()
    if window._capturing or vendor and vendor._choosing_keybind then return false end
@@ -7073,9 +7667,9 @@ return function(runtime)
      self._fitting=false
     end
     function panel:CompactUtilityHeader()
-     if self.Tab.Name~='UI Settings' then return end
-     self.HeaderHeight=58
-     self.Header.Size=runtime.UDim2.new(1,0,0,58)
+     if self.Tab.Name~='UI Settings' and not self.CompactHeader then return end
+     self.HeaderHeight=self.CompactHeader and 44 or 58
+     self.Header.Size=runtime.UDim2.new(1,0,0,self.HeaderHeight)
      self.Header.ModuleName.Position=runtime.UDim2.new(.073,0,0,22)
      self.Header.Description.Visible=false
      local divider
@@ -7140,25 +7734,29 @@ return function(runtime)
      local item=control('Input',cfg);local start=#owner.instances
      item.Native=native:create_textbox({title=cfg.name,placeholder=cfg.placeholder,flag=item.Flag,callback=function(value) emit(item,value) end})
      item.Input=find(start,'Textbox','TextBox');item.Frame=item.Input
+     if cfg.Height then
+      native._size+=cfg.Height-item.Input.Size.Y.Offset
+      item.Input.Size=runtime.UDim2.new(item.Input.Size.X.Scale,item.Input.Size.X.Offset,0,cfg.Height)
+     end
      function item:Set(value)
       value=tostring(value or '');self.Input.Text=value;self.Native:update_text(value)
      end
      item:Set(cfg.value);panel:RefreshLayout();item._suppress=false;return item
     end
     function panel:CreateDropdown(cfg)
-     local item=control('Dropdown',cfg);local placeholder=cfg.placeholder or 'None'
+     local item=control('Dropdown',cfg);local placeholder=cfg.placeholder or 'None';local emptyLabel=cfg.placeholder or 'Label'
      local visible={}
      local function settings(values)
       values=table.clone(values or {});if #values==0 then values={placeholder} end
       visible={};for _,value in ipairs(values) do visible[value]=true end
-      return {title=cfg.name,flag=item.Flag,options=values,maximum_options=8,multi_dropdown=cfg.Multi==true,callback=function(value)
+      return {title=cfg.name,flag=item.Flag,options=values,maximum_options=cfg.MaxOptions or 8,multi_dropdown=cfg.Multi==true,touch_safe=cfg.TouchSafe==true,callback=function(value)
        if cfg.Multi then
         local map=selected(vendor._config._flags[item.Flag]);map[placeholder]=nil
         if cfg.PreserveSelection then
          if item._requestedSelection then map=table.clone(item._requestedSelection)
          else for name,enabled in pairs(item.Value or {}) do if enabled and not visible[name] then map[name]=true end end end
          local _,list=selected(map);vendor._config._flags[item.Flag]=list
-         if item.Label then item.Label.Text=#list>0 and table.concat(list,', ') or 'Label' end
+         if item.Label then item.Label.Text=#list>0 and table.concat(list,', ') or emptyLabel end
         end
         emit(item,map)
        else emit(item,value~=placeholder and value or nil) end
@@ -7173,21 +7771,48 @@ return function(runtime)
       else self.Native=native:create_dropdown(opts) end
       self.Frame=find(start,'Dropdown','TextButton');self.Button=self.Frame;self.OptionsFrame=self.Frame:FindFirstChild('Box',true).Options
       self.Label=self.Frame:FindFirstChild('CurrentOption',true)
+      if cfg.Scrollbar then
+       local rows=0;local rowHeight=cfg.RowHeight or 16
+       for _,button in ipairs(self.OptionsFrame:GetChildren()) do if button:IsA('TextButton') then
+        rows+=1;button.Size=runtime.UDim2.new(button.Size.X.Scale,button.Size.X.Offset,0,rowHeight);button.LayoutOrder=rows
+       end end
+       self.Native._size=3+math.min(rows,cfg.MaxOptions or 8)*rowHeight
+       self.OptionsFrame.Size=runtime.UDim2.fromOffset(207,self.Native._size)
+       self.OptionsFrame.Active=true;self.OptionsFrame.ScrollingEnabled=true;self.OptionsFrame.ClipsDescendants=true
+       self.OptionsFrame.ScrollingDirection=runtime.Enum.ScrollingDirection.Y
+       self.OptionsFrame.AutomaticCanvasSize=runtime.Enum.AutomaticSize.Y
+       self.OptionsFrame.CanvasSize=runtime.UDim2.fromOffset(0,rows*rowHeight+3)
+       self.OptionsFrame.ScrollBarThickness=3;self.OptionsFrame.ScrollBarImageTransparency=.25
+       self.OptionsFrame.ScrollBarImageColor3=runtime.Color3.fromRGB(184,190,198)
+      end
      end
      construct(item,false)
      function item:Set(value)
       if cfg.Multi then
        local map,list=selected(value);vendor._config._flags[self.Flag]=list
        if cfg.PreserveSelection then self._requestedSelection=map end
-       self.Label.Text=#list>0 and table.concat(list,', ') or 'Label'
+      self.Label.Text=#list>0 and table.concat(list,', ') or emptyLabel
        self.Native:update(list[1] or placeholder)
        self._requestedSelection=nil
       else self.Native:update(value~=nil and value or placeholder) end
      end
      function item:SetOptions(values)
+      if cfg.StableOptions then
+       local normalized=values or {};if #normalized==0 then normalized={placeholder} end
+       local same=#opts.options==#normalized
+       if same then for index,value in ipairs(normalized) do if opts.options[index]~=value then same=false;break end end end
+       if same then return end
+      end
+      local opened=cfg.StableOptions and self.Native._state
+      local scroll=cfg.StableOptions and self.OptionsFrame.CanvasPosition
       local value=self.Value;local suppress=self._suppress;self._suppress=true;opts=settings(values)
       if self.Native._state then self.Native:unfold_settings() end
-      construct(self,true);self:Set(value);self._suppress=suppress;panel:RefreshLayout()
+      construct(self,true);self:Set(value)
+      if opened then
+       self.Native:unfold_settings()
+       if scroll then self.OptionsFrame.CanvasPosition=runtime.Vector2.new(scroll.X,math.clamp(scroll.Y,0,math.max(0,self.OptionsFrame.CanvasSize.Y.Offset-self.Native._size))) end
+      end
+      self._suppress=suppress;panel:RefreshLayout()
      end
      item:Set(cfg.value);panel:RefreshLayout();item._suppress=false;return item
     end
@@ -7200,7 +7825,7 @@ return function(runtime)
       item.KeyLabel=child:FindFirstChildWhichIsA('TextLabel');item.KeyButton=item.KeyLabel:FindFirstChildWhichIsA('TextButton')
      end end
      if item.KeyLabel then bindStyle(item.KeyLabel,item.KeyLabel) end
-     if panel.Tab.Name=='UI Settings' then
+     if panel.Tab.Name=='UI Settings' or panel.CleanActions then
       item.Button.BackgroundColor3=runtime.Color3.fromRGB(32,35,40)
       item.Button.TextColor3=runtime.Color3.fromRGB(235,238,242)
       item.Button.TextTransparency=0;item.Button.BorderSizePixel=0;item.Button.BackgroundTransparency=.1
@@ -7214,8 +7839,9 @@ return function(runtime)
        local stroke=item.KeyLabel:FindFirstChildOfClass('UIStroke')
        if stroke then stroke.Color=runtime.Color3.fromRGB(184,190,198);stroke.Transparency=.55 end
       end
-      local extra=22-item.Frame.Size.Y.Offset
-      item.Frame.Size=runtime.UDim2.fromOffset(207,22);native._size+=extra
+      local height=panel.CleanActions and 30 or 22
+      local extra=height-item.Frame.Size.Y.Offset
+      item.Frame.Size=runtime.UDim2.fromOffset(207,height);native._size+=extra
       item.Button.Size=runtime.UDim2.new(1,-28,1,0)
       local right=item.KeyLabel and item.KeyLabel.Parent
       if right then
@@ -7230,7 +7856,9 @@ return function(runtime)
      local item=feature('Button',cfg,function() if type(cfg.callback)=='function' then runtime.task.spawn(cfg.callback) end end)
      -- Action buttons keep the native appearance; keyboard bindings belong to toggles.
      if item.KeyLabel then item.KeyLabel.Parent.Visible=false end
-     if panel.Tab.Name=='UI Settings' then item.Button.Size=runtime.UDim2.fromScale(1,1) end
+     if panel.Tab.Name=='UI Settings' or panel.CleanActions then item.Button.Size=runtime.UDim2.fromScale(1,1) end
+     function item:SetText(text) self.Button.Text=tostring(text or '') end
+     if panel.CleanActions then item:SetText(cfg.text or cfg.name);item.Button.TextXAlignment=runtime.Enum.TextXAlignment.Center end
      if item.KeyButton then for _,entry in ipairs(owner.callbacks[item.KeyButton.MouseButton1Click] or {}) do entry.connection:Disconnect() end end
      local press=vendor.NativeConnections['keybind_press_'..item.Flag]
      if press then press:Disconnect();vendor.NativeConnections['keybind_press_'..item.Flag]=nil end
@@ -7276,7 +7904,7 @@ return function(runtime)
     end
     function panel:CreateText(cfg)
      local item=control('Text',cfg);local start=#owner.instances
-     local compact=panel.Tab.Name=='UI Settings' or panel.GroupName=='Lag Switch'
+     local compact=cfg.compact==true or panel.Tab.Name=='UI Settings' or panel.GroupName=='Lag Switch'
      local initial=compact and 20 or 50
      item.Native=native:create_text({text=tostring(cfg.name or ''),CustomYSize=initial,customScale=initial})
      item.Frame=find(start,'Text','Frame');item.Label=item.Frame:FindFirstChildWhichIsA('TextLabel')
@@ -7331,6 +7959,7 @@ return function(runtime)
       if not card then
        card=self.Tab:_CreateCard({name=route.name,side=self.Side,group=self})
        card.FeatureId=not route.utility and route.id or nil;card.Utility=route.utility==true;card.EditableWhenOff=route.editableWhenOff==true
+       card.CompactHeader=route.compactHeader==true;card.CleanActions=route.cleanActions==true
        card.BindingKey=self.Tab.Name..'/'..self.Name..'/'..route.name
        self.CardsById[route.id]=card;self.Cards[#self.Cards+1]=card
        if card.Utility then
@@ -7523,6 +8152,7 @@ end
 -- Module: ui/winds_original_vendor
 modules["ui/winds_original_vendor"]=function(__bundleRequire)
 -- Native Winds UI; component declarations and callback bodies retained.
+local createPerformance=__bundleRequire("core/performance")
 return function(runtime)
  local game=runtime.game;local workspace=runtime.workspace or game:GetService('Workspace')
  local Enum,Font,TweenInfo=runtime.Enum,runtime.Font,runtime.TweenInfo
@@ -7530,6 +8160,7 @@ return function(runtime)
  local NumberSequence,NumberSequenceKeypoint=runtime.NumberSequence,runtime.NumberSequenceKeypoint
  local UDim,UDim2,Vector2,Vector3,CFrame=runtime.UDim,runtime.UDim2,runtime.Vector2,runtime.Vector3,runtime.CFrame
  local os,typeof,UserSettings,warn=runtime.os,runtime.typeof,runtime.UserSettings,runtime.warn
+ local performance=createPerformance(runtime)
  local private={};local function getgenv() return private end
  local LPH_NO_VIRTUALIZE,convertStringToTable,convertTableToString,optionSkibidi
  local function cloneref(value)
@@ -7800,6 +8431,7 @@ function AcrylicBlur:render(distance: number)
 	end
 
 	local function update()
+		if self._shown==false or self._quality_visible==false then return end
 		local top_left = positions.top_left
 		local top_right = positions.top_right
 		local bottom_right = positions.bottom_right
@@ -7835,6 +8467,7 @@ function AcrylicBlur:render(distance: number)
 	Connections['frame_absolute_position'] = ownedConnect(self._frame:GetPropertyChangedSignal('AbsolutePosition'),on_change)
 	Connections['frame_absolute_size'] = ownedConnect(self._frame:GetPropertyChangedSignal('AbsoluteSize'),on_change)
 
+	self._update=on_change
 	task.spawn(update)
 end
 
@@ -7859,6 +8492,7 @@ function AcrylicBlur:change_visiblity(state: boolean)
     local visible=self._shown~=false and state
     self._root.Transparency=visible and .98 or 1
     if self._effect then self._effect.Enabled=visible end
+    if visible and self._update then self._update() end
 end
 
 local Config = setmetatable({
@@ -8432,7 +9066,6 @@ function Library:create_ui()
 	Role.Parent = TextHolder
 
 	local RunService = game:GetService("RunService")
-	local Stats = game:GetService("Stats")
 
 	local StatsCapsule = Instance.new("Frame")
 	StatsCapsule.Name = "StatsCapsule"
@@ -8466,24 +9099,16 @@ function Library:create_ui()
 	StatsLabel.TextColor3 = Color3.fromRGB(230, 230, 235)
 	StatsLabel.Parent = StatsCapsule
 
-	local fps = 0
-	local frames = 0
-	local lastTick = os.clock()
-
-	ownedConnect(RunService.RenderStepped,function()
-		frames += 1
+	ownedConnect(RunService.RenderStepped,function(delta)
+		performance.frame(delta)
 		local now = os.clock()
-		if now - lastTick >= 1 then
-			fps = frames
-			frames = 0
-			lastTick = now
+
+		if now-(self._statsUpdated or -math.huge)>=.5 and self._ui_open~=false and Winds.Enabled~=false then
+			self._statsUpdated=now
+			local ping,_,available=performance.network()
+			local caption=string.format("FPS: %d  |  Ping: %s",performance.fps,available and (math.floor(ping*1000)..' ms') or '?')
+			if StatsLabel.Text~=caption then StatsLabel.Text=caption end
 		end
-
-		local ping = math.floor(
-			Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
-		)
-
-		StatsLabel.Text = string.format("FPS: %d  |  Ping: %d ms", fps, ping)
 	end)
 
 	local UIScale = Instance.new('UIScale')
@@ -10303,6 +10928,17 @@ end
 				function DropdownManager:update(option: string)
 
 					if settings.multi_dropdown then
+						if settings.touch_safe then
+							local entries = Library._config._flags[settings.flag]
+							if type(entries) ~= 'table' then entries = {} end
+							CurrentOption.Text = table.concat(entries, ', ')
+							for _, object in Options:GetChildren() do
+								if object.Name == 'Option' then
+									object.TextTransparency = table.find(entries, object.Text) and 0.2 or 0.6
+								end
+							end
+							Library._config._flags[settings.flag] = entries
+						else
 
 						if not Library._config._flags[settings.flag] then
 							Library._config._flags[settings.flag] = {};
@@ -10380,6 +11016,7 @@ end
 						CurrentOption.Text = table.concat(selected, ", ");
 
 						Library._config._flags[settings.flag] = convertStringToTable(CurrentOption.Text);
+						end
 					else
 
 						CurrentOption.Text = (typeof(option) == "string" and option) or option.Name
@@ -10463,7 +11100,7 @@ end
 					for index, value in settings.options do
 						local Option = Instance.new('TextButton')
 						Option.FontFace = Font.new('rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-						Option.Active = false
+						Option.Active = settings.touch_safe == true
 						Option.TextTransparency = 0.6000000238418579
 						Option.AnchorPoint = Vector2.new(0, 0.5)
 						Option.TextSize = 10
@@ -10490,7 +11127,7 @@ end
 						}
 						UIGradient.Parent = Option
 
-						ownedConnect(Option.MouseButton1Click,function()
+						ownedConnect(settings.touch_safe and Option.Activated or Option.MouseButton1Click,function()
 							if not Library._config._flags[settings.flag] then
 								Library._config._flags[settings.flag] = {};
 							end;
@@ -10528,7 +11165,7 @@ end
 					DropdownManager:update(settings.options[1])
 				end
 
-				ownedConnect(Dropdown.MouseButton1Click,function()
+				ownedConnect(settings.touch_safe and Dropdown.Activated or Dropdown.MouseButton1Click,function()
 					DropdownManager:unfold_settings()
 				end)
 

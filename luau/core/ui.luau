@@ -98,6 +98,8 @@ return function(runtime)
             local control = self.panel:CreateDropdown({id = id, name = config.text or id, description = config.tip,
                 options = config.values or {}, value = config.default, Multi = config.multi == true,
                 PreserveSelection = config.preserveSelection == true,
+                TouchSafe = config.touchSafe == true, StableOptions = config.stableOptions == true,
+                MaxOptions = config.maxOptions, RowHeight = config.rowHeight, Scrollbar = config.scrollbar,
                 placeholder = config.placeholder, callback = changed(option, config)})
             bind(option, config, control, true)
             function option:SetValues(values) control:SetOptions(values) end
@@ -106,7 +108,7 @@ return function(runtime)
         function Group:AddInput(id, config)
             local option = state(id, config, config.default or '')
             local control = self.panel:CreateInput({id = id, name = config.text or id, description = config.tip,
-                value = option.Value, placeholder = config.placeholder or '', callback = changed(option, config)})
+                value = option.Value, placeholder = config.placeholder or '', Height = config.height, callback = changed(option, config)})
             bind(option, config, control, true)
             return save(api.options, id, config, option)
         end
@@ -134,8 +136,9 @@ return function(runtime)
             return self.panel:CreateButton({name = config.label or config.text or 'Run',
                 text = config.text or 'Run', description = config.tip, callback = config.callback})
         end
-        function Group:AddLabel(text)
-            return self.panel:CreateText({name = text})
+        function Group:AddLabel(text, config)
+            config = config or {}
+            return self.panel:CreateText({id = config.id, name = text, compact = config.compact})
         end
         return api
     end

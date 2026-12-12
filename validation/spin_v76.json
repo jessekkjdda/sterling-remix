@@ -1,0 +1,51 @@
+{
+  "version": "V76_TESTE",
+  "passed": true,
+  "baseline": "V75_TESTE",
+  "compiled": 136,
+  "loader_checks": 48,
+  "public_checks": 11337,
+  "new_lucky_stop_checks": 497,
+  "winning_matrix_worlds": 40,
+  "winning_matrix": "Every winner position 1..10, either selected ID, timeout on/off, profile replication lag, selected animation fillers",
+  "modules_changed": [
+    "luau/features/data_auto_spin.luau",
+    "luau/features/uisettings.luau"
+  ],
+  "modules_identical": 64,
+  "bundle_sha256": "a76f5b8aeb73fc00e0993b42136752c92a069af32db81f34b19da56bc74f6076",
+  "loader_sha256": "f175925dee874c371d1dc2ec3c5427f1233c0d283acae46b57f1925a32bfc0d6",
+  "loader_identical_to_v75": true,
+  "currency": {
+    "balance_getter": "StyleController.LuckySpins",
+    "roll_argument": true,
+    "regular_fallback": false,
+    "checkpoint_spin_type": "Lucky"
+  },
+  "stop_behavior": [
+    "serializes the complete iteration through response processing",
+    "validates a dense final response and compares exact stable ID against request-time and current targets",
+    "disables feature/toggle before persisting a win, clears wait/pending/handoff",
+    "checks current styles/native pending result before invoking and before/after rollback RPC",
+    "unknown/ambiguous response stops without another spin or rollback",
+    "checks generation/toggle after operations that may yield"
+  ],
+  "additional_cases": [
+    "both balances independently tracked in PC/mobile hub integration",
+    "winning tenth result never enters timeout or rollback",
+    "reentrancy during invocation/persistence and checkpoint write failure",
+    "late targets during timeout and rollback gates",
+    "legacy handoff/mode migration and uncertain regular pending record",
+    "no Lucky balance despite regular stock; no regular stock despite Lucky balance",
+    "missing game state prevents spending"
+  ],
+  "native_currency_contract_reviewed": [
+    "real StyleController uses LuckySpins for true and calls Roll(isLucky)",
+    "download StyleController uses the same true/LuckySpins contract"
+  ],
+  "live_roblox_execution": false,
+  "boundaries": "network, engine, touch and files simulated; actual hub/UI/config exercised",
+  "absolute_runtime_guarantee": false,
+  "guarantee_limit": "Cannot undo an already sent RPC, guarantee server persistence, or control executor failure/other scripts/old queued source",
+  "main_updated": false
+}

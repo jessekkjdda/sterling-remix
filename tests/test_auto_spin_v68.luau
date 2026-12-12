@@ -8,7 +8,7 @@ do
  check(f.rollbacks==1 and f.teleports==1,'ten misses cause exactly one rollback and rejoin')
  check(f.ledger().active and f.ledger().count==10 and f.ledger().phase=='teleporting','continuation is checkpointed before leaving')
  check(f.queued==1 and c.ui.toggles.dataautospin.Value,'resume is queued while the feature remains enabled')
- for _,lucky in ipairs(f.rpcArgs) do check(lucky==false,'only regular spins are used') end
+ for _,lucky in ipairs(f.rpcArgs) do check(lucky==true,'only Lucky spins are used') end
  c.maid:Clean()
 end
 for _,nth in {1,5,10} do
@@ -44,7 +44,7 @@ for _,condition in {'queue','write','flush','locked','empty_targets','empty_spin
  local f,c=world();if condition~='empty_targets' then f.select({'S'}) end
  if condition=='queue' then f.queueFail=true elseif condition=='write' then f.writeFail=true
  elseif condition=='flush' then f.flushFail=true elseif condition=='locked' then f.locked[1]=true
- elseif condition=='empty_spins' then f.spins=0 end
+ elseif condition=='empty_spins' then f.luckySpins=0 end
  f.enable();for _=1,3 do f.advance() end
  check(f.rolls==0 and f.rollbacks==0 and not c.ui.toggles.dataautospin.Value,'preflight failure spends no spins: '..condition)
  c.maid:Clean()
@@ -61,7 +61,7 @@ do
  c.maid:Clean()
 end
 do
- local f,c=world();f.select({'S'});f.spins=3;f.enable();for _=1,15 do f.advance() end
+ local f,c=world();f.select({'S'});f.luckySpins=3;f.enable();for _=1,15 do f.advance() end
  check(f.rolls==3 and f.rollbacks==1 and f.teleports==1,'an exhausted smaller balance ends the batch without exceeding ten')
  c.maid:Clean()
 end
@@ -78,9 +78,9 @@ do
 end
 for _,consumed in {false,true} do
  local f,c=world();f.select({'S'})
- local state={version=1,active=true,job='server-A',place=123,count=3,pending=true,balanceBefore=100,beforeId='A',phase='rolling'}
+ local state={version=1,active=true,job='server-A',place=123,count=3,spinType='Lucky',pending=true,balanceBefore=100,beforeId='A',phase='rolling'}
  c.env.fs.write('FalseHub/style_auto_spin.json',c.S.HttpService:JSONEncode(state))
- if consumed then f.spins=99 end
+ if consumed then f.luckySpins=99 end
  f.enable();for _=1,20 do f.advance() end
  check(consumed and f.rolls==7 or not consumed and f.rolls==0,'same-server pending checkpoint cannot create an eleventh spin')
  check(consumed and f.rollbacks==1 or not consumed and f.rollbacks==0,'uncertain pending RPC does not trigger rollback')

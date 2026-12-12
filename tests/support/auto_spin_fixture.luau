@@ -26,9 +26,9 @@ return function(shared,job)
  f.registry=registry
  local content=f.instance('Content','Folder',c.S.ReplicatedStorage)
  f.instance('Style','ModuleScript',content).moduleValue=registry
- f.slots={'A'};f.spins=100;f.slot=1;f.locked={};f.rolls=0;f.accepted=0;f.results={};f.rpcArgs={};f.queued=0;f.teleports=0;f.rollbacks=0
+ f.slots={'A'};f.spins=100;f.luckySpins=100;f.slot=1;f.locked={};f.rolls=0;f.accepted=0;f.results={};f.rpcArgs={};f.queued=0;f.teleports=0;f.rollbacks=0
  f.controller={Styles=function() return f.slots end,CurrentStyleSlot=function() return f.slot end,
-  Spins=function() return f.spins end,LockedSlots=function() return f.locked end,IsSpinning=function() return f.manualRolling==true end}
+  Spins=function() return f.spins end,LuckySpins=function() return f.luckySpins end,LockedSlots=function() return f.locked end,IsSpinning=function() return f.manualRolling==true end}
  f.controllers.StyleController=f.controller
  local remote=f.instance('Roll','RemoteFunction',c.S.ReplicatedStorage)
  function remote:InvokeServer(lucky)
@@ -36,7 +36,7 @@ return function(shared,job)
   if f.onRoll then return f.onRoll(f.rolls) end
   local entry=f.results[f.rolls] or {'A'}
   if type(entry)=='string' then return false,entry end
-  f.accepted+=1;f.spins-=1;f.slots[f.slot]=entry[#entry]
+  f.accepted+=1;if lucky==true then f.luckySpins-=1 else f.spins-=1 end;f.slots[f.slot]=entry[#entry]
   return true,copy(entry)
  end
  f.remotes['StyleService/RF/Roll']=remote;f.rollRemote=remote
@@ -47,7 +47,9 @@ return function(shared,job)
  function f.rollback(allowed)
   if allowed and not allowed() then return false,'cancelled' end
   f.rollbacks+=1;if f.teleportFail then return false,'teleport failed' end
-  f.teleports+=1;return true
+  if f.onRollback then f.onRollback() end
+  if allowed and not allowed() then return false,'cancelled' end
+  f.teleports+=1;if f.onTeleport then f.onTeleport() end;return true
  end
  local group=c.ui.group('Main','Data','Right')
  f.api=require('../../luau/features/data_auto_spin')(r)(c,group,f.rollback)

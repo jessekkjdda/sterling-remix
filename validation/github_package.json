@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V68_TESTE",
+  "version": "V76_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -10,6 +10,7 @@
     "luau/core/items.luau",
     "luau/core/knit.luau",
     "luau/core/maid.luau",
+    "luau/core/performance.luau",
     "luau/core/roster.luau",
     "luau/core/rotation.luau",
     "luau/core/textwatch.luau",
@@ -41,6 +42,7 @@
     "luau/features/movement.luau",
     "luau/features/playercard.luau",
     "luau/features/protect.luau",
+    "luau/features/receive_forecast.luau",
     "luau/features/receive_motion.luau",
     "luau/features/receive_native.luau",
     "luau/features/receive_turn.luau",
@@ -81,10 +83,18 @@
     "versions/V65_TESTE.lua",
     "versions/V66_TESTE.lua",
     "versions/V67_TESTE.lua",
+    "versions/V68_TESTE.lua",
+    "versions/V69_TESTE.lua",
+    "versions/V70_TESTE.lua",
+    "versions/V71_TESTE.lua",
+    "versions/V72_TESTE.lua",
     "tests/support/auto_spin_fixture.luau",
     "tests/support/native_shift_fixture.luau",
     "tests/support/receive_fixture.luau",
     "tests/support/receive_flow.luau",
+    "tests/support/receive_loop_fixture.luau",
+    "tests/support/score_fixture.luau",
+    "tests/support/spin_hub_fixture.luau",
     "tests/support/test_async_fixture.luau",
     "tests/support/test_black_fixture.luau",
     "tests/support/test_feature_fixture.luau",
@@ -98,16 +108,30 @@
     "tests/support/tsh_visual_fixture.luau",
     "tests/test_auto_spin_v68.luau",
     "tests/test_autoreceive_v60.luau",
+    "tests/test_data_layout_v72.luau",
     "tests/test_data_rollback_v68.luau",
     "tests/test_original_shift_v66.luau",
+    "tests/test_performance_v69.luau",
+    "tests/test_receive_adaptive_v69.luau",
+    "tests/test_receive_broadphase_v69.luau",
     "tests/test_receive_geometry_v57.luau",
+    "tests/test_receive_heartbeat_v70.luau",
+    "tests/test_receive_high_v74.luau",
     "tests/test_receive_modes_v67.luau",
     "tests/test_receive_motion_v60.luau",
     "tests/test_receive_power_ui_v60.luau",
     "tests/test_receive_turn_v67.luau",
     "tests/test_receive_ui_v67.luau",
+    "tests/test_receive_ui_v69.luau",
+    "tests/test_scoreeffect_ui_v71.luau",
+    "tests/test_scoreeffect_v71.luau",
     "tests/test_shift_indicator_v66.luau",
+    "tests/test_spin_lucky_v76.luau",
     "tests/test_spin_queue_v68.luau",
+    "tests/test_spin_resume_ui_v73.luau",
+    "tests/test_spin_resume_v73.luau",
+    "tests/test_spin_timeout_v75.luau",
+    "tests/test_spin_touch_ui_v75.luau",
     "tests/test_spin_ui_v68.luau",
     "tests/test_style_catalog_v68.luau",
     "tests/test_tsh_loss_v59.luau",
@@ -115,9 +139,79 @@
     "tests/test_ui_clicks_v57.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 112,
+  "compiled_count": 136,
   "loader_checks": 48,
   "feature_suites": [
+    {
+      "name": "test_spin_lucky_v76",
+      "checks": 497,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_timeout_v75",
+      "checks": 98,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_touch_ui_v75",
+      "checks": 124,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_high_v74",
+      "checks": 96,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_resume_v73",
+      "checks": 78,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_resume_ui_v73",
+      "checks": 52,
+      "mismatches": 0
+    },
+    {
+      "name": "test_data_layout_v72",
+      "checks": 132,
+      "mismatches": 0
+    },
+    {
+      "name": "test_scoreeffect_v71",
+      "checks": 51,
+      "mismatches": 0
+    },
+    {
+      "name": "test_scoreeffect_ui_v71",
+      "checks": 40,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_heartbeat_v70",
+      "checks": 312,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_adaptive_v69",
+      "checks": 488,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_broadphase_v69",
+      "checks": 395,
+      "mismatches": 0
+    },
+    {
+      "name": "test_performance_v69",
+      "checks": 17,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_ui_v69",
+      "checks": 42,
+      "mismatches": 0
+    },
     {
       "name": "test_auto_spin_v68",
       "checks": 47,
@@ -195,7 +289,7 @@
     },
     {
       "name": "test_ui_clicks_v57",
-      "checks": 2080,
+      "checks": 2108,
       "mismatches": 0
     },
     {
@@ -204,10 +298,10 @@
       "mismatches": 0
     }
   ],
-  "feature_checks": 8887,
+  "feature_checks": 11337,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "dd53db99529e7e1845b4e93871010aaf947e18c93965b9992f122f0df189806b",
+  "bundle_sha256": "a76f5b8aeb73fc00e0993b42136752c92a069af32db81f34b19da56bc74f6076",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

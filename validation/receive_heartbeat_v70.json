@@ -1,0 +1,199 @@
+{
+  "version": "V70_TESTE",
+  "passed": true,
+  "bundle_sha256": "983dc7ec27e5c1f9d1d6e4011fbc11c5e8eaf33b6ab8e630ff1775f5b4f30baa",
+  "behavior_change": "Restores the V68 Heartbeat subscription alongside RenderStepped. All other V69 runtime behavior retained; report version/path relabeled only.",
+  "unchanged_modules": 64,
+  "changed_modules": [
+    "luau/features/autoreceive.luau",
+    "luau/features/uisettings.luau"
+  ],
+  "compiled_files": 121,
+  "loader_checks": 48,
+  "public_feature_checks": 10141,
+  "public_feature_suites": [
+    {
+      "name": "test_receive_heartbeat_v70",
+      "checks": 312,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_adaptive_v69",
+      "checks": 488,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_broadphase_v69",
+      "checks": 395,
+      "mismatches": 0
+    },
+    {
+      "name": "test_performance_v69",
+      "checks": 17,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_ui_v69",
+      "checks": 42,
+      "mismatches": 0
+    },
+    {
+      "name": "test_auto_spin_v68",
+      "checks": 47,
+      "mismatches": 0
+    },
+    {
+      "name": "test_style_catalog_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_queue_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_ui_v68",
+      "checks": 40,
+      "mismatches": 0
+    },
+    {
+      "name": "test_data_rollback_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_turn_v67",
+      "checks": 67,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_modes_v67",
+      "checks": 49,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_ui_v67",
+      "checks": 32,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_visual_v64",
+      "checks": 5695,
+      "mismatches": 0
+    },
+    {
+      "name": "test_original_shift_v66",
+      "checks": 77,
+      "mismatches": 0
+    },
+    {
+      "name": "test_shift_indicator_v66",
+      "checks": 52,
+      "mismatches": 0
+    },
+    {
+      "name": "test_autoreceive_v60",
+      "checks": 131,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_motion_v60",
+      "checks": 456,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_geometry_v57",
+      "checks": 18,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_power_ui_v60",
+      "checks": 68,
+      "mismatches": 0
+    },
+    {
+      "name": "test_ui_clicks_v57",
+      "checks": 2080,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_loss_v59",
+      "checks": 45,
+      "mismatches": 0
+    }
+  ],
+  "private_native_checks": 1820,
+  "private_native_suites": [
+    {
+      "name": "test_native",
+      "checks": 64,
+      "mismatches": 0
+    },
+    {
+      "name": "test_edges",
+      "checks": 744,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_modes_turn_v67",
+      "checks": 120,
+      "mismatches": 0
+    },
+    {
+      "name": "test_adaptive_native_v69",
+      "checks": 336,
+      "mismatches": 0
+    },
+    {
+      "name": "test_heartbeat_timing_v70",
+      "checks": 556,
+      "mismatches": 0
+    }
+  ],
+  "phase_regression": {
+    "fps": [
+      15,
+      20,
+      30,
+      60,
+      144,
+      240
+    ],
+    "public_checks": 312,
+    "original_native_checks": 556,
+    "comparison": "V68, delivered V69 and V70; 96 constructed comparisons; V70 prepares on the same first Heartbeat in all 84 cases where V68 does. Registration timing only, not live server scoring."
+  },
+  "query_benchmarks": [
+    {
+      "scenario": "far",
+      "frames": 180,
+      "v68_queries": 360,
+      "v70_queries": 0,
+      "sends": 0
+    },
+    {
+      "scenario": "outside",
+      "frames": 180,
+      "v68_queries": 360,
+      "v70_queries": 0,
+      "sends": 0
+    },
+    {
+      "scenario": "contact",
+      "frames": 180,
+      "v68_queries": 361,
+      "v70_queries": 323,
+      "sends": 1
+    }
+  ],
+  "mismatches": 0,
+  "live_roblox_execution": false,
+  "main_loader_updated": false,
+  "limitations": [
+    "Engine/network boundaries are mocked. No live mobile/PC FPS benchmark or live packet-delay/server-scoring measurement.",
+    "Restoring Heartbeat restores its processing cost; other cache, broad-phase and UI optimizations are unchanged.",
+    "The previous between-phase preparation regression is covered. This does not guarantee all reported live failures are fixed.",
+    "No private native bodies, hashes, place dumps or runtime user reports are uploaded."
+  ]
+}

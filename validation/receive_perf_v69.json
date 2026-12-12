@@ -1,0 +1,254 @@
+{
+  "version": "V69_TESTE",
+  "passed": true,
+  "bundle_sha256": "a21788c27b5514d229e586d63d82594bdcefd8192ad009198fb3774ffa0ed111",
+  "delivery": "Separate TXT export only; main loader not updated.",
+  "behavior": [
+    "Adaptive plans native preparation from measured RTT/jitter, frame duration and a budget capped inside native action duration. Classic retains the short lookahead.",
+    "Opening preparation can use a predicted legal contact position while the current ball is still outside contact range or across the net. Sending still requires actual current/observed contact and native range/court/state/cooldown checks.",
+    "Per-ball server touch identity can bridge unchanged stale global attributes; a newer global rally timestamp supersedes that pending enemy event.",
+    "Forecast uses exposed native gravity/multiplier and acceleration. Target/Step customizations and nonzero jerk use a short conservative window.",
+    "One RenderStepped candidate pass follows native visual ball physics; a pending action avoids another full candidate pass.",
+    "Instance geometry cache is invalidated by physical-part events/PrimaryPart changes; current sizes, positions and CanQuery remain live. Conservative bounding spheres reject only impossible current queries.",
+    "UI shares bounded ping sampling, updates its label at most twice per second and skips hidden-menu network polling. Mobile omits acrylic by default, hidden acrylic pauses, mobile landing marker is 10 Hz and unchanged hitbox poses are not rewritten.",
+    "Set power and minimum-charge Bump retain target-specific native keys. Report export contains sampled environment and callback/query counters."
+  ],
+  "compiled_files": 119,
+  "loader_checks": 48,
+  "public_feature_checks": 9829,
+  "public_feature_suites": [
+    {
+      "name": "test_receive_adaptive_v69",
+      "checks": 488,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_broadphase_v69",
+      "checks": 395,
+      "mismatches": 0
+    },
+    {
+      "name": "test_performance_v69",
+      "checks": 17,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_ui_v69",
+      "checks": 42,
+      "mismatches": 0
+    },
+    {
+      "name": "test_auto_spin_v68",
+      "checks": 47,
+      "mismatches": 0
+    },
+    {
+      "name": "test_style_catalog_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_queue_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_ui_v68",
+      "checks": 40,
+      "mismatches": 0
+    },
+    {
+      "name": "test_data_rollback_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_turn_v67",
+      "checks": 67,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_modes_v67",
+      "checks": 49,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_ui_v67",
+      "checks": 32,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_visual_v64",
+      "checks": 5695,
+      "mismatches": 0
+    },
+    {
+      "name": "test_original_shift_v66",
+      "checks": 77,
+      "mismatches": 0
+    },
+    {
+      "name": "test_shift_indicator_v66",
+      "checks": 52,
+      "mismatches": 0
+    },
+    {
+      "name": "test_autoreceive_v60",
+      "checks": 131,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_motion_v60",
+      "checks": 456,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_geometry_v57",
+      "checks": 18,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_power_ui_v60",
+      "checks": 68,
+      "mismatches": 0
+    },
+    {
+      "name": "test_ui_clicks_v57",
+      "checks": 2080,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_loss_v59",
+      "checks": 45,
+      "mismatches": 0
+    }
+  ],
+  "private_native_suites": [
+    {
+      "name": "original_sender_power",
+      "checks": 64
+    },
+    {
+      "name": "original_edges",
+      "checks": 744
+    },
+    {
+      "name": "original_modes_turn",
+      "checks": 120
+    },
+    {
+      "name": "early_preparation_original_pipeline",
+      "checks": 336
+    }
+  ],
+  "private_native_checks": 1264,
+  "native_edge_worlds": 96,
+  "unchanged_production_modules": [
+    "luau/main.luau",
+    "luau/factories.luau",
+    "luau/module_loader.luau",
+    "luau/feature_order.luau",
+    "luau/runtime_bindings.luau",
+    "luau/sterling_main.luau",
+    "luau/core/config.luau",
+    "luau/core/env.luau",
+    "luau/core/floatbtn.luau",
+    "luau/core/hooks.luau",
+    "luau/core/inventory.luau",
+    "luau/core/items.luau",
+    "luau/core/knit.luau",
+    "luau/core/maid.luau",
+    "luau/core/roster.luau",
+    "luau/core/textwatch.luau",
+    "luau/core/ui.luau",
+    "luau/core/util.luau",
+    "luau/features/airmovement.luau",
+    "luau/features/animations.luau",
+    "luau/features/attributes.luau",
+    "luau/features/autocorner.luau",
+    "luau/features/autoshiftlock.luau",
+    "luau/features/avatar.luau",
+    "luau/features/ball.luau",
+    "luau/features/ballesp.luau",
+    "luau/features/characterlines.luau",
+    "luau/features/configs.luau",
+    "luau/features/data.luau",
+    "luau/features/jersey.luau",
+    "luau/features/jumpesp.luau",
+    "luau/features/maxserve.luau",
+    "luau/features/movement.luau",
+    "luau/features/playercard.luau",
+    "luau/features/protect.luau",
+    "luau/features/scoreeffect.luau",
+    "luau/features/spikesettings.luau",
+    "luau/features/spikesettings2.luau",
+    "luau/features/spikesettings2_ui.luau",
+    "luau/features/spins_engine.luau",
+    "luau/features/visuallevel.luau",
+    "luau/ui/sterling_settings.luau",
+    "luau/ui/sterling_bindings.luau",
+    "luau/ui/mobile_device.luau",
+    "luau/core/rotation.luau",
+    "luau/features/tsh_bar_lock.luau",
+    "luau/features/tsh_bar_visual.luau",
+    "luau/features/desync_rotation_guard.luau",
+    "luau/features/lag_switch.luau",
+    "luau/features/tsh_bar_lock_legit.luau",
+    "luau/features/corner_trajectory.luau",
+    "luau/features/shift_indicator.luau",
+    "luau/features/receive_turn.luau",
+    "luau/features/style_catalog.luau",
+    "luau/features/data_auto_spin.luau"
+  ],
+  "query_benchmarks": [
+    {
+      "scenario": "far_ball",
+      "frames": 180,
+      "v68_queries": 360,
+      "v69_queries": 0,
+      "v68_sends": 0,
+      "v69_sends": 0
+    },
+    {
+      "scenario": "outside_contact_volume",
+      "frames": 180,
+      "v68_queries": 360,
+      "v69_queries": 0,
+      "v68_sends": 0,
+      "v69_sends": 0
+    },
+    {
+      "scenario": "stationary_contact",
+      "frames": 180,
+      "v68_queries": 361,
+      "v69_queries": 163,
+      "v68_sends": 1,
+      "v69_sends": 1
+    }
+  ],
+  "fps_values": [
+    15,
+    20,
+    30,
+    60,
+    144,
+    240
+  ],
+  "planner_rtt_ms_values": [
+    0,
+    90,
+    180,
+    350
+  ],
+  "mismatches": 0,
+  "live_roblox_execution": false,
+  "main_loader_updated": false,
+  "limitations": [
+    "No live mobile/Delta test, live packet-delay measurement or server acceptance guarantee. Engine, network and GUI boundaries are mocked; RTT values feed the planner rather than a live network.",
+    "Operation counts demonstrate eliminated work, not a measured FPS gain. Callback elapsed time omits GPU and asynchronous native work.",
+    "Actual hitbox geometry, native duration/cooldown and real collision are unchanged. Low FPS, network loss/jitter, unpredicted motion or custom trajectories can still defeat a receive.",
+    "Turn forecasting keeps the existing conservative observed-turn model. A new flick or future reversal is not known in advance.",
+    "Autoexec configured to the normal main loader rejoins into V68; using this standalone test on rejoin requires selecting its TXT URL as the local Autoexec source.",
+    "No private native module bodies, native hashes, place dumps or runtime user reports are uploaded."
+  ]
+}

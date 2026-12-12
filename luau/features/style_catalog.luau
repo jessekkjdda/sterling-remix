@@ -72,7 +72,7 @@ return function(runtime)
             api.ready=true;return true
         end
         function api.search(query)
-            query=string.lower(tostring(query or ''));local labels={}
+            query=string.lower(tostring(query or '')):match('^%s*(.-)%s*$');local labels={}
             for _,entry in ipairs(api.entries) do if query=='' or entry.search:find(query,1,true) then labels[#labels+1]=entry.label end end
             return labels
         end

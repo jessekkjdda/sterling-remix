@@ -1,12 +1,16 @@
 -- Predictive preparation and continuous contacts through the selected native receive action.
 local createNative=require('./receive_native')
+local createPerformance=require('../core/performance')
 return function(runtime)
     return function(context)
         local services,ui,player=context.S,context.ui,context.LP
         local storage,run,collection=services.ReplicatedStorage,services.RunService,services.CollectionService
         local native=createNative(runtime)(context)
+        local performance=createPerformance(runtime)
         local enabled,stepping,warned,generation=false,false,false,0
         local entries,hits={},{};local serial=0;local hitConnection
+        local tracked,balls,seen={},{},{};local tagSignals=false
+        local metrics={steps=0,cpu_total=0,cpu_max=0,own_touch_ack=0}
         local power=1;local active
         local maid=context.Maid.new()
         ui.registerNotify('autoreceive','Auto Receive')
@@ -19,10 +23,13 @@ return function(runtime)
                 and state~=runtime.Enum.HumanoidStateType.Jumping and state~=runtime.Enum.HumanoidStateType.Freefall
         end
         local function collect()
-            local balls,seen={},{}
+            table.clear(balls);table.clear(seen)
             -- The native controller tags a ball before parenting/naming it. Sampling its
             -- live collection also catches spawns renamed after Workspace.ChildAdded.
-            for _,ball in ipairs(collection:GetTagged('Ball')) do
+            if not tagSignals then
+                table.clear(tracked);for _,ball in ipairs(collection:GetTagged('Ball')) do tracked[ball]=true end
+            end
+            for ball in pairs(tracked) do
                 if ball:IsA('Model') and ball.Parent and ball.Name:match('^CLIENT_BALL_%d+$') then
                     balls[#balls+1]=ball;seen[ball]=true
                     if not entries[ball] then entries[ball]={handled=false,id=ball:GetAttribute('ServerId'),revision=0} end
@@ -31,6 +38,7 @@ return function(runtime)
             for ball,entry in pairs(entries) do
                 if not seen[ball] then
                     if entry.id~=nil then hits[entry.id]=nil end
+                    native.releaseBall(ball)
                     entries[ball]=nil
                 end
             end
@@ -44,6 +52,13 @@ return function(runtime)
                 local team=storage:GetAttribute('LastHitTeam')
                 local hitter=storage:GetAttribute('LastHitter')
                 local timestamp=storage:GetAttribute('LastHitTimestamp')
+                -- A per-ball server touch can arrive before the replicated global
+                -- attributes. Trust that identified touch only while the observed
+                -- global timestamp is still unchanged; a newer rally invalidates it.
+                if event and event.pending and type(event.team)=='string' and event.team~='' and event.hitter
+                    and timestamp==event.observedStamp and (team~=event.team or hitter~=event.hitter) then
+                    return event.team,event.serial,event.hitter
+                end
                 if type(team)=='string' and team~='' then
                     local actor=type(hitter)=='string' and services.Players:FindFirstChild(hitter) or nil
                     -- Attribute replication is not atomic. Wait if the hitter and team
@@ -102,7 +117,7 @@ return function(runtime)
                     native.invalidate(ball)
                     if name==player.Name then
                         entry.handled=true
-                        if active and active.ball==ball then active.confirmed=true end
+                        if active and active.ball==ball then active.confirmed=true;metrics.own_touch_ack+=1 end
                     end
                 end
             end
@@ -131,20 +146,12 @@ return function(runtime)
             local balls=collect();if #balls==0 then cancelActive();return end
             if not enabled or cycle~=generation then return end
             for _,ball in ipairs(balls) do refresh(ball,#balls) end
-            local contacts,forecasts=native.candidates(character,balls,delta)
-            if not contacts or not enabled or cycle~=generation then return end
-            local inside={};for _,ball in ipairs(contacts) do inside[ball]=true end
-            local blocked=false
-            for _,ball in ipairs(balls) do
-                local entry=entries[ball]
-                if not inside[ball] then entry.handled=false
-                elseif entry.team==nil or entry.team==team.Name or entry.hitter==player.Name then
-                    blocked=true
-                end
-            end
+            -- An owned action already samples its native hitbox. Do not run a
+            -- second full candidate/trajectory pass while that action is pending.
             if active then
                 stopEmotes(active)
                 local entry=entries[active.ball]
+                native.poll(active)
                 if active.context and active.context.IsHit and not active.observedHit then
                     active.observedHit=true
                     if entry and entry.revision==active.revision then entry.handled=true end
@@ -155,22 +162,42 @@ return function(runtime)
                     active=nil
                 else return end
             end
-            if blocked or not native.ready(character) or not enabled or cycle~=generation then return end
-            local target
+            if not native.ready(character) or not enabled or cycle~=generation then return end
+            local opponent=false
+            for _,ball in ipairs(balls) do local entry=entries[ball];if entry.team and entry.team~=team.Name and entry.hitter~=player.Name then opponent=true;break end end
+            if not opponent then return end
+            local contacts,forecasts=native.candidates(character,balls,delta)
+            if not contacts or not enabled or cycle~=generation then return end
+            local inside={};for _,ball in ipairs(contacts) do inside[ball]=true end
+            local blocked=false
+            for _,ball in ipairs(balls) do
+                local entry=entries[ball]
+                if not inside[ball] then entry.handled=false
+                elseif entry.team==nil or entry.team==team.Name or entry.hitter==player.Name then blocked=true end
+            end
+            if blocked then return end
+            local target,preparation,canPrepare
             for _,ball in ipairs(contacts) do
                 local entry=entries[ball]
                 if entry and not entry.handled and entry.team and entry.team~=team.Name
-                    and entry.hitter~=player.Name and native.canInteract(ball) then target=ball;break end
+                    and entry.hitter~=player.Name and native.canInteract(ball) then target=ball;canPrepare=true;break end
             end
             if not target then
                 for _,candidate in ipairs(forecasts or {}) do
                     local entry=entries[candidate.ball]
-                    if entry and entry.team and entry.team~=team.Name and entry.hitter~=player.Name
-                        and native.canInteract(candidate.ball) then target=candidate.ball;break end
+                    if entry and not entry.handled and entry.team and entry.team~=team.Name and entry.hitter~=player.Name then
+                        local allowed
+                        if native.timingMode~='Classic' and candidate.position then allowed=native.canInteractAt(candidate.ball,candidate.position)
+                        else allowed=native.canInteract(candidate.ball) end
+                        if allowed then target=candidate.ball;preparation=candidate;canPrepare=true;break end
+                    end
                 end
             end
             local entry=target and entries[target]
-            if not entry or entry.handled or not native.canInteract(target) then return end
+            if not entry or entry.handled then return end
+            -- Future position is considered only for opening the receive. The
+            -- native collision wrapper still requires real current/observed contact.
+            if not canPrepare then return end
             local function eligible()
                 if not enabled or cycle~=generation or player.Character~=character or not player.Team
                     or not grounded(character) or storage:GetAttribute('IsBallInPlay')==false
@@ -181,27 +208,47 @@ return function(runtime)
             end
             local ticket=native.begin(character,target,power,eligible)
             if ticket then
-                ticket.revision=entry.revision;active=ticket
+                ticket.revision=entry.revision;ticket.predicted_time=preparation and preparation.time;active=ticket
+                metrics.last_requested_lead_ms=preparation and preparation.time*1000 or 0
                 if ticket.context and ticket.context.IsHit then entry.handled=true;ticket.observedHit=true end
                 stopEmotes(ticket)
             elseif not warned then warned=true;notify('Auto Receive: native '..native.move..' action is not ready') end
         end
         local function step(delta)
             if not enabled or stepping then return end
-            stepping=true;local ok,message=pcall(frame,delta);stepping=false
+            local began=runtime.os.clock();stepping=true;local ok,message=pcall(frame,delta);stepping=false
+            local elapsed=math.max(0,runtime.os.clock()-began);metrics.steps+=1;metrics.cpu_total+=elapsed;metrics.cpu_max=math.max(metrics.cpu_max,elapsed)
             if not ok and not warned and enabled then warned=true;notify('Auto Receive: '..tostring(message)) end
         end
         local function reset() generation+=1;cancelActive();table.clear(entries);table.clear(hits);native.close() end
         local function stop()
-            enabled=false;generation+=1;maid:Clean();hitConnection=nil;reset()
+            enabled=false;generation+=1;maid:Clean();hitConnection=nil;tagSignals=false;table.clear(tracked);table.clear(balls);reset()
         end
         local function start()
             if enabled then return end
             enabled=true;generation+=1;warned=false
             bindHits()
             maid:Give(player.CharacterAdded:Connect(reset))
+            if type(collection.GetInstanceAddedSignal)=='function' and type(collection.GetInstanceRemovedSignal)=='function' then
+                local ok,added,removed=pcall(function() return collection:GetInstanceAddedSignal('Ball'),collection:GetInstanceRemovedSignal('Ball') end)
+                if ok and added and removed then
+                    tagSignals=true
+                    maid:Give(added:Connect(function(ball) tracked[ball]=true end))
+                    maid:Give(removed:Connect(function(ball) tracked[ball]=nil end))
+                    for _,ball in ipairs(collection:GetTagged('Ball')) do tracked[ball]=true end
+                end
+            end
+            -- Preserve both V68 opportunities: new network/touch data can become
+            -- available between rendered ball updates. Keep V69 caches/fast paths.
             maid:Give(run.Heartbeat:Connect(step))
             maid:Give(run.RenderStepped:Connect(step))
+        end
+        context.receivePerformance=function()
+            local out=table.clone(native.stats);out.enabled=enabled;out.mode=native.timingMode;out.move=native.move
+            out.steps=metrics.steps;out.callback_mean_ms=metrics.steps>0 and metrics.cpu_total*1000/metrics.steps or 0
+            out.callback_max_ms=metrics.cpu_max*1000;out.last_requested_lead_ms=metrics.last_requested_lead_ms
+            out.own_touch_ack=metrics.own_touch_ack;out.environment=performance.snapshot()
+            return out
         end
         context.maid:Give(stop)
         local group=ui.group('Main','Auto Receive','Left')
@@ -212,6 +259,9 @@ return function(runtime)
         end})
         group:AddToggle('autoreceiveturn',{text='Predict turns',tip='Short prediction for an ongoing body turn; real contact is still required',default=true,
             callback=function(value) native.predictTurns=value==true end})
+        group:AddDropdown('autoreceivetiming',{text='Receive timing',values={'Adaptive','Classic'},default='Adaptive',
+            tip='Adaptive prepares earlier using ping, frame time and the native action window. Actual contact remains native.',
+            callback=function(value) if (value=='Adaptive' or value=='Classic') and native.timingMode~=value then reset();native.timingMode=value end end})
         group:AddSlider('autoreceivepower',{text='Receive Power (%)',tip='Set charge; Bump always uses minimum charge. Manual moves keep their own charge',
             default=100,min=0,max=100,step=1,callback=function(value)
                 if type(value)=='number' and value==value then power=math.clamp(value,0,100)/100 end

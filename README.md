@@ -2,6 +2,106 @@
 
 Hub em Luau com código organizado por módulo e um carregador fixo pelo GitHub.
 
+Esta pasta contém **V76_TESTE**, publicada na main e no loader normal.
+O bundle é exatamente o mesmo TXT da V76 testado pelo usuário, sem alterações
+funcionais adicionais nesta publicação. A identificação TESTE foi preservada.
+
+Auto Spin agora usa exclusivamente **Lucky Spins**: lê `LuckySpins` e envia
+`Roll(true)`, sem recorrer a giros regulares. A seleção e o timeout da V75
+permanecem. O ciclo fica serializado até concluir a interpretação da resposta.
+Somente o ID final confirmado conta como resultado; entradas intermediárias
+da animação não acionam sucesso. Um alvo do pedido ou da seleção atual desliga
+a automação antes de persistência/continuação, inclusive no décimo giro.
+
+Verifica estilos do jogo antes de cada chamada e antes/depois do RPC de rollback
+para impedir continuação quando um alvo aparecer. Resultado malformado ou ID
+desconhecido interrompe o ciclo sem solicitar outro giro/rollback. Uma chamada
+já enviada não pode ser desfeita; falhas do servidor/executor e estado externo
+impedem prometer uma garantia absoluta em partida. Veja validation/spin_v76.json.
+
+Em `Main > Auto Spin`, **Rejoin timeout** habilita uma espera de **30 a 150 s**
+antes do rollback/rejoin automático ao completar o lote. **Timeout (s)** começa
+em 60; a opção vem desligada. O status mostra a contagem regressiva sem bloquear
+a UI ou enviar mais giros. Desligar Auto Spin cancela; obter qualquer alvo
+também impede o rollback. Ajustar a duração usa o instante de fim do lote.
+O Data Rollback manual continua com sua confirmação imediata original.
+
+A lista usa ativação de botão para toque/mouse, linhas maiores no Android/iOS,
+pesquisa ao digitar e preservação de abertura/rolagem. Perder o foco sem mudar
+resultados não recria a linha durante o toque. A automação lê diretamente a
+seleção atual; nomes contendo vírgulas não são divididos em alvos inexistentes.
+Mudanças de nome no catálogo e após rejoin são recuperadas pelos IDs estáveis,
+preservando uma seleção atual válida e aguardando o conjunto salvo carregar.
+Veja validation/spin_v75.json para escopo, testes e limites reais.
+
+O Auto Receive já preparado reaproveita a própria etapa nativa de colisão no
+Heartbeat e no RenderStepped. O contato real pode ser enviado antes da próxima
+retomada do loop nativo, preservando suas verificações, payload, animações e
+cooldowns. A captura valida a função de colisão e fica restrita às ações da
+automação; movimentos manuais seguem o caminho original. Se a API de inspeção
+Luau estiver indisponível ou incompatível, conserva o polling nativo.
+
+No Adaptive, a previsão procura um contato válido dentro do intervalo de
+sobreposição, inclusive quando a hitbox ampliada toca primeiro com o centro da
+bola ainda fora do alcance nativo. Considera também a sobreposição atual que
+ainda não permite receber, sem conceder contato previsto. Classic mantém a
+antecedência curta e recebe a melhoria de leitura da ação já preparada.
+Veja validation/receive_v74.json para testes e limites.
+
+Auto Spin grava a intenção de continuação e os alvos antes do rollback/rejoin.
+Na nova sessão, depois de restaurar as configurações, um marcador válido do
+mesmo usuário/jogo religa somente o Auto Spin, mesmo se o toggle geral voltou
+desligado. Aguarda o catálogo de estilos antes de retomar; ganhar o alvo,
+desligar manualmente ou falhar o rejoin cancela a continuação. As preferências
+e a fonte do Autoexec permanecem como estavam. Essa fonte precisa carregar
+esta V76 para que as correções também estejam presentes após o rejoin. O loader
+normal abaixo já fornece essa versão e pode ser usado como fonte do Autoexec.
+Veja validation/spin_resume_v73.json para testes e limites.
+
+`Main > Auto Spin` mantém pesquisa, seletor de múltiplos estilos e status visíveis
+mesmo com a automação desligada. A lista tem rolagem vertical, scrollbar visível
+e linhas maiores; não é preciso ligar o toggle para escolher os alvos. O status
+fica no próprio card, sem o bloco vazio em Data. `Data Rollback` usa um card de
+ação compacto, com botão de largura inteira e confirmação visível por cinco
+segundos. A lógica dos dez giros, alvo, rollback e rejoin é preservada.
+Veja validation/data_layout_v72.json para testes e limites da mudança visual.
+
+Em `Visuals > Score Effect`, o changer substitui o efeito no processamento nativo
+do seu ponto, sem disparar outro evento HitGround. Ao desligar, volta o efeito
+equipado que o jogo informa naquele momento. Outros jogadores, bolas fora,
+previews e replays passam pelo processamento original. `Search effects` filtra
+os nomes sem diferenciar maiúsculas/minúsculas; as duas listas ficam em ordem
+alfabética e preservam as escolhas escondidas pela pesquisa.
+Veja validation/scoreeffect_v71.json para testes e limites da mudança.
+
+Execute o TXT completo para testar e use `Main > Auto Receive > Receive timing`:
+**Adaptive** prepara a recepção com antecedência baseada em ping, duração do frame
+e janela nativa. **Classic** conserva a antecedência curta para comparação.
+
+A preparação pode começar antes de a bola alcançar o lado/distância válidos de
+contato, desde que a trajetória estimada entre na área de recepção e num ponto
+válido. O envio da batida continua exigindo contato atual ou passagem observada,
+alcance, lado da quadra e estados nativos. A previsão considera gravidade e
+aceleração disponíveis no controlador; movimentos com alvo/curva customizada ou
+jerk usam uma janela curta conservadora. Nenhuma janela de ação ou cooldown foi
+aumentado. Ping e variação de rede não são convertidos em garantia de recepção.
+
+O Auto Receive volta a verificar no Heartbeat e no RenderStepped, como na V68,
+para aproveitar informação nova que chega entre renders. Essa correção vale
+tanto para Classic quanto para Adaptive. As outras otimizações da V69 continuam.
+Reutiliza a lista de instâncias das partes, acompanha tags por eventos quando
+disponíveis e evita a varredura de candidatos durante uma ação já preparada.
+Um teste conservador descarta consultas físicas de contato quando todas as
+partes estão longe; o contato continua sendo confirmado pela consulta exata.
+FPS/ping da UI atualizam até duas vezes por segundo, o blur é omitido por padrão
+em celulares e pausa quando oculto, e Landing Marker atualiza a 10 Hz no mobile.
+
+Em `UI Settings > Menu > Performance report > Save`, o relatório fica em
+`FalseHub/performance_V76.json`. Ele registra FPS/ping, orçamento de antecipação,
+consultas próprias, preparação e contatos locais; duração de callback não mede
+GPU ou todo o trabalho assíncrono nativo. Os testes são locais, com rede/engine
+simulados; o playtest em partida ainda é necessário. Veja validation/receive_heartbeat_v70.json.
+
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua"))()
 ```
@@ -9,7 +109,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/jessekkjdda/sterling-
 Use sempre esse mesmo comando. Quando uma atualização for publicada, a próxima execução
 carregará o novo `remix.lua`. Uma sessão que já está aberta continua com o código que carregou.
 
-A versão atual é **V68_TESTE**. Em `Main > Data`, **Auto Spin** usa giros normais
+Na **V76_TESTE**, `Main > Data > Auto Spin` usa Lucky Spins
 em lotes de até dez. Pesquise em **Search styles**, marque um ou mais **Target styles**
 e ligue o toggle. A lista vem do catálogo ativo do próprio jogo, de Common até Secret;
 novos estilos aparecem quando estiverem presentes nessa versão do jogo. Filtrar a busca
@@ -19,8 +119,8 @@ Ao ganhar qualquer alvo selecionado, a automação para e desliga o toggle, incl
 se o resultado vier no décimo giro. Só o resultado final retornado pelo servidor conta;
 os nomes da animação não contam como prêmio. Alvos já possuídos também encerram o ciclo.
 Dez resultados sem alvo executam o Data Rollback existente e o rejoin automático;
-na próxima sessão a hub restaura os alvos e inicia outro lote. Não usa Lucky Spins nem
-compra giros. Se restarem menos de dez giros normais, termina o lote ao acabar o saldo;
+na próxima sessão a hub restaura os alvos e inicia outro lote. Não compra giros nem
+usa o saldo regular. Se restarem menos de dez Lucky Spins, termina o lote ao acabar o saldo;
 se começar sem nenhum, para.
 
 A continuação exige leitura/escrita de arquivos e `queue_on_teleport` funcional, com
@@ -30,7 +130,7 @@ normal; o checkpoint do lote fica em `FalseHub/style_auto_spin.json`. Erro de re
 incerto, slot trocado/bloqueado ou falha de rejoin interrompe a automação. Retornar ao
 mesmo servidor interrompe o ciclo para evitar rejoins repetidos. O Data Rollback manual
 continua com a confirmação de dois cliques e cancela Auto Spin antes de executar.
-Veja `validation/data_spin_v68.json`; o ciclo ainda precisa de playtest no Roblox/Delta.
+Veja `validation/spin_v76.json`; o ciclo ainda precisa de playtest no Roblox/Delta.
 
 O Auto Shift Lock voltou ao mecanismo original:
 um único alinhamento do personagem à câmera, cerca de 30 ms após o comando de pulo.

@@ -1,4 +1,5 @@
 -- Initializer 591; controls 1204-1212; mobile button 5618-5628/7976-7981.
+local createPerformance=require('../core/performance')
 return function(runtime)
     return function(context)
         local ui, window = context.ui, context.ui.window
@@ -100,6 +101,17 @@ return function(runtime)
         context.maid:Give(function() if buttonMaid then buttonMaid:Clean();buttonMaid = nil end end)
         menu:AddKeybind('MenuKeybind', {text = 'Menu bind', default = 'RightShift', menuKey = true})
         menu:AddButton({label = 'Unload', text = 'Unload', tip = 'Remove the hub and undo all changes', callback = function() context.unload() end})
+        menu:AddButton({label='Performance report',text='Save',tip='Save current FPS, ping and Auto Receive counters for this test build',callback=function()
+            local report={version='V76_TESTE',environment=createPerformance(runtime).snapshot(),
+                receive=type(context.receivePerformance)=='function' and context.receivePerformance() or nil,
+                live_server_acceptance_verified=false,time=runtime.os.time()}
+            local ok,body=pcall(http.JSONEncode,http,report)
+            if not ok then ui.notify('Could not encode performance report.',5);return end
+            local config=context.config
+            if not config or type(config.writeSetting)~='function' then ui.notify('File saving is unavailable in this executor.',5);return end
+            local path=config.folder..'/performance_V76.json';local saved,message=config.writeSetting(path,body)
+            ui.notify(saved and ('Report saved: '..path) or ('Could not save report: '..tostring(message)),6)
+        end})
         local keybinds = ui.group('UI Settings', 'Keybinds', 'Left')
         keybinds:AddButton({label='Clear All Binds',text='Clear',tip='Remove every feature binding; keep the menu key so the hub can be reopened',callback=function()
             if type(ui.window.ClearFeatureBindings)=='function' then ui.window:ClearFeatureBindings() end

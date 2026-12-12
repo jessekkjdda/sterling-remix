@@ -1,6 +1,7 @@
 -- Data/callback bridge only. All visible controls are constructed by the supplied Winds UI.
 local createVendor=require('./winds_original_vendor')
 local layoutRules=require('./winds_control_layout')
+local isMobile=require('./mobile_device')
 return function(runtime)
  local input=runtime.game:GetService('UserInputService')
  local library={Windows={}}
@@ -23,6 +24,7 @@ return function(runtime)
   local window={MenuKey=keyName(config.menuKey),Width=698,Height=479,ScaleMultiplier=1,Tabs={},TabList={},Controls={},LogicalControls={},_serial=0,_keyControls={},_toggleBindings={},_panelsByTarget={}}
   if window.MenuKey=='None' then window.MenuKey='RightShift' end
   local adapted=table.clone(runtime);local vendor
+  if adapted.EnableAcrylic==nil and isMobile(runtime) then adapted.EnableAcrylic=false end
   adapted.MenuKey=function() return runtime.Enum.KeyCode[window.MenuKey] end
   adapted.MenuInputAllowed=function()
    if window._capturing or vendor and vendor._choosing_keybind then return false end
@@ -143,9 +145,9 @@ return function(runtime)
      self._fitting=false
     end
     function panel:CompactUtilityHeader()
-     if self.Tab.Name~='UI Settings' then return end
-     self.HeaderHeight=58
-     self.Header.Size=runtime.UDim2.new(1,0,0,58)
+     if self.Tab.Name~='UI Settings' and not self.CompactHeader then return end
+     self.HeaderHeight=self.CompactHeader and 44 or 58
+     self.Header.Size=runtime.UDim2.new(1,0,0,self.HeaderHeight)
      self.Header.ModuleName.Position=runtime.UDim2.new(.073,0,0,22)
      self.Header.Description.Visible=false
      local divider
@@ -210,25 +212,29 @@ return function(runtime)
      local item=control('Input',cfg);local start=#owner.instances
      item.Native=native:create_textbox({title=cfg.name,placeholder=cfg.placeholder,flag=item.Flag,callback=function(value) emit(item,value) end})
      item.Input=find(start,'Textbox','TextBox');item.Frame=item.Input
+     if cfg.Height then
+      native._size+=cfg.Height-item.Input.Size.Y.Offset
+      item.Input.Size=runtime.UDim2.new(item.Input.Size.X.Scale,item.Input.Size.X.Offset,0,cfg.Height)
+     end
      function item:Set(value)
       value=tostring(value or '');self.Input.Text=value;self.Native:update_text(value)
      end
      item:Set(cfg.value);panel:RefreshLayout();item._suppress=false;return item
     end
     function panel:CreateDropdown(cfg)
-     local item=control('Dropdown',cfg);local placeholder=cfg.placeholder or 'None'
+     local item=control('Dropdown',cfg);local placeholder=cfg.placeholder or 'None';local emptyLabel=cfg.placeholder or 'Label'
      local visible={}
      local function settings(values)
       values=table.clone(values or {});if #values==0 then values={placeholder} end
       visible={};for _,value in ipairs(values) do visible[value]=true end
-      return {title=cfg.name,flag=item.Flag,options=values,maximum_options=8,multi_dropdown=cfg.Multi==true,callback=function(value)
+      return {title=cfg.name,flag=item.Flag,options=values,maximum_options=cfg.MaxOptions or 8,multi_dropdown=cfg.Multi==true,touch_safe=cfg.TouchSafe==true,callback=function(value)
        if cfg.Multi then
         local map=selected(vendor._config._flags[item.Flag]);map[placeholder]=nil
         if cfg.PreserveSelection then
          if item._requestedSelection then map=table.clone(item._requestedSelection)
          else for name,enabled in pairs(item.Value or {}) do if enabled and not visible[name] then map[name]=true end end end
          local _,list=selected(map);vendor._config._flags[item.Flag]=list
-         if item.Label then item.Label.Text=#list>0 and table.concat(list,', ') or 'Label' end
+         if item.Label then item.Label.Text=#list>0 and table.concat(list,', ') or emptyLabel end
         end
         emit(item,map)
        else emit(item,value~=placeholder and value or nil) end
@@ -243,21 +249,48 @@ return function(runtime)
       else self.Native=native:create_dropdown(opts) end
       self.Frame=find(start,'Dropdown','TextButton');self.Button=self.Frame;self.OptionsFrame=self.Frame:FindFirstChild('Box',true).Options
       self.Label=self.Frame:FindFirstChild('CurrentOption',true)
+      if cfg.Scrollbar then
+       local rows=0;local rowHeight=cfg.RowHeight or 16
+       for _,button in ipairs(self.OptionsFrame:GetChildren()) do if button:IsA('TextButton') then
+        rows+=1;button.Size=runtime.UDim2.new(button.Size.X.Scale,button.Size.X.Offset,0,rowHeight);button.LayoutOrder=rows
+       end end
+       self.Native._size=3+math.min(rows,cfg.MaxOptions or 8)*rowHeight
+       self.OptionsFrame.Size=runtime.UDim2.fromOffset(207,self.Native._size)
+       self.OptionsFrame.Active=true;self.OptionsFrame.ScrollingEnabled=true;self.OptionsFrame.ClipsDescendants=true
+       self.OptionsFrame.ScrollingDirection=runtime.Enum.ScrollingDirection.Y
+       self.OptionsFrame.AutomaticCanvasSize=runtime.Enum.AutomaticSize.Y
+       self.OptionsFrame.CanvasSize=runtime.UDim2.fromOffset(0,rows*rowHeight+3)
+       self.OptionsFrame.ScrollBarThickness=3;self.OptionsFrame.ScrollBarImageTransparency=.25
+       self.OptionsFrame.ScrollBarImageColor3=runtime.Color3.fromRGB(184,190,198)
+      end
      end
      construct(item,false)
      function item:Set(value)
       if cfg.Multi then
        local map,list=selected(value);vendor._config._flags[self.Flag]=list
        if cfg.PreserveSelection then self._requestedSelection=map end
-       self.Label.Text=#list>0 and table.concat(list,', ') or 'Label'
+      self.Label.Text=#list>0 and table.concat(list,', ') or emptyLabel
        self.Native:update(list[1] or placeholder)
        self._requestedSelection=nil
       else self.Native:update(value~=nil and value or placeholder) end
      end
      function item:SetOptions(values)
+      if cfg.StableOptions then
+       local normalized=values or {};if #normalized==0 then normalized={placeholder} end
+       local same=#opts.options==#normalized
+       if same then for index,value in ipairs(normalized) do if opts.options[index]~=value then same=false;break end end end
+       if same then return end
+      end
+      local opened=cfg.StableOptions and self.Native._state
+      local scroll=cfg.StableOptions and self.OptionsFrame.CanvasPosition
       local value=self.Value;local suppress=self._suppress;self._suppress=true;opts=settings(values)
       if self.Native._state then self.Native:unfold_settings() end
-      construct(self,true);self:Set(value);self._suppress=suppress;panel:RefreshLayout()
+      construct(self,true);self:Set(value)
+      if opened then
+       self.Native:unfold_settings()
+       if scroll then self.OptionsFrame.CanvasPosition=runtime.Vector2.new(scroll.X,math.clamp(scroll.Y,0,math.max(0,self.OptionsFrame.CanvasSize.Y.Offset-self.Native._size))) end
+      end
+      self._suppress=suppress;panel:RefreshLayout()
      end
      item:Set(cfg.value);panel:RefreshLayout();item._suppress=false;return item
     end
@@ -270,7 +303,7 @@ return function(runtime)
       item.KeyLabel=child:FindFirstChildWhichIsA('TextLabel');item.KeyButton=item.KeyLabel:FindFirstChildWhichIsA('TextButton')
      end end
      if item.KeyLabel then bindStyle(item.KeyLabel,item.KeyLabel) end
-     if panel.Tab.Name=='UI Settings' then
+     if panel.Tab.Name=='UI Settings' or panel.CleanActions then
       item.Button.BackgroundColor3=runtime.Color3.fromRGB(32,35,40)
       item.Button.TextColor3=runtime.Color3.fromRGB(235,238,242)
       item.Button.TextTransparency=0;item.Button.BorderSizePixel=0;item.Button.BackgroundTransparency=.1
@@ -284,8 +317,9 @@ return function(runtime)
        local stroke=item.KeyLabel:FindFirstChildOfClass('UIStroke')
        if stroke then stroke.Color=runtime.Color3.fromRGB(184,190,198);stroke.Transparency=.55 end
       end
-      local extra=22-item.Frame.Size.Y.Offset
-      item.Frame.Size=runtime.UDim2.fromOffset(207,22);native._size+=extra
+      local height=panel.CleanActions and 30 or 22
+      local extra=height-item.Frame.Size.Y.Offset
+      item.Frame.Size=runtime.UDim2.fromOffset(207,height);native._size+=extra
       item.Button.Size=runtime.UDim2.new(1,-28,1,0)
       local right=item.KeyLabel and item.KeyLabel.Parent
       if right then
@@ -300,7 +334,9 @@ return function(runtime)
      local item=feature('Button',cfg,function() if type(cfg.callback)=='function' then runtime.task.spawn(cfg.callback) end end)
      -- Action buttons keep the native appearance; keyboard bindings belong to toggles.
      if item.KeyLabel then item.KeyLabel.Parent.Visible=false end
-     if panel.Tab.Name=='UI Settings' then item.Button.Size=runtime.UDim2.fromScale(1,1) end
+     if panel.Tab.Name=='UI Settings' or panel.CleanActions then item.Button.Size=runtime.UDim2.fromScale(1,1) end
+     function item:SetText(text) self.Button.Text=tostring(text or '') end
+     if panel.CleanActions then item:SetText(cfg.text or cfg.name);item.Button.TextXAlignment=runtime.Enum.TextXAlignment.Center end
      if item.KeyButton then for _,entry in ipairs(owner.callbacks[item.KeyButton.MouseButton1Click] or {}) do entry.connection:Disconnect() end end
      local press=vendor.NativeConnections['keybind_press_'..item.Flag]
      if press then press:Disconnect();vendor.NativeConnections['keybind_press_'..item.Flag]=nil end
@@ -346,7 +382,7 @@ return function(runtime)
     end
     function panel:CreateText(cfg)
      local item=control('Text',cfg);local start=#owner.instances
-     local compact=panel.Tab.Name=='UI Settings' or panel.GroupName=='Lag Switch'
+     local compact=cfg.compact==true or panel.Tab.Name=='UI Settings' or panel.GroupName=='Lag Switch'
      local initial=compact and 20 or 50
      item.Native=native:create_text({text=tostring(cfg.name or ''),CustomYSize=initial,customScale=initial})
      item.Frame=find(start,'Text','Frame');item.Label=item.Frame:FindFirstChildWhichIsA('TextLabel')
@@ -401,6 +437,7 @@ return function(runtime)
       if not card then
        card=self.Tab:_CreateCard({name=route.name,side=self.Side,group=self})
        card.FeatureId=not route.utility and route.id or nil;card.Utility=route.utility==true;card.EditableWhenOff=route.editableWhenOff==true
+       card.CompactHeader=route.compactHeader==true;card.CleanActions=route.cleanActions==true
        card.BindingKey=self.Tab.Name..'/'..self.Name..'/'..route.name
        self.CardsById[route.id]=card;self.Cards[#self.Cards+1]=card
        if card.Utility then

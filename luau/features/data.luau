@@ -5,7 +5,17 @@ return function(runtime)
         local ui = context.ui
         ui.registerNotify('data', 'Data Rollback')
         local confirmUntil = 0
+        local confirmCycle, confirmTask, rollbackButton = 0, nil, nil
         local autoSpin
+        local function buttonText(value)
+            if rollbackButton and type(rollbackButton.SetText)=='function' then rollbackButton:SetText(value) end
+        end
+        local function resetConfirmation()
+            confirmCycle+=1;confirmUntil=0
+            if confirmTask then pcall(runtime.task.cancel,confirmTask);confirmTask=nil end
+            buttonText('Rollback & rejoin')
+        end
+        context.maid:Give(resetConfirmation)
         local function rollback(allowed)
             if allowed and not allowed() then return false,'Cancelled' end
             local remote = context.knit.remote('SettingsService', 'RF', 'UpdateKeybind')
@@ -18,11 +28,17 @@ return function(runtime)
             return joined,reason
         end
         local group=ui.group('Main', 'Data', 'Right')
-        group:AddButton({label = 'Data Rollback', text = 'Run',
+        rollbackButton=group:AddButton({label = 'Data Rollback', text = 'Rollback & rejoin',
             tip = 'Resets your data state and rejoins the game', callback = function()
-                if runtime.os.clock() < confirmUntil then confirmUntil = 0;if autoSpin then autoSpin.cancel() end;rollback()
+                if runtime.os.clock() < confirmUntil then resetConfirmation();if autoSpin then autoSpin.cancel() end;rollback()
                 else
+                    resetConfirmation()
                     confirmUntil = runtime.os.clock() + 5
+                    local token=confirmCycle;buttonText('Confirm rollback')
+                    confirmTask=runtime.task.delay(5,function()
+                        if token~=confirmCycle or runtime.os.clock()<confirmUntil then return end
+                        confirmTask=nil;confirmUntil=0;buttonText('Rollback & rejoin')
+                    end)
                     ui.notify('Press Data Rollback again within 5s to confirm (you will be teleported).', 5, 'data')
                 end
             end})

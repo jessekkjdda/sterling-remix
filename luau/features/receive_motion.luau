@@ -4,6 +4,13 @@ local motion={}
 local function finite(n) return type(n)=='number' and n==n and math.abs(n)<math.huge end
 function motion.segment(a,b,half,radius)
     if not finite(radius) or radius<=0 then return nil end
+    -- Conservative slab rejection avoids allocations and quadratic work for
+    -- trajectories that cannot reach even the rounded box's bounding volume.
+    if not finite(a.X) or not finite(a.Y) or not finite(a.Z) or not finite(b.X) or not finite(b.Y) or not finite(b.Z)
+        or not finite(half.X) or not finite(half.Y) or not finite(half.Z) or half.X<=0 or half.Y<=0 or half.Z<=0 then return nil end
+    if math.min(a.X,b.X)>half.X+radius or math.max(a.X,b.X)<-half.X-radius
+        or math.min(a.Y,b.Y)>half.Y+radius or math.max(a.Y,b.Y)<-half.Y-radius
+        or math.min(a.Z,b.Z)>half.Z+radius or math.max(a.Z,b.Z)<-half.Z-radius then return nil end
     local p={a.X,a.Y,a.Z};local q={b.X,b.Y,b.Z};local h={half.X,half.Y,half.Z}
     local d={};local cuts={0,1}
     for i=1,3 do

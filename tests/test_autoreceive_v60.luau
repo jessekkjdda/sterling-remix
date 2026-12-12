@@ -34,9 +34,10 @@ for _,power in {0,1,25,50,99,100} do
     cleanup(f)
 end
 do
-    local f,c=world();f.rejectNext=true;enable(f);f.frame()
+    local f,c=world();f.rejectNext=true;enable(f)
+    c.S.RunService.Heartbeat:Fire(1/60);f.progress()
     check(#f.requests==1 and #f.sent==0,'native action refusal does not manufacture a receive')
-    f.frame(0)
+    f.render(0)
     check(#f.requests==2 and #f.sent==1,'refused attempt retries while same ball stays in volume')
     cleanup(f)
 end

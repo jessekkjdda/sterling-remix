@@ -37,9 +37,9 @@ for _,platform in {'Windows','Android','IOS','WindowsTouch'} do
  check(targets.Value['Secret Ace [Secret]'],'search retains a selected hidden target')
  local button
  for _,child in ipairs(targets.control.OptionsFrame:GetChildren()) do if child:IsA('TextButton') then button=child end end
- button.MouseButton1Click:Fire();f.drain()
+ button.Activated:Fire();f.drain()
  check(not targets.Value['Alpha [Common]'] and targets.Value['Secret Ace [Secret]'],'a real filtered click deselects only the visible style')
- button.MouseButton1Click:Fire();f.drain()
+ button.Activated:Fire();f.drain()
  check(targets.Value['Alpha [Common]'] and targets.Value['Secret Ace [Secret]'],'a second filtered click restores it without dropping hidden targets')
  local observed
  toggle:OnChanged(function(value) if value then observed=copy(targets.Value) end end)

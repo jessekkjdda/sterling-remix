@@ -118,7 +118,9 @@ return function()
         f.storage:SetAttribute('LastHitType',kind or 'Spike')
         f.storage:SetAttribute('LastHitTimestamp',(f.storage:GetAttribute('LastHitTimestamp') or 0)+1)
     end
-    function f.frame(dt)f.time+=dt or 1/60;ctx.S.RunService.Heartbeat:Fire(dt or 1/60)end
+    function f.frame(dt)
+        f.time+=dt or 1/60;ctx.S.RunService.Heartbeat:Fire(dt or 1/60);ctx.S.RunService.RenderStepped:Fire(dt or 1/60)
+    end
     function f.fire(id,value)local option=ctx.ui.options[id] or ctx.ui.toggles[id];assert(option,id);option:fire(value)end
     function f.drain()
         local n=0

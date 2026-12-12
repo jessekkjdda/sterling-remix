@@ -5,10 +5,9 @@ return function(runtime)
         local services,ui,util,items,inventory,player=context.S,context.ui,context.util,context.items,context.inventory,context.LP
         local workspace,run=services.Workspace,services.RunService
         ui.registerNotify('score','Score Effect Changer')
-        local remote=context.knit.remote('BallService','RE','HitGround')
-        local green=runtime.Color3.fromRGB(0,255,0)
         local state={changer=false,random=false,effect='SupernovaScoreEffect',pool={},pull=true,emote=true,slow=true,guardTime=4,slowTime=4,debug=false}
-        local maid=context.Maid.new();local localScore,busy,watching=false,false,false
+        local maid=context.Maid.new();local watching,installation=false,nil;local watchCycle=0
+        local names,search={},''
         local kinds={SupernovaScoreEffect='pull',BlackHoleScoreEffect='pull',BallPortalScoreEffect='pull',GreenEnergyScoreEffect='pull',
             SixSeven2ScoreEffect='emote',EverybodyDanceScoreEffect='emote',TimeStopperEasterScoreEffect='slow',TimeStopperScoreEffect='slow'}
         local movers={BodyVelocity=true,BodyPosition=true,BodyForce=true,BodyThrust=true,BodyGyro=true,BodyAngularVelocity=true,
@@ -120,36 +119,83 @@ return function(runtime)
                 end))
             end
         end
-        local function fireScore(position)
-            if busy or not localScore or not remote or not context.env.firesignal then return end
-            busy=true
-            if state.random then local chosen=util.pick(items.lists.ScoreEffect,state.pool);if chosen then state.effect=chosen;ui.notify('Random Effect: '..chosen,nil,'score') end end
-            local effect=state.effect;local special=true
-            if effect=='GroundHit1' or effect=='GroundHit2' then special=effect=='GroundHit2';effect=nil end
-            local kind=effect and kinds[effect]
-            if kind and state[kind] then protect(kind,kind=='slow' and state.slowTime or state.guardTime) end
-            context.env.firesignal(remote.OnClientEvent,position,special,false,5,effect,player.Character,vector(-.0000020885916001134,1,-.000004710930170404))
-            runtime.task.wait(.5);busy=false;localScore=false
+        local function install(token)
+            if not watching or token~=watchCycle then return false end
+            if installation then return true end
+            local node=services.ReplicatedFirst
+            for _,name in ipairs({'Controllers','GameController','Effects','Registry','HitGround'}) do
+                node=node and node:FindFirstChild(name)
+            end
+            if not node then return false end
+            local ok,native=pcall(runtime.require,node)
+            if not ok or type(native)~='table' or type(native.play)~='function' or not watching or token~=watchCycle then return false end
+            local owned={native=native,original=native.play,dead=false}
+            owned.wrapper=function(payload,...)
+                local character=player.Character
+                if owned.dead or not watching or not (state.changer or state.random) or type(payload)~='table'
+                    or not character or payload.Character~=character or payload.IsOutOfBounds~=false
+                    or payload.IsReplay==true or payload.IsPreview==true then return owned.original(payload,...) end
+                local effect=state.effect
+                if state.random then
+                    local chosen=util.pick(names,state.pool)
+                    if chosen then effect=chosen;ui.notify('Random Effect: '..chosen,nil,'score') end
+                end
+                if type(effect)~='string' or effect=='' then return owned.original(payload,...) end
+                -- Replace the native payload before any visual/sound is spawned.
+                -- No second HitGround event, indicator, highlight or replay cue.
+                local replacement=table.clone(payload)
+                replacement.IsHardHit=effect~='GroundHit1'
+                replacement.ScoreEffect=(effect~='GroundHit1' and effect~='GroundHit2') and effect or nil
+                local kind=kinds[effect]
+                if kind and state[kind] then protect(kind,kind=='slow' and state.slowTime or state.guardTime) end
+                return owned.original(replacement,...)
+            end
+            local applied=pcall(function() native.play=owned.wrapper end)
+            if not applied then owned.dead=true;return false end
+            installation=owned;return true
         end
         local function stop()
-            watching=false;maid:Clean();stopGuard();busy=false;localScore=false
+            watching=false;watchCycle+=1;maid:Clean();stopGuard()
+            local owned=installation;installation=nil
+            if owned then
+                owned.dead=true
+                if owned.native.play==owned.wrapper then pcall(function() owned.native.play=owned.original end) end
+            end
         end
         context.maid:Give(stop)
         local function start()
-            if watching or not remote then return end
-            watching=true;local name=player.Name
-            maid:Give(remote.OnClientEvent:Connect(function(...)
-                for index=1,select('#',...) do if tostring(select(index,...))==name then localScore=true;break end end
-            end))
-            maid:Give(workspace.DescendantAdded:Connect(function(object)
-                if object.Name=='HitIndicator' and object:IsA('BasePart') and object.Color==green then fireScore(object.Position) end
-            end))
-            maid:Give(workspace.DescendantRemoving:Connect(function(object) if object.Name=='HitIndicator' then busy=false;localScore=false end end))
+            if watching then return end
+            watching=true;watchCycle+=1;local token=watchCycle;local pending
+            local function attempt()
+                pending=nil
+                if not watching or token~=watchCycle or install(token) then return end
+                pending=runtime.task.delay(1,attempt)
+            end
+            maid:Give(function() if pending then pcall(runtime.task.cancel,pending);pending=nil end end)
+            attempt()
+            if not installation then ui.notify('Waiting for the native score-effect handler.',5,'score') end
         end
         local function update() local enabled=state.changer or state.random;if enabled then start() else stop() end;inventory.mark('ScoreEffect',enabled) end
         inventory.painter('ScoreEffect',function(value) local effect=value or inventory.realEquipped.ScoreEffect;if effect then state.effect=effect end end)
+        local function rebuild()
+            names={};local seen={}
+            for _,name in ipairs(items.lists.ScoreEffect or {}) do
+                if type(name)=='string' and name~='' and not seen[name] then seen[name]=true;names[#names+1]=name end
+            end
+            table.sort(names,function(a,b) local x,y=string.lower(a),string.lower(b);return x==y and a<b or x<y end)
+        end
+        local function filtered()
+            local result={};local query=string.lower(search):match('^%s*(.-)%s*$')
+            for _,name in ipairs(names) do if query=='' or string.find(string.lower(name),query,1,true) then result[#result+1]=name end end
+            return result
+        end
+        rebuild();state.effect=names[1] or state.effect
         local group=ui.group('Visuals','Score Effect','Left')
-        local selected=group:AddDropdown('effectselect',{text='Select Score Effect',values=items.lists.ScoreEffect,default=items.lists.ScoreEffect and items.lists.ScoreEffect[1] or 'SupernovaScoreEffect',callback=function(value)
+        local selected,pool
+        local function refresh() local values=filtered();if selected then selected:SetValues(values) end;if pool then pool:SetValues(values) end end
+        group:AddInput('effectsearch',{text='Search effects',placeholder='Effect name',default='',noSave=true,
+            callback=function(value) search=tostring(value or '');refresh() end})
+        selected=group:AddDropdown('effectselect',{text='Select Score Effect',values=filtered(),default=state.effect,callback=function(value)
             if value then state.effect=value;ui.notify('Selected Effect: '..value,nil,'score') end
         end})
         group:AddToggle('scoreeffect',{text='ScoreEffect Changer',default=false,callback=function(value) state.changer=value;update() end})
@@ -160,7 +206,13 @@ return function(runtime)
         group:AddSlider('supernovastickduration',{text='Protection Duration',tip='Seconds the protection stays active after the effect fires',default=4,min=1,max=10,step=.5,callback=function(value) state.guardTime=value end})
         group:AddSlider('slowmoduration',{text='Slow Motion Protection',tip='Seconds to keep your movement normal after a Time Stopper effect',default=8,min=2,max=20,step=.5,callback=function(value) state.slowTime=value end})
         group:AddToggle('slowmodebug',{text='Log Slow Motion Changes',default=false,noSave=true,tip='Prints what the Time Stopper effect changed to the console (F9), for troubleshooting',callback=function(value) state.debug=value end})
-        local pool=group:AddDropdown('randomeffectpool',{text='Random Effect Pool',tip='Empty means all effects',values=items.lists.ScoreEffect,default={},multi=true,callback=function(values) state.pool=util.toSet(values) end})
-        items.onReady(function() selected:SetValues(items.lists.ScoreEffect);pool:SetValues(items.lists.ScoreEffect) end)
+        pool=group:AddDropdown('randomeffectpool',{text='Random Effect Pool',tip='Empty means all effects',values=filtered(),default={},multi=true,preserveSelection=true,callback=function(values)
+            state.pool={}
+            for key,value in pairs(values or {}) do
+                if type(key)=='string' and value==true then state.pool[key]=true
+                elseif type(value)=='string' then state.pool[value]=true end
+            end
+        end})
+        items.onReady(function() rebuild();refresh() end)
     end
 end

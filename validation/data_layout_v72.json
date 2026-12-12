@@ -1,0 +1,169 @@
+{
+  "version": "V72_TESTE",
+  "passed": true,
+  "bundle_sha256": "5ddb76e2c40c2acfe2fa277931b348732014e817a06f2bea46a925e46a436d0d",
+  "problem": "Auto Spin setup inherited toggle-off collapsing; enabling without targets hid the setup again. Status was routed to an unrelated Data utility card. Rollback used an oversized blank header and tiny feature/binding row.",
+  "behavior": [
+    "Auto Spin keeps search, multi-select targets and status visible/editable while disabled, including after a failed enable.",
+    "Targets use native vertical scrolling with a visible scrollbar, 24px rows and a five-row viewport. Search trims spaces and preserves hidden selections.",
+    "Status has explicit ownership in the Auto Spin card, transparent background, wrapping and dynamic height.",
+    "Data Rollback uses a compact utility header, full-width 30px action, no phantom toggle/key row and a visible five-second confirmation label.",
+    "Target/config IDs and the Main/Data/Auto Spin binding key are unchanged. Rollback implementation is byte-identical; spin batch/target/rejoin logic is unchanged.",
+    "Auto Receive/Heartbeat, Score Effect Changer, gameplay modules and native vendor source remain byte-identical to V71."
+  ],
+  "changed_modules": [
+    "luau/core/ui.luau",
+    "luau/features/data.luau",
+    "luau/features/uisettings.luau",
+    "luau/ui/winds_original_menu.luau",
+    "luau/ui/winds_control_layout.luau",
+    "luau/features/style_catalog.luau",
+    "luau/features/data_auto_spin.luau"
+  ],
+  "unchanged_modules": 59,
+  "compiled_files": 127,
+  "loader_checks": 48,
+  "public_feature_checks": 10364,
+  "new_data_layout_checks": 132,
+  "platforms": [
+    "Windows",
+    "Android",
+    "IOS",
+    "WindowsTouch"
+  ],
+  "suites": [
+    {
+      "name": "test_data_layout_v72",
+      "checks": 132,
+      "mismatches": 0
+    },
+    {
+      "name": "test_scoreeffect_v71",
+      "checks": 51,
+      "mismatches": 0
+    },
+    {
+      "name": "test_scoreeffect_ui_v71",
+      "checks": 40,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_heartbeat_v70",
+      "checks": 312,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_adaptive_v69",
+      "checks": 488,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_broadphase_v69",
+      "checks": 395,
+      "mismatches": 0
+    },
+    {
+      "name": "test_performance_v69",
+      "checks": 17,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_ui_v69",
+      "checks": 42,
+      "mismatches": 0
+    },
+    {
+      "name": "test_auto_spin_v68",
+      "checks": 47,
+      "mismatches": 0
+    },
+    {
+      "name": "test_style_catalog_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_queue_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_spin_ui_v68",
+      "checks": 40,
+      "mismatches": 0
+    },
+    {
+      "name": "test_data_rollback_v68",
+      "checks": 10,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_turn_v67",
+      "checks": 67,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_modes_v67",
+      "checks": 49,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_ui_v67",
+      "checks": 32,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_visual_v64",
+      "checks": 5695,
+      "mismatches": 0
+    },
+    {
+      "name": "test_original_shift_v66",
+      "checks": 77,
+      "mismatches": 0
+    },
+    {
+      "name": "test_shift_indicator_v66",
+      "checks": 52,
+      "mismatches": 0
+    },
+    {
+      "name": "test_autoreceive_v60",
+      "checks": 131,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_motion_v60",
+      "checks": 456,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_geometry_v57",
+      "checks": 18,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_power_ui_v60",
+      "checks": 68,
+      "mismatches": 0
+    },
+    {
+      "name": "test_ui_clicks_v57",
+      "checks": 2080,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_loss_v59",
+      "checks": 45,
+      "mismatches": 0
+    }
+  ],
+  "mismatches": 0,
+  "main_loader_updated": false,
+  "live_roblox_execution": false,
+  "limitations": [
+    "UI/engine/file/RPC boundaries are simulated. No live Roblox render, physical touch scroll or real rollback/rejoin was executed.",
+    "Catalog availability still depends on the running game. No invented/hard-coded style list is added.",
+    "Separate TXT export only. Autoexec pointing at normal main still rejoins into V68."
+  ]
+}

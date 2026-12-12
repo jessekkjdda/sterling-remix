@@ -1,0 +1,56 @@
+{
+  "version": "V75_TESTE",
+  "passed": true,
+  "baseline": "V74_TESTE",
+  "compiled": 135,
+  "loader_checks": 48,
+  "public_checks": 10832,
+  "new_timeout_checks": 98,
+  "new_touch_integration_checks": 116,
+  "platforms": [
+    "Windows",
+    "Android",
+    "IOS",
+    "WindowsTouch"
+  ],
+  "modules_changed": [
+    "luau/core/ui.luau",
+    "luau/features/data_auto_spin.luau",
+    "luau/features/uisettings.luau",
+    "luau/ui/winds_control_layout.luau",
+    "luau/ui/winds_original_menu.luau",
+    "luau/ui/winds_original_vendor.luau"
+  ],
+  "modules_identical": 60,
+  "bundle_sha256": "875196de86c490eaed866465e77ea8c06c30f73760ed052cd118ad658f03b6df",
+  "loader_sha256": "f175925dee874c371d1dc2ec3c5427f1233c0d283acae46b57f1925a32bfc0d6",
+  "loader_identical_to_v74": true,
+  "auto_receive_identical_to_v74": true,
+  "baseline_reproductions": [
+    "unchanged search FocusLost destroyed the dropdown frame on all four platform fixtures",
+    "selected UI value without completed callback did not spin",
+    "available stable ID with a renamed label did not resume"
+  ],
+  "timeout": {
+    "enabled_default": false,
+    "minimum": 30,
+    "maximum": 150,
+    "default_seconds": 60,
+    "delay_position": "before the existing rollback and teleport pair",
+    "blocking": false,
+    "manual_rollback_unchanged": true
+  },
+  "preserved": [
+    "strict up-to-ten regular-spin batch",
+    "multi-target stop/disable",
+    "cancel and uncertainty guards",
+    "V73 off-toggle recovery with durable handoff",
+    "Autoexec source/preferences and shared queue",
+    "V74 Auto Receive and other gameplay features"
+  ],
+  "live_roblox_execution": false,
+  "black_loading_screen_cause_confirmed": false,
+  "engine_network_touch": "simulated boundaries with actual project hub/UI/config",
+  "main_updated": false,
+  "native_v74_private_checks_rerun": false
+}

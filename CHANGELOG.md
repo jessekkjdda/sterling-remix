@@ -1,5 +1,85 @@
 # Atualizações
 
+## V76_TESTE — 2026-12-12 — Lucky Spins e proteção da parada, publicada no loader
+
+- Publicada na main após autorização e confirmação de playtest do usuário. Bundle idêntico ao TXT da V76; nenhuma mudança funcional foi acrescentada na publicação. O endereço fixo do loader permanece igual.
+
+- Auto Spin consulta somente LuckySpins e envia RF Roll com true. Não consome o saldo regular como alternativa. Falta de Lucky interrompe o ciclo.
+- Iterações serializadas durante leitura, persistência, RPC e processamento; uma nova fase do Heartbeat não entra enquanto a anterior está resolvendo. Revalida geração/toggle e estilos imediatamente antes do pedido, após operações que podem ceder execução.
+- Confere o ID FINAL da resposta com os alvos do pedido e atuais. Sequência precisa ser densa e conter IDs de texto válidos; resposta ambígua ou ID desconhecido para sem rollback. Aparições em posições intermediárias da animação não são tratadas como vitória.
+- Vitória desativa a automação e o toggle antes de salvar o checkpoint. Limpa pendência, timeout e marcador de continuação; conserva a fonte da confirmação no registro. Verifica estilos/pending result nativos antes de outro giro, durante timeout e antes/depois do RPC de rollback.
+- Migração não envia novos giros regulares: preserva a contagem confirmada do lote antigo para manter o limite total de dez; pendência antiga de regular não confirmada para sem rollback. Um novo servidor inicia um lote Lucky novo.
+- 136 arquivos compilados, 48 checks de loader e 11.337 verificações públicas passaram. Os 497 novos checks incluem 40 cenários com alvo em cada giro 1–10, múltiplos alvos, timeout ligado/desligado e perfil atrasado, além de falhas, reentrância, resultado ilegível e migração. Fluxo real do projeto em PC/mobile verifica saldos Lucky e regular separados.
+- Apenas Auto Spin e identificação do relatório mudam entre os módulos. Outros 64 módulos, UI V75, timeout, Auto Receive V74, Auto Shift, TSH, Auto Corner, Score Effect Changer e preferências do Autoexec permanecem.
+- Testes locais simulam rede/engine/arquivos; sem garantia absoluta sobre falhas no jogo/executor. Fonte do Autoexec deve carregar a V76 após rejoin; o loader normal agora fornece a V76.
+
+## V75_TESTE — 2026-12-12 — Auto Spin: seleção e timeout, download separado
+
+- Rejoin timeout opcional no mesmo card, desligado por padrão; slider 30–150 s, padrão 60. Após um lote de até dez giros, aguarda antes do par original rollback/rejoin, sem girar uma décima primeira vez e sem bloquear a UI.
+- Espera mantém verificação de alvo/slot/estado e permite parada manual; alvo reconhecido cancela rollback. Duração alterada conta do término do lote. Checkpoint persiste a espera, e o marcador de rejoin só é gravado na partida efetiva. Data Rollback manual e payload nativo não mudam.
+- Pesquisa de estilos ao digitar; lista não é reconstruída em foco perdido com resultados idênticos, mantém abertura/rolagem, usa Activated para toque/mouse e linhas de 32px em Android/iOS. A opção é restrita ao seletor do Auto Spin; outros dropdowns mantêm seu caminho anterior.
+- Alvos lidos diretamente da seleção da UI, eliminando dependência de callback atrasado. O caminho novo mantém rótulos literais, incluindo vírgulas, sem converter texto de exibição em alvos.
+- IDs estáveis preservam alvos quando o catálogo renomeia um estilo na sessão ou após rejoin. Recuperação aguarda todos os alvos salvos necessários e preserva uma escolha atual válida diferente do marcador anterior.
+- Validação completa: 135 arquivos compilados, 48 checks de loader e 10.832 verificações públicas passaram, incluindo 214 novos checks de timeout/seleção e integração completa da hub em Windows, Android, iOS e Windows com toque.
+- 60/66 módulos idênticos à V74. Auto Receive V74, Auto Shift, TSH, Auto Corner, Score Effect Changer, mecanismo de rollback e configuração/Autoexec preservados. Report recebe identificação/caminho V75.
+- Engine, toque, arquivos e rede são simulados nos testes. A tela preta de carregamento no executor ainda requer playtest; não foi atribuída com certeza à rapidez do rejoin. TXT separado, sem modificar main/loader normal.
+
+## V74_TESTE — 2026-12-12 — Auto Receive em quedas rápidas, download separado
+
+- Receive já aberto reutiliza a etapa original de colisão nativa no Heartbeat/RenderStepped, sem aguardar outra retomada do task.wait para um contato observado. Preserva o registro da chave, regras de saque/lado/alcance, especiais, payload, animações e encerramento/cooldown da ação original.
+- Captura restrita ao estágio da ação automática, com validação de origem e assinatura do callback. Indisponibilidade da API Luau ou incompatibilidade mantém a rotina nativa. Desligamento/cancelamento impede novas leituras e restaura os wrappers depois da conclusão do trabalho pendente.
+- Adaptive procura o primeiro contato nativamente elegível dentro do intervalo previsto, mesmo se o toque geométrico inicial for fora do alcance. Cobre bola alta aproximando e esfera ampliada já sobreposta com centro ainda fora do range. Horizonte, volume e duração não foram ampliados.
+- Classic conserva sua preparação curta; ambos os modos recebem a leitura adicional da colisão real. Set mantém o slider e Bump a força mínima. Não há envio por previsão isolada.
+- 132 arquivos compilados, 48 checks de loader, 10.590 verificações públicas e 5.788 de integração nativa privada passaram. Nova matriz cobre 480 mundos com duas equipes/places, Set/Bump, Classic/Adaptive, queda, diagonal alta, lateral, movimento, giro, esfera ampliada e ausência de duplicação.
+- 62/66 módulos idênticos à V73, inclusive Auto Spin/rejoin, Auto Shift, TSH, Auto Corner e Score Effect Changer. Os três módulos de receive mudam funcionalmente; UI Settings recebe identificação/caminho do relatório V74.
+- Testes de engine/rede são locais e simulados; ainda requer playtest real no executor. Entrega em TXT separado, sem modificar main/loader normal.
+
+## V73_TESTE — 2026-12-12 — continuação do Auto Spin, download separado
+
+- Continuação gravada no checkpoint antes do rollback/rejoin, incluindo alvos por ID. Sobrevive mesmo se o cliente descarregar dentro de Teleport, antes de a chamada retornar.
+- Nova sessão recupera somente o Auto Spin depois da restauração normal das configurações, mesmo com seu toggle salvo desligado. Preserva a seleção atual e usa o checkpoint como recuperação caso a seleção esteja ausente.
+- Aguarda o catálogo/seleção antes de retomar. Marcador vinculado ao usuário/jogo e consumido na próxima sessão; parada manual, alvo obtido, falha, pendência incerta e retorno ao mesmo servidor continuam impedindo reinício indevido.
+- Lote de até dez giros normais, payload de rollback e fila/preferências do Autoexec preservados. Outros módulos de gameplay e UI V72 intactos; relatório recebe identificação/caminho V73.
+- Testes cobrem toggle desligado com alvos preservados, múltiplos rejoins, descarregamento síncrono em Teleport, catálogo atrasado, cancelamento e o serviço real de configuração/fila com outras opções ligadas.
+- Entrega somente em TXT separado; fonte de Autoexec deve apontar para o TXT atualizado para usar a correção no próximo lobby. Main/loader normal continuam na V68.
+
+## V72_TESTE — 2026-12-12 — Data/Auto Spin, download separado
+
+- Pesquisa e seletor de estilos visíveis/editáveis enquanto Auto Spin está desligado, incluindo após parar por falta de alvo. Nenhuma ativação é necessária para preparar a seleção.
+- Lista nativa de múltipla escolha com scrollbar vertical visível, linhas de 24px e viewport de cinco itens. Pesquisa ignora espaços nas bordas e preserva seleções escondidas.
+- Status compacto no próprio card do Auto Spin, com quebra de linhas e altura ajustável; removido o bloco de status que caía no card Data.
+- Data Rollback em card de ação compacto, sem linhas vazias de switch/keybind; botão inteiro de 30px. Primeiro clique mostra Confirm rollback; a confirmação de cinco segundos e o payload original foram preservados.
+- IDs de configuração e chave de bind do Auto Spin mantidos. Dez giros, parada ao obter alvo, rollback/rejoin, Score Effect Changer e Auto Receive/Heartbeat preservados.
+- Testes novos verificam visibilidade real das opções enquanto desligado, abrir/fechar lista, pesquisa, seleção, layout e confirmação nos quatro perfis de plataforma. Ainda requer playtest visual no Roblox.
+- Entrega somente em TXT separado; main/loader normal continuam na V68.
+
+## V71_TESTE — 2026-12-12 — Score Effect Changer, download separado
+
+- O efeito selecionado substitui o campo do evento no renderer nativo do próprio ponto. Removidos o disparo de outro HitGround e a observação global de HitIndicator, que sobrepunham o efeito equipado e o escolhido.
+- Desligar o changer restaura a função original: o efeito equipado atual volta automaticamente. Não altera o equipamento no servidor. Outros jogadores, bolas fora, previews e replays continuam com seu efeito original.
+- Adicionada Search effects no mesmo card. Listas de efeito e pool aleatório em ordem alfabética sem diferenciar caixa, com pesquisa literal e preservação das seleções ocultas. Pool aceita o formato de seleção emitido pela UI nativa.
+- Auto Receive e todas as otimizações da V70 preservados. Relatório de desempenho recebe somente identificação/caminho V71.
+- Testes incluem efeito/som/indicador únicos com HitGround nativo das duas places, restauração, pesquisa, pool e controles de Windows/Android/iOS/touch. Ainda requer playtest real.
+- Entrega em TXT separado; main/loader normal continuam na V68.
+
+## V70_TESTE — 2026-12-12 — Heartbeat restaurado, download separado
+
+- Restaurada a verificação do Auto Receive no Heartbeat junto com RenderStepped, como na V68. Classic e Adaptive aproveitam novamente os dados que chegam entre renders.
+- Preservados o planejamento Adaptive/Classic, o cache/filtro geométrico, a supressão de uma nova varredura durante ação pendente e todas as otimizações de UI/mobile da V69.
+- Relatório passa a se identificar como V70 e salvar em FalseHub/performance_V70.json. Sem outra alteração de comportamento.
+- Testes específicos cobrem informação nova entre fases, Set/Bump, ausência de disparo duplicado e encerramento das conexões. Limites de rede/servidor real ainda exigem playtest.
+- Entrega em TXT separado; loader normal e main continuam na V68.
+
+## V69_TESTE — 2026-12-12 — download experimental separado
+
+- Novo Receive timing Adaptive no card existente, com Classic para comparação. A antecedência considera RTT observado, jitter, duração do frame e limite da ação nativa. A preparação usa trajetória e ponto futuro válido; a interação continua exigindo contato real/observado e todas as validações nativas.
+- Forecast curto curvo considera gravidade, multiplicador e aceleração expostos pelo controlador. Alvos, Step customizado e jerk usam uma janela conservadora. Não alonga a hitbox nem o cooldown; Set e Bump mínimo mantêm suas cargas.
+- Removida a segunda varredura por Heartbeat. O receive é amostrado uma vez na fase RenderStepped da física visual nativa. Uma ação pendente usa seu próprio hitbox sem outra passagem de candidatos.
+- Cache de instâncias de partes, atualizado por eventos de geometria; propriedades atuais continuam lidas. Tags da bola usam eventos quando disponíveis. Filtro conservador de distância evita consultas exatas para bolas afastadas sem conceder contato por aproximação.
+- UI lê ping e atualiza o texto até 2 Hz, suspende blur oculto e omite seu efeito por padrão em celulares. Landing Marker passa a 10 Hz no mobile; hitbox evita escrita repetida da mesma pose.
+- Performance report salva FPS/ping e contadores em FalseHub/performance_V69.json. Testes simulados incluem 15/20/30/60/144/240 FPS e RTT 0/90/180/350 ms, com integração do emissor nativo nos dois places. Sem medição de FPS em aparelho ou aceite de servidor real.
+- Auto Shift, TSH, Auto Corner, Data/Auto Spin e loader normal preservados. Versão entregue por link próprio; não publicada no loader normal.
+
 ## V68_TESTE — 2026-12-11
 
 - Auto Spin em Main > Data, com toggle nativo da hub, busca e seleção de vários estilos. O catálogo é lido do jogo em execução e inclui os ativos de Common até Secret, sem lista semanal fixa.
