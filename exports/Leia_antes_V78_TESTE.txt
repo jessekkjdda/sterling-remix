@@ -1,0 +1,27 @@
+STERLING REMIX V78 TESTE — AUTO CORNER
+
+EXECUÇÃO
+Execute Sterling_Remix_V78_TESTE.txt inteiro no executor. É a hub completa. O loader normal e a main continuam na V76; não foram atualizados.
+
+DIREÇÃO DO BONECO
+A referência é a FRENTE DO BONECO, conforme você confirmou. Vire para o destino: direita, fundo do meio ou esquerda. A câmera sozinha não troca o alvo. Olhando para trás/lado, o Auto Corner deixa a sua cortada nativa, sem mandar a bola para a frente. As pequenas correções para um destino próximo são limitadas a12graus.
+
+TILT DO BONECO
+Agora prepara e controla a inclinação antes do contato pela rotina nativa do pulo, incluindo o TiltDirection e a junta visível. Não é só troca no pacote da cortada. Não gira o Root/câmera, nem escreve AutoRotate, velocidade ou movimento real. Ao cair, trocar para outra ação, virar para fora do alvo ou desligar, libera o controle. Módulo nativo indisponível/readonly mantém a batida original.
+
+BOLA CAINDO CURTA
+A V77 mirava3studs antes do fundo e ainda aceitava erro previsto de até4studs. Separei a margem da última linha da lateral e reduzi a tolerância para0.4stud. No card do Auto Corner, Back-line margin (studs) começa em0.75 e vai de0.25 a4. Side margin mantém a configuração lateral anterior. Comece com a margem do fundo padrão0.75.
+
+PRESERVADO
+Auto Receive, Auto Shift, TSH Bar Lock/carregamento/visual, Auto Spin Lucky/timeout/rejoin, Score Effect e preferências de Autoexec mantêm seu código da V77/V76. Não há binds1/2/3: a escolha é pela direção do personagem.
+
+VERIFICAÇÃO
+143 arquivos compilados,48 checks de loader e15883 verificações públicas passaram. Testes cobrem os três destinos/ambos os times, câmera oposta ao corpo, giro para trás, PC/mobile,15/30/60/144/240FPS, corpo/contexto/input originais, rotina nativa/pose/cleanup, módulo readonly/incompleto e configurações antigas. Mais620 verificações privadas exercitam o corpo original da rotina de tilt em fixture.
+Isso é validação local com engine/rede simuladas. Ainda precisa de playtest no jogo para conferir timing visual e queda real; não há taxa de acerto95%/100% medida. O modelo TSH e os limites dos dados da V77 continuam: contatos controlados, gravidade base17, potência normal>=95%; carga intermediária usa interpolação e levantamentos em movimento precisam de validação.
+
+RELATÓRIO OPCIONAL
+UI Settings > Menu > Performance report > Save: FalseHub/performance_V78.json. Inclui os contadores do Auto Corner/tilt nativo. Não é enviado automaticamente.
+
+AUTOEXEC
+Para continuar TESTANDO V78 após rejoin, em Configs > Autoexec > Script source, coloque SOMENTE a URL abaixo (sem loadstring, aspas ou parênteses). Isso não executa a V78 agora; primeiro execute o TXT inteiro. Autoexec não é alterado automaticamente.
+https://raw.githubusercontent.com/jessekkjdda/sterling-remix/exports/sterling-v78-test-20261212/exports/Sterling_Remix_V78_TESTE.txt
