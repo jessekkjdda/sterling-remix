@@ -1,0 +1,77 @@
+STERLING REMIX V69 TESTE — DOWNLOAD SEPARADO
+
+Esta versão é um teste separado. O loader normal continua na V68.
+Execute o conteúdo completo de Sterling_Remix_V69_TESTE.txt no executor.
+O arquivo contém a hub inteira, não é apenas um coletor ou um patch.
+
+AUTO RECEIVE
+Em Main > Auto Receive, deixe Receive timing em Adaptive.
+Classic permite comparar a antecedência curta anterior, mantendo as otimizações.
+O modo e a força anteriores continuam salvos: Set usa o slider existente;
+Bump continua sempre na força mínima nativa. Predict turns continua opcional.
+
+Adaptive estima o tempo até a bola alcançar a área do receive e prepara o
+movimento antes, considerando o ping observado, oscilação e duração do frame.
+A preparação pode começar enquanto a bola ainda está distante ou do outro
+lado, quando o ponto previsto de contato é válido. Isso abre a janela nativa;
+não envia uma batida no futuro e não concede contato fora da hitbox.
+
+O envio ainda exige contato atual ou passagem observada, alcance, lado válido,
+estados do personagem, carga correta e cooldown do jogo. A duração nativa não
+foi aumentada. Nem toda cortada adversária dispara receive: a trajetória precisa
+ameaçar a área de recepção dentro da janela disponível.
+
+Gravidade, multiplicador e aceleração disponíveis no controlador entram na
+previsão. Movimentos com alvo/Step customizado ou jerk usam uma janela curta
+conservadora. Mudanças futuras de direção, rotação ou física podem invalidar
+uma previsão; uma preparação sem acerto ainda respeita o cooldown nativo.
+
+OTIMIZAÇÕES
+- Uma passagem do receive no RenderStepped, na fase de atualização da bola
+  visual do jogo; removida a segunda passagem de Heartbeat.
+- Uma ação já preparada usa sua própria detecção, sem outra varredura completa
+  de candidatos em paralelo.
+- Lista de partes da bola mantida em cache por eventos; tamanho, posição e
+  CanQuery continuam lidos no estado atual. Mudança de geometria invalida cache.
+- Verificação conservadora descarta consultas exatas para bolas afastadas.
+  Ela não autoriza contato por aproximação; os contatos próximos são consultados
+  exatamente. O solver de trajetória também rejeita caminhos impossíveis cedo.
+- Tags da bola usam eventos quando disponíveis, preservando fallback compatível.
+- A UI consulta ping e atualiza FPS/ping até duas vezes por segundo, e evita
+  essas leituras enquanto está oculta e o receive não precisa delas.
+- O efeito acrylic/blur é omitido por padrão no mobile e seu cálculo pausa
+  quando oculto. Landing Marker desenha a 10 Hz no mobile, 20 Hz no desktop.
+- Hitbox evita escrever de novo uma pose que não mudou.
+
+RELATÓRIO PARA O PLAYTEST
+Em UI Settings > Menu, use Performance report > Save.
+O executor salvará FalseHub/performance_V69.json.
+O arquivo registra FPS/ping, jitter, orçamento de antecedência, consultas próprias,
+preparações, contatos locais e duração da callback. Não mede GPU, todo o custo
+assíncrono do jogo ou a aceitação real pelo servidor.
+
+Para comparar, use o mesmo aparelho e cenário: jogo sem hub, Auto Rec sozinho
+e depois as demais opções que você costuma usar. Compare Adaptive e Classic
+mantendo o restante igual. Se ocorrer uma falha, o relatório ajuda a distinguir
+atraso de preparação, baixa taxa de frames e uma previsão que não se confirmou.
+
+REJOIN / AUTOEXEC
+Se o Autoexec estiver apontando para o loader normal, o rejoin volta à V68.
+Para continuar especificamente nesta versão de teste após rejoin, configure
+Configs > Autoexec > Script source com o link direto do TXT V69 fornecido.
+Isso altera somente sua configuração local de Autoexec, não o loader publicado.
+
+VALIDAÇÃO E LIMITES
+Foram feitos testes locais da hub, da geometria, da interface/configuração e do
+emissor original dos dois places, incluindo 15/20/30/60/144/240 FPS e valores
+de ping 0/90/180/350 ms no planejador. Esses valores alimentam a estimativa;
+não são uma medição de atraso de pacotes num celular real.
+
+Na comparação de 180 frames com limites de engine simulados, consultas de
+colisão passaram de 360 para 0 com a bola afastada da área de contato. No cenário
+estático de contato, passaram de 361 para 163, com a mesma recepção emitida.
+Isso demonstra trabalho eliminado; não é uma promessa de ganho percentual de FPS.
+
+Ainda falta playtest no Roblox/Delta e confirmação de comportamento no seu
+aparelho/rede. Ping alto pode continuar limitando a recepção. Auto Shift, TSH,
+Auto Corner e Data/Auto Spin permanecem com seus mecanismos da V68.
