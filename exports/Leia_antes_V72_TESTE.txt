@@ -1,0 +1,36 @@
+STERLING REMIX V72 TESTE — 12/12/2026
+
+Data / Auto Spin
+A pesquisa e o seletor de estilos agora ficam visíveis mesmo com Auto Spin desligado. Antes, os campos eram escondidos e ligar sem alvo fazia a automação parar e escondê-los de novo.
+
+Em Main > Auto Spin:
+1. Use Search styles para pesquisar por nome, ID ou raridade.
+2. Abra Target styles e marque um ou mais estilos. A lista tem scrollbar vertical e linhas maiores; use a roda do mouse ou arraste no celular. Cinco itens aparecem por vez, com o restante na rolagem.
+3. Ligue Auto Spin depois de escolher os alvos.
+
+Pesquisar não apaga estilos selecionados fora do filtro. O catálogo continua vindo do jogo, de Common até Secret. Os IDs/configurações anteriores foram mantidos.
+
+A mensagem de status agora fica no próprio card do Auto Spin, como texto compacto com quebra de linha. O bloco vazio que aparecia no card Data foi removido. O toggle continua no padrão dos outros recursos da hub.
+
+Data Rollback
+Agora tem um card de ação compacto e botão de largura inteira: Rollback & rejoin. Não tem mais linha vazia de keybind/toggle. O primeiro clique muda o texto para Confirm rollback. Clique novamente em até cinco segundos para executar; ao expirar, o texto volta ao normal.
+
+A implementação do rollback/rejoin e seu payload foram preservados. O Auto Spin continua usando no máximo dez giros normais por lote, parando no alvo e fazendo rollback/rejoin quando aplicável.
+
+Base preservada
+Auto Receive, Heartbeat + RenderStepped, modos Classic/Adaptive, otimizações e Score Effect Changer da V71 continuam presentes. O relatório se identifica como V72:
+UI Settings > Menu > Performance report > Save
+FalseHub/performance_V72.json
+
+Entrega separada
+Execute o TXT completo Sterling_Remix_V72_TESTE.txt. O loader normal/main seguem na V68.
+Link desta versão:
+https://raw.githubusercontent.com/jessekkjdda/sterling-remix/exports/sterling-v72-test-20261212/exports/Sterling_Remix_V72_TESTE.txt
+
+IMPORTANTE PARA TESTAR O REJOIN DO AUTO SPIN
+Se seu Autoexec aponta para o loader normal, o rejoin carrega a V68. Para continuar com a V72 após rejoin, use o link do TXT acima em Configs > Autoexec > Script source, ou execute o TXT manualmente na nova sessão. A fonte não é alterada automaticamente.
+
+Validação
+127 arquivos compilados, 48 checks do loader e 10.364 checks públicos passaram. Incluem 132 checks novos de visibilidade enquanto desligado, lista/rolagem configurada, pesquisa, seleção, status, botão e confirmação nos perfis Windows, Android, iOS e touch. Os testes anteriores de giros, alvo, persistência e rollback também passaram.
+
+Os testes simulam as fronteiras de UI/engine/RPC. Ainda falta confirmar o layout, o gesto físico de rolagem e o ciclo completo em uma partida real. Nenhum relatório do executor é enviado automaticamente.
