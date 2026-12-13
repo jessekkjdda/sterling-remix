@@ -1,0 +1,25 @@
+STERLING REMIX V79 TESTE — CORREÇÃO DO ENVIO DO SPIKE
+
+O ERRO DA V78
+A inclinação controlada pela V78 alterava C0 e TiltDirection usados na detecção da hitbox. Uma bola que antes estava no alcance podia deixar de tocar a caixa; assim a animação acontecia, mas o jogo não gerava o Interact da cortada. Esse caminho foi reproduzido em testes locais.
+
+CORREÇÃO
+O contato fica inteiramente com a rotina nativa. O script não substitui a física do pulo nem escreve os parâmetros de colisão. A inclinação visível é uma apresentação na animação, separada de C0 e Values.TiltDirection. O tilt/direção do ataque só é ajustado no pedido que o jogo já gerou.
+Se a previsão falhar, a chamada original continua com seus campos preservados. Não há contato forçado, hitbox ampliada, Key fabricada ou Interact extra.
+
+PRESERVADO
+Frente do boneco como referência, destinos esquerda/meio/direita no fundo, limite de correção, cancelamento olhando para trás e margem do fundo0.75 configurável. Auto Rec, Auto Shift, Bar Lock, Lucky Auto Spin/timeout/rejoin, Score Effect e preferências de Autoexec permanecem.
+
+COMO EXECUTAR
+Use o TXT Sterling_Remix_V79_TESTE.txt INTEIRO. Para retirar a V78 antes do teste, pode usar UI Settings > Menu > Unload; a inicialização normal também descarrega a sessão anterior reconhecida. O TXT é a hub completa. Não execute o loader normal para testar esta versão: main/loader continuam na V76, sem atualização.
+
+VERIFICAÇÃO
+144 arquivos compilados,48 checks de loader e28160 verificações públicas passaram. A suite nova liga contato da bola ao dispatcher core/hooks e verifica que cada um dos720 contatos válidos da grade gera uma chamada original, preservando campos e retorno. Também cobre erro de previsão/apresentação, pacote readonly, ausência de contato, olhar para trás e animação sem acumular inclinação.
+Mais644 verificações privadas usam o construtor ClientHitbox.new original da place: o cenário reproduziu perda de46 contatos sintéticos na V78 e nenhuma perda com a correção, nos limites do fixture. Esses números são testes locais com engine/rede/servidor simulados, não taxa de acerto em partida. Ainda precisa do seu playtest no Roblox. O modelo de voo TSH continua empírico, com os limites de coleta anteriores.
+
+RELATÓRIO OPCIONAL
+UI Settings > Menu > Performance report > Save: FalseHub/performance_V79.json. Inclui erros de previsão/apresentação e contadores do Corner. Não é enviado automaticamente.
+
+AUTOEXEC
+Para rejoin continuar TESTANDO V79, em Configs > Autoexec > Script source, coloque SOMENTE a URL abaixo (sem loadstring, aspas ou parênteses). Primeiro execute o TXT inteiro para usar agora. Essa preferência não é alterada automaticamente.
+https://raw.githubusercontent.com/jessekkjdda/sterling-remix/exports/sterling-v79-test-20261213/exports/Sterling_Remix_V79_TESTE.txt
