@@ -1,0 +1,119 @@
+{
+  "version": "V80_TESTE",
+  "status": "published_verified",
+  "repository": "jessekkjdda/sterling-remix",
+  "branch": "main",
+  "source_commit": "5327295f4da5d5e1c8273d26a36809c2259652e3",
+  "source_tree": "c17ea8cf31343ce235972557a4f9c86766b35e4a",
+  "previous_published_version": "V76_TESTE",
+  "loader_address_preserved": true,
+  "bundle_sha256": "0f0822ff8d25d4607ba1fa4ce8cff662c405dcc6b162533be9d1e8dffbd3604a",
+  "checks": {
+    "compiled": 140,
+    "loader": 48,
+    "public_features": 11412,
+    "private_metadata": 557
+  },
+  "user_authorized_publication": true,
+  "live_roblox_execution": false,
+  "user_playtest_pending": true,
+  "public_urls": [
+    {
+      "ref": "5327295f4da5d5e1c8273d26a36809c2259652e3",
+      "file": "loader.lua",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/5327295f4da5d5e1c8273d26a36809c2259652e3/loader.lua",
+      "bytes": 1251,
+      "sha256": "f175925dee874c371d1dc2ec3c5427f1233c0d283acae46b57f1925a32bfc0d6",
+      "verified": true
+    },
+    {
+      "ref": "5327295f4da5d5e1c8273d26a36809c2259652e3",
+      "file": "remix.lua",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/5327295f4da5d5e1c8273d26a36809c2259652e3/remix.lua",
+      "bytes": 575765,
+      "sha256": "0f0822ff8d25d4607ba1fa4ce8cff662c405dcc6b162533be9d1e8dffbd3604a",
+      "verified": true
+    },
+    {
+      "ref": "5327295f4da5d5e1c8273d26a36809c2259652e3",
+      "file": "release.json",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/5327295f4da5d5e1c8273d26a36809c2259652e3/release.json",
+      "bytes": 3068,
+      "sha256": "3970f81e6885ac8ae41b7e5f588b3e2242b883b30d2a7a0cbb65cafd6a7b442e",
+      "verified": true
+    },
+    {
+      "ref": "5327295f4da5d5e1c8273d26a36809c2259652e3",
+      "file": "source_manifest.json",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/5327295f4da5d5e1c8273d26a36809c2259652e3/source_manifest.json",
+      "bytes": 6811,
+      "sha256": "b007403a5ef9dfffad47154c459a1978d54ac80f8ed7334ab8ca24c95ca5977c",
+      "verified": true
+    },
+    {
+      "ref": "5327295f4da5d5e1c8273d26a36809c2259652e3",
+      "file": "luau/features/score_catalog.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/5327295f4da5d5e1c8273d26a36809c2259652e3/luau/features/score_catalog.luau",
+      "bytes": 8930,
+      "sha256": "f32af99712da6d2b2f1b1dfcbc3f10d568cb17ec74a3c9b158573177a1a3f42e",
+      "verified": true
+    },
+    {
+      "ref": "5327295f4da5d5e1c8273d26a36809c2259652e3",
+      "file": "luau/features/scoreeffect.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/5327295f4da5d5e1c8273d26a36809c2259652e3/luau/features/scoreeffect.luau",
+      "bytes": 16863,
+      "sha256": "58fff8054218791fb28711a5f1b063902679201974f788a0217e091125d894c9",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "loader.lua",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
+      "bytes": 1251,
+      "sha256": "f175925dee874c371d1dc2ec3c5427f1233c0d283acae46b57f1925a32bfc0d6",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "remix.lua",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/remix.lua",
+      "bytes": 575765,
+      "sha256": "0f0822ff8d25d4607ba1fa4ce8cff662c405dcc6b162533be9d1e8dffbd3604a",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "release.json",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/release.json",
+      "bytes": 3068,
+      "sha256": "3970f81e6885ac8ae41b7e5f588b3e2242b883b30d2a7a0cbb65cafd6a7b442e",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "source_manifest.json",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/source_manifest.json",
+      "bytes": 6811,
+      "sha256": "b007403a5ef9dfffad47154c459a1978d54ac80f8ed7334ab8ca24c95ca5977c",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "luau/features/score_catalog.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/luau/features/score_catalog.luau",
+      "bytes": 8930,
+      "sha256": "f32af99712da6d2b2f1b1dfcbc3f10d568cb17ec74a3c9b158573177a1a3f42e",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "luau/features/scoreeffect.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/luau/features/scoreeffect.luau",
+      "bytes": 16863,
+      "sha256": "58fff8054218791fb28711a5f1b063902679201974f788a0217e091125d894c9",
+      "verified": true
+    }
+  ],
+  "verified_at": "2026-12-15T02:56:18.822271+00:00"
+}

@@ -38,6 +38,9 @@ for _,platform in {'Windows','Android','IOS','WindowsTouch'} do
  ctx.ui.toggles.autoreceive:SetValue(false)
  option:SetValue(-50);check(option.Value==0,'lower bound clamps')
  option:SetValue(200);check(option.Value==100,'upper bound clamps')
+ -- Physical input must target the visible, expanded card; hidden controls reject new drags.
+ ctx.ui.window:SetVisible(true);ctx.ui.window:SelectTab('Main')
+ ctx.ui.toggles.autoreceive:SetValue(true);f.drain()
  control.Track.AbsolutePosition=f.runtime.Vector2.new(100,0);control.Track.AbsoluteSize=f.runtime.Vector2.new(200,10)
  local touch={UserInputType=f.runtime.Enum.UserInputType.Touch,Position=f.runtime.Vector2.new(150,0)}
  control.Frame.InputBegan:Fire(touch);check(option.Value==25,'touch starts at chosen percent')
@@ -46,6 +49,7 @@ for _,platform in {'Windows','Android','IOS','WindowsTouch'} do
  f.services.UserInputService.InputEnded:Fire(touch)
  touch.Position=f.runtime.Vector2.new(100,0);f.services.UserInputService.InputChanged:Fire(touch)
  check(option.Value==75,'ended touch stops editing')
+ ctx.ui.toggles.autoreceive:SetValue(false)
  option:SetValue(0);check(ctx.config.flush(),'zero can be saved')
  check(encoded[files[ctx.config.stateFile]].options.autoreceivepower==0,'saved file retains zero')
  ctx.unload()

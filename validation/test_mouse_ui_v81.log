@@ -1,0 +1,9 @@
+HIDDEN_MOUSE_V81	Windows	tweens	0	config_snapshots	0
+MOUSE_UI_PLATFORM	Windows
+HIDDEN_MOUSE_V81	Android	tweens	0	config_snapshots	0
+MOUSE_UI_PLATFORM	Android
+HIDDEN_MOUSE_V81	IOS	tweens	0	config_snapshots	0
+MOUSE_UI_PLATFORM	IOS
+HIDDEN_MOUSE_V81	WindowsTouch	tweens	0	config_snapshots	0
+MOUSE_UI_PLATFORM	WindowsTouch
+MOUSE_UI_V81_CHECKS	108	MISMATCH	0

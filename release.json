@@ -1,7 +1,7 @@
 {
-  "version": "V80_TESTE",
+  "version": "V81_TESTE",
   "channel": "test",
-  "previous_version": "V76_TESTE",
+  "previous_version": "V80_TESTE",
   "loader_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
   "entrypoint": "remix.lua",
   "modules": [
@@ -71,13 +71,14 @@
     "luau/features/data_auto_spin.luau",
     "luau/core/performance.luau",
     "luau/features/receive_forecast.luau",
-    "luau/features/score_catalog.luau"
+    "luau/features/score_catalog.luau",
+    "luau/ui/pointer_drag.luau"
   ],
-  "bundle_header": "-- sterling remix V80 TESTE | Live score-effect catalog and native display names; preserve saved item IDs.",
-  "sha256": "0f0822ff8d25d4607ba1fa4ce8cff662c405dcc6b162533be9d1e8dffbd3604a",
+  "bundle_header": "-- sterling remix V81 TESTE | Own UI drag lifetimes; cancel hidden/focus-lost gestures and skip unchanged slider work.",
+  "sha256": "2cdc2466b12421495521cfcd9cd4116a3f54f32a70a20bf4d727af540acde89e",
   "historical_luau_checks": 17304,
   "historical_validation": "validation/V56_original.json",
-  "release_date": "2026-12-13",
+  "release_date": "2026-12-15",
   "publication": {
     "branch": "main",
     "normal_loader_updated": true,

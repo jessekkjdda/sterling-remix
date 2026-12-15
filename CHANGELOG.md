@@ -1,5 +1,13 @@
 # Atualizações
 
+## V81_TESTE — 2026-12-15 — limpeza dos arrastes da UI
+
+- Corrige conexões de slider que continuavam ativas com menu fechado ou após uma nova interação sem release anterior. Arrastes são encerrados em ocultação, perda de foco, cancelamento, release, troca de aba e unload.
+- Uma única interação por janela; toque acompanha o dedo original e não aceita interferência de outro dedo. O arraste do cabeçalho usa a mesma limpeza.
+- Sliders evitam animação, callback e serialização de configuração para um valor igual ao anterior. Setters explícitos mantêm callbacks para restaurar configurações; cálculo do mouse usa a largura renderizada sob escala.
+- Reprodução local: 100 movimentos ocultos passam de 100 animações/100 serializações na V80 para zero/zero. Os 144 novos checks incluem PC, Android, iOS, Windows com toque, botões de menu, foco e persistência. Pacote completo: 145 arquivos compilados, 48 checks do loader e 11.556 verificações funcionais passaram.
+- Fontes de gameplay idênticas à V80. Identificação do relatório passa para V81; formatos de configuração e loader permanecem. Testes simulados, sem playtest Roblox; não comprovam a eliminação de toda travada relatada.
+
 ## V80_TESTE — 2026-12-13 — nomes e descoberta dos Score Effects
 
 - Nomes oficiais DisplayName na seleção e no Random Effect Pool, em ordem alfabética; pesquisa também aceita IDs antigos. Callbacks, payloads e configurações conservam os IDs, inclusive com nomes iguais, vírgulas e renomeação posterior.

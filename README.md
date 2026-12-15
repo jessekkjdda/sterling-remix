@@ -2,7 +2,19 @@
 
 Hub em Luau com código organizado por módulo e um carregador fixo pelo GitHub.
 
-Esta pasta contém **V80_TESTE**, preparada sobre a V76 do loader normal.
+Esta pasta contém **V81_TESTE**, preparada sobre a V80 do loader normal.
+
+Os arrastes de janela e sliders encerram ao fechar o menu, trocar de aba, perder
+o foco, cancelar/soltar o clique ou descarregar a hub. Uma nova interação substitui
+a anterior sem deixar conexões órfãs. Toque acompanha o dedo que iniciou o gesto.
+Sliders não criam animações nem callbacks repetidos quando o valor permanece igual;
+restauração de configurações continua emitindo os valores explicitamente definidos.
+
+Na reprodução local de 100 movimentos do mouse após esconder um slider em arraste,
+o trabalho caiu de 100 animações e 100 serializações para zero em ambos. Os testes
+usam engine e entradas simuladas; ainda é necessário playtest para confirmar se
+isso resolve todas as travadas de câmera relatadas. A UI não altera o bloqueio,
+a sensibilidade ou o cursor do mouse. Veja validation/mouse_ui_v81.json.
 
 Score Effect Changer mostra e ordena os nomes `DisplayName` do jogo; a busca aceita
 o nome exibido e o ID antigo. Dropdown, seleção aleatória e configurações mantêm os
@@ -108,7 +120,7 @@ FPS/ping da UI atualizam até duas vezes por segundo, o blur é omitido por padr
 em celulares e pausa quando oculto, e Landing Marker atualiza a 10 Hz no mobile.
 
 Em `UI Settings > Menu > Performance report > Save`, o relatório fica em
-`FalseHub/performance_V80.json`. Ele registra FPS/ping, orçamento de antecipação,
+`FalseHub/performance_V81.json`. Ele registra FPS/ping, orçamento de antecipação,
 consultas próprias, preparação e contatos locais; duração de callback não mede
 GPU ou todo o trabalho assíncrono nativo. Os testes são locais, com rede/engine
 simulados; o playtest em partida ainda é necessário. Veja validation/receive_heartbeat_v70.json.

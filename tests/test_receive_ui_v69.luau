@@ -41,10 +41,10 @@ for _,platform in ipairs({'Windows','Android','IOS','WindowsTouch'}) do
     for _,control in ipairs(c.ui.window.LogicalControls) do if control.Name=='Performance report' then report=control;break end end
     check(report~=nil,'performance report has a normal menu control')
     report.Button.MouseButton1Click:Fire();f.drain()
-    local body=files['FalseHub/performance_V80.json']
+    local body=files['FalseHub/performance_V81.json']
     check(body~=nil,'report uses the existing verified file API')
     local decoded=c.S.HttpService:JSONDecode(body)
-    check(decoded.version=='V80_TESTE' and decoded.environment.ping_ms==90 and decoded.receive.mode=='Classic','report contains measured environment and chosen receive mode')
+    check(decoded.version=='V81_TESTE' and decoded.environment.ping_ms==90 and decoded.receive.mode=='Classic','report contains measured environment and chosen receive mode')
     if platform=='Android' or platform=='IOS' then
         local effects=0;for _,node in ipairs(f.instances) do if node.ClassName=='DepthOfFieldEffect' then effects+=1 end end
         check(effects==0,'mobile automatic UI omits the acrylic depth-of-field effect')

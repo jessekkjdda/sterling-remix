@@ -1,5 +1,6 @@
 -- Native Winds UI; component declarations and callback bodies retained.
 local createPerformance=require('../core/performance')
+local createPointerDrag=require('./pointer_drag')
 return function(runtime)
  local game=runtime.game;local workspace=runtime.workspace or game:GetService('Workspace')
  local Enum,Font,TweenInfo=runtime.Enum,runtime.Font,runtime.TweenInfo
@@ -115,6 +116,9 @@ local Players = cloneref(game:GetService('Players'))
 local LocalPlayer = Players.LocalPlayer
 local CoreGui = cloneref(game:GetService('CoreGui'))
 local Debris = cloneref(game:GetService('Debris'))
+local pointer=createPointerDrag(runtime,function()
+ return not owner.dead and (not owner.gui or owner.gui.Parent~=nil and owner.gui.Enabled~=false)
+end)
 
 local mouse = Players.LocalPlayer:GetMouse()
 local old_winds = CoreGui:FindFirstChild('SterlingRemix_Winds')
@@ -962,51 +966,24 @@ function Library:create_ui()
 	UIScale.Parent = Container    
 
 	self._ui = Winds
+	owner.gui=Winds
+	ownedConnect(Winds:GetPropertyChangedSignal('Enabled'),function()
+		pointer:SetVisible(Winds.Enabled~=false and self._ui_open~=false)
+	end)
 
 	local function on_drag(input: InputObject, process: boolean)
-        if self._dragging then return end
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then 
-			self._dragging = true
-			self._drag_input=input
-            self._drag_start = input.Position
-			self._container_position = Container.Position
-
-			Connections['container_input_ended'] = ownedConnect(input.Changed,function()
-				if input.UserInputState ~= Enum.UserInputState.End then
-					return
-				end
-
-				Connections:disconnect('container_input_ended')
-				self._dragging = false
-			end)
-		end
-	end
-
-	local function update_drag(input)
-		local delta = input.Position - self._drag_start
-
-		Container.Position = UDim2.new(
-			self._container_position.X.Scale,
-			self._container_position.X.Offset + delta.X,
-			self._container_position.Y.Scale,
-			self._container_position.Y.Offset + delta.Y
-		)
-	end
-
-	local function drag(input: InputObject, process: boolean)
-		if not self._dragging then
-			return
-		end
-
-		if (input.UserInputType==Enum.UserInputType.MouseMovement and self._drag_input.UserInputType==Enum.UserInputType.MouseButton1) or input==self._drag_input then
-			update_drag(input)
-		end
+		if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
+		local start,position=input.Position,Container.Position
+		local begun=pointer:Begin(Container,input,function(changed)
+			local delta=changed.Position-start
+			Container.Position=UDim2.new(position.X.Scale,position.X.Offset+delta.X,position.Y.Scale,position.Y.Offset+delta.Y)
+		end,function()self._dragging=false;self._drag_input=nil end)
+		if begun then self._dragging=true;self._drag_input=input end
 	end
 
 	ClientName.Active=true;StatsCapsule.Active=true
     Connections['container_input_began'] = ownedConnect(ClientName.InputBegan,on_drag)
     Connections['stats_input_began'] = ownedConnect(StatsCapsule.InputBegan,on_drag)
-	Connections['input_changed'] = ownedConnect(UserInputService.InputChanged,drag)
 
 	self:removed(function()
 		self._ui = nil
@@ -1029,6 +1006,7 @@ function Library:create_ui()
 
 	function self:change_visiblity(state: boolean)
         self._ui_open=state==true
+        pointer:SetVisible(state==true)
         if runtime.OnVisibility then runtime.OnVisibility(self,state==true) end
 		if state then
 			TweenService:Create(Container, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
@@ -1074,6 +1052,7 @@ function Library:create_ui()
 	end
 
 	function self:update_tabs(tab: TextButton)
+		pointer:Cancel('tab')
 		for index, object in Tabs:GetChildren() do
 			if object.Name ~= 'Tab' then
 				continue
@@ -2275,7 +2254,7 @@ function Library:create_ui()
 				Value.BackgroundColor3 = Color3.fromRGB(235,238,242)
 				Value.Parent = Slider
 
-				function SliderManager:set_percentage(percentage: number)
+				function SliderManager:set_percentage(percentage: number,force: boolean?)
 					local rounded_number = 0
 
 					if settings.round_number then
@@ -2288,43 +2267,36 @@ function Library:create_ui()
 
 					local slider_size = math.clamp(percentage, 0.02, 1) * Drag.Size.X.Offset
 					local number_threshold = math.clamp(rounded_number, settings.minimum_value, settings.maximum_value)
+					local changed=self._last_value~=number_threshold
+					if not changed and not force then return false end
+					self._last_value=number_threshold
 
 					Library._config._flags[settings.flag] = number_threshold
 					Value.Text = number_threshold
 
-					TweenService:Create(Fill, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+					if changed then TweenService:Create(Fill, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 						Size = UDim2.fromOffset(slider_size, Drag.Size.Y.Offset)
-					}):Play()
+					}):Play() end
 
 					settings.callback(number_threshold)
+					return changed
 				end
 
-				function SliderManager:update()
-					local mouse_position = (mouse.X - Drag.AbsolutePosition.X) / Drag.Size.X.Offset
+				function SliderManager:update(point)
+					local width=Drag.AbsoluteSize.X;if width<=0 then width=Drag.Size.X.Offset end
+					if width<=0 then return end
+					local mouse_position = ((point and point.X or mouse.X) - Drag.AbsolutePosition.X) / width
 					local percentage = settings.minimum_value + (settings.maximum_value - settings.minimum_value) * mouse_position
 
 					self:set_percentage(percentage)
 				end
 
-				function SliderManager:input()
-					SliderManager:update()
-
-					Connections['slider_drag_'..settings.flag] = ownedConnect(mouse.Move,function()
-						SliderManager:update()
+				function SliderManager:input(event)
+					local initial=self._last_value
+					local begun=pointer:Begin(Slider,event,function(changed)self:update(changed.Position)end,function(reason)
+						if reason~='unload' and not settings.ignoresaved and self._last_value~=initial then Config:save(game.GameId,Library._config)end
 					end)
-
-					Connections['slider_input_'..settings.flag] = ownedConnect(UserInputService.InputEnded,function(input: InputObject, process: boolean)
-						if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
-							return
-						end
-
-						Connections:disconnect('slider_drag_'..settings.flag)
-						Connections:disconnect('slider_input_'..settings.flag)
-
-						if not settings.ignoresaved then
-							Config:save(game.GameId, Library._config);
-						end;
-					end)
+					if begun then self:update(event and event.Position)end
 				end
 
 				if Library:flag_type(settings.flag, 'number') then
@@ -2337,8 +2309,12 @@ function Library:create_ui()
 					SliderManager:set_percentage(settings.value);
 				end;
 
+				ownedConnect(Slider.InputBegan,function(event)
+					if event.UserInputType==Enum.UserInputType.MouseButton1 then SliderManager:input(event)end
+				end)
 				ownedConnect(Slider.MouseButton1Down,function()
-					SliderManager:input()
+					if pointer.active and pointer.active.control==Slider and pointer.active.input then return end
+					SliderManager:input(nil)
 				end)
 
 				return SliderManager
@@ -2490,6 +2466,9 @@ function ModuleManager:create_range_slider(settings: any)
     ValueDisplay.Parent = Slider
 
     function RangeSliderManager:update_positions(with_animation)
+        local changed=self._last_min~=self.min_value or self._last_max~=self.max_value
+        if not changed then return end
+        self._last_min,self._last_max=self.min_value,self.max_value
 
         local min_percent = (self.min_value - settings.minimum_value) / (settings.maximum_value - settings.minimum_value)
         local max_percent = (self.max_value - settings.minimum_value) / (settings.maximum_value - settings.minimum_value)
@@ -2538,6 +2517,7 @@ function ModuleManager:create_range_slider(settings: any)
     local active_thumb = nil
     local is_dragging = false
     
+    local on_input_changed
     local function on_input_began(input)
         if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
         
@@ -2550,20 +2530,22 @@ function ModuleManager:create_range_slider(settings: any)
         local min_dist = math.abs(mouse_pos - min_pixel)
         local max_dist = math.abs(mouse_pos - max_pixel)
         
-        if min_dist < 15 and min_dist < max_dist then
-            active_thumb = "min"
-            is_dragging = true
-        elseif max_dist < 15 then
-            active_thumb = "max"
-            is_dragging = true
+        local chosen
+        if min_dist < 15 and min_dist < max_dist then chosen='min'
+        elseif max_dist < 15 then chosen='max' end
+        if chosen then
+            local begun=pointer:Begin(Slider,input,on_input_changed,function()
+                active_thumb=nil;is_dragging=false
+            end)
+            if begun then active_thumb=chosen;is_dragging=true end
         end
     end
     
-    local function on_input_changed(input)
+    on_input_changed=function(input)
         if input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
         if not active_thumb then return end
         
-        local mouse_pos = math.clamp(mouse.X - Drag.AbsolutePosition.X, 0, Drag.Size.X.Offset)
+        local mouse_pos = math.clamp(input.Position.X - Drag.AbsolutePosition.X, 0, Drag.Size.X.Offset)
         local percentage = mouse_pos / Drag.Size.X.Offset
         local new_value = settings.minimum_value + (settings.maximum_value - settings.minimum_value) * percentage
         
@@ -2582,19 +2564,7 @@ function ModuleManager:create_range_slider(settings: any)
         RangeSliderManager:update_positions(false)
     end
     
-    local function on_input_ended(input)
-        if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
-        if active_thumb then
-
-            RangeSliderManager:update_positions(true)
-        end
-        active_thumb = nil
-        is_dragging = false
-    end
-    
     ownedConnect(Slider.InputBegan,on_input_began)
-    ownedConnect(UserInputService.InputChanged,on_input_changed)
-    ownedConnect(UserInputService.InputEnded,on_input_ended)
     
     if Library:flag_type(settings.flag.."_min", 'number') then
         RangeSliderManager.min_value = Library._config._flags[settings.flag.."_min"]
@@ -3254,9 +3224,10 @@ end
 	return self
 end
 
- Library.Owner=owner;Library.NativeConnections=Connections;Library.NotificationContainer=NotificationContainer
+ Library.Owner=owner;Library.NativeConnections=Connections;Library.NotificationContainer=NotificationContainer;Library.PointerDrag=pointer
  function Library:Destroy()
   if owner.dead then return end;owner.dead=true
+  pointer:Destroy()
   for _,connection in ipairs(owner.connections) do pcall(function() connection:Disconnect() end) end
   for _,thread in ipairs(owner.threads) do pcall(runtime.task.cancel,thread) end
   for index=#owner.instances,1,-1 do pcall(function() owner.instances[index]:Destroy() end) end

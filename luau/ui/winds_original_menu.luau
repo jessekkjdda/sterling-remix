@@ -66,6 +66,7 @@ return function(runtime)
   end
   function window:_applyVisibility(value)
    self.Gui.Enabled=value
+   vendor.PointerDrag:SetVisible(value)
    if not value then
     if self._capturing then self._capturing:CancelCapture() end
     local ok,focused=pcall(function() return input:GetFocusedTextBox() end)
@@ -191,7 +192,7 @@ return function(runtime)
       value=math.round((cfg.value or cfg.range[1])/step),round_number=true,callback=value})
      item.Frame=find(start,'Slider','TextButton');item.Track=item.Frame.Drag;item.Button=item.Frame;item.ValueLabel=item.Frame.Value
      function item:Set(v)
-      v=math.clamp(tonumber(v) or cfg.range[1],cfg.range[1],cfg.range[2]);self.Native:set_percentage(math.round(v/step))
+      v=math.clamp(tonumber(v) or cfg.range[1],cfg.range[1],cfg.range[2]);self.Native:set_percentage(math.round(v/step),true)
      end
      item:Set(cfg.value)
      -- Touch coordinates are converted into the native slider's logical value range.
@@ -202,9 +203,7 @@ return function(runtime)
        local fraction=math.clamp((touch.Position.X-item.Track.AbsolutePosition.X)/width,0,1)
        item.Native:set_percentage((cfg.range[1]+(cfg.range[2]-cfg.range[1])*fraction)/step)
       end
-      update(event);local move,finish
-      move=window:_connect(input.InputChanged,function(changed) if changed==event then update(changed) end end)
-      finish=window:_connect(input.InputEnded,function(changed) if changed==event then move:Disconnect();finish:Disconnect() end end)
+      if vendor.PointerDrag:Begin(item.Frame,event,update)then update(event)end
      end)
      panel:RefreshLayout();item._suppress=false;return item
     end

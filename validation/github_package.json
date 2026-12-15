@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V80_TESTE",
+  "version": "V81_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -64,6 +64,7 @@
     "luau/runtime_bindings.luau",
     "luau/sterling_main.luau",
     "luau/ui/mobile_device.luau",
+    "luau/ui/pointer_drag.luau",
     "luau/ui/sterling_bindings.luau",
     "luau/ui/sterling_settings.luau",
     "luau/ui/winds_control_layout.luau",
@@ -91,6 +92,7 @@
     "versions/V72_TESTE.lua",
     "tests/support/auto_spin_fixture.luau",
     "tests/support/native_shift_fixture.luau",
+    "tests/support/pointer_fixture.luau",
     "tests/support/receive_fixture.luau",
     "tests/support/receive_flow.luau",
     "tests/support/receive_loop_fixture.luau",
@@ -112,8 +114,11 @@
     "tests/test_autoreceive_v60.luau",
     "tests/test_data_layout_v72.luau",
     "tests/test_data_rollback_v68.luau",
+    "tests/test_mouse_ui_v81.luau",
     "tests/test_original_shift_v66.luau",
     "tests/test_performance_v69.luau",
+    "tests/test_pointer_drag_v81.luau",
+    "tests/test_range_ui_v81.luau",
     "tests/test_receive_adaptive_v69.luau",
     "tests/test_receive_broadphase_v69.luau",
     "tests/test_receive_geometry_v57.luau",
@@ -143,9 +148,24 @@
     "tests/test_ui_clicks_v57.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 140,
+  "compiled_count": 145,
   "loader_checks": 48,
   "feature_suites": [
+    {
+      "name": "test_pointer_drag_v81",
+      "checks": 28,
+      "mismatches": 0
+    },
+    {
+      "name": "test_mouse_ui_v81",
+      "checks": 108,
+      "mismatches": 0
+    },
+    {
+      "name": "test_range_ui_v81",
+      "checks": 8,
+      "mismatches": 0
+    },
     {
       "name": "test_score_catalog_v80",
       "checks": 23,
@@ -312,10 +332,10 @@
       "mismatches": 0
     }
   ],
-  "feature_checks": 11412,
+  "feature_checks": 11556,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "0f0822ff8d25d4607ba1fa4ce8cff662c405dcc6b162533be9d1e8dffbd3604a",
+  "bundle_sha256": "2cdc2466b12421495521cfcd9cd4116a3f54f32a70a20bf4d727af540acde89e",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

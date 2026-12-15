@@ -1,0 +1,67 @@
+{
+  "version": "V81_TESTE",
+  "base_version": "V80_TESTE",
+  "passed": true,
+  "fixture_engine": "Luau 0.748, deterministic GUI/input/file fixtures",
+  "new_checks": 144,
+  "new_suites": [
+    {
+      "name": "test_pointer_drag_v81",
+      "checks": 28,
+      "mismatches": 0
+    },
+    {
+      "name": "test_mouse_ui_v81",
+      "checks": 108,
+      "mismatches": 0
+    },
+    {
+      "name": "test_range_ui_v81",
+      "checks": 8,
+      "mismatches": 0
+    }
+  ],
+  "platforms": [
+    "Windows",
+    "Android",
+    "IOS",
+    "WindowsTouch"
+  ],
+  "before_after_reproduction": {
+    "mouse_moves": 100,
+    "scenario": "Hide menu during slider drag, then move mouse without changing slider value",
+    "V80": {
+      "tweens": 100,
+      "config_serializations": 100
+    },
+    "V81": {
+      "tweens": 0,
+      "config_serializations": 0
+    }
+  },
+  "scenarios": [
+    "Menu hide via API, keyboard, minimize and ScreenGui.Enabled",
+    "Focus loss, cancel, release and missing release",
+    "Replacement of previous gesture without orphan handlers",
+    "Touch identity and unrelated second finger",
+    "Window header and range slider cleanup",
+    "Scaled mouse slider coordinates",
+    "Unchanged slider value does not trigger callbacks/tweens",
+    "Explicit repeated setters retain config restore callbacks",
+    "Saved profile restored in a fresh runtime",
+    "Unload disconnects active input/focus subscriptions",
+    "MouseBehavior, sensitivity, icon unchanged under RMB/ShiftLock input state"
+  ],
+  "package_checks": {
+    "compiled": 145,
+    "loader": 48,
+    "features": 11556
+  },
+  "bundle_sha256": "2cdc2466b12421495521cfcd9cd4116a3f54f32a70a20bf4d727af540acde89e",
+  "live_roblox_execution": false,
+  "live_user_stutter_reproduction": false,
+  "limitations": [
+    "Input, GUI, renderer and files are simulated; no Roblox executor playtest.",
+    "The fixed drag leaks are confirmed code defects, not proof of every reported camera hitch."
+  ]
+}
