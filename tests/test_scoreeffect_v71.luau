@@ -2,7 +2,7 @@ local fixture=require('./support/score_fixture')
 local initialize=require('../luau/features/scoreeffect')
 local checks=0
 local function check(value,message) assert(value,message);checks+=1 end
-local function world(ready) local f,c=fixture(ready);initialize(f.runtime)(c);return f,c end
+local function world(ready) local f,c=fixture(ready);initialize(f.runtime)(c);f.flushCatalog();return f,c end
 do
     local f,c=world();local payload=f.payload()
     check(f.native.play==f.originalPlay,'disabled changer leaves the native function intact')
@@ -43,7 +43,7 @@ end
 do
     local f,c=world()
     check(table.concat(f.values('effectselect'),',')=='100%ScoreEffect,AlphaScoreEffect,alphaScoreEffect,BetaScoreEffect,GroundHit1,GroundHit2,zetaScoreEffect','names are deduplicated and alphabetical ignoring case')
-    check(table.concat(c.items.lists.ScoreEffect,',')==table.concat(f.originalNames,','),'sorting does not mutate the shared catalog')
+    check(c.items.lists.ScoreEffect==f.originalScoreList and #c.items.lists.ScoreEffect==7,'catalog preserves the shared ID-list identity while deduplicating')
     f.fire('effectselect','zetaScoreEffect');f.fire('randomeffectpool',{zetaScoreEffect=true,BetaScoreEffect=true})
     f.fire('effectsearch',' ALPHA ')
     check(table.concat(f.values('effectselect'),',')=='AlphaScoreEffect,alphaScoreEffect','search ignores case and trims edge spaces')
@@ -53,8 +53,10 @@ do
     f.fire('effectsearch','%');check(#f.values('effectselect')==1 and f.values('effectselect')[1]=='100%ScoreEffect','search uses literal text, not Lua patterns')
     f.fire('effectsearch','[');check(#f.values('effectselect')==0,'no-match and pattern characters are safe')
     f.fire('effectsearch','');check(#f.values('effectselect')==7,'clearing search restores the whole list')
-    c.items.lists.ScoreEffect={'ZebraScoreEffect','appleScoreEffect','BetaScoreEffect'};f.itemReady()
-    check(table.concat(f.values('effectselect'),',')=='appleScoreEffect,BetaScoreEffect,ZebraScoreEffect','late catalog readiness reapplies alphabetical ordering')
+    for _,module in f.catalogEntities:GetChildren()do module.Parent=nil end
+    for _,id in {'ZebraScoreEffect','appleScoreEffect','BetaScoreEffect'}do f.addScoreDefinition(id)end
+    f.itemReady();f.flushCatalog()
+    check(table.concat(f.values('effectselect'),',')=='appleScoreEffect,BetaScoreEffect,GroundHit1,GroundHit2,ZebraScoreEffect','late catalog readiness reapplies alphabetical ordering and retains ground presets')
     check(f.control('effectselect').Value=='zetaScoreEffect','catalog refresh does not replace the current selection')
     check(f.control('effectsearch').config.noSave and not c.ui.options.effectsearch,'temporary search is not saved as a configuration option')
     c.maid:Clean()

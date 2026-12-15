@@ -1,5 +1,5 @@
 local hub=(function()
--- sterling remix V76 TESTE | Lucky-only Auto Spin and serialized final-result stop guards. Separate experimental download.
+-- sterling remix V80 TESTE | Live score-effect catalog and native display names; preserve saved item IDs.
 local modules,cache,loading={},{},{}
 local function requireBundled(name)
  if cache[name]~=nil then return cache[name] end
@@ -1316,6 +1316,7 @@ return function(runtime)
                 PreserveSelection = config.preserveSelection == true,
                 TouchSafe = config.touchSafe == true, StableOptions = config.stableOptions == true,
                 MaxOptions = config.maxOptions, RowHeight = config.rowHeight, Scrollbar = config.scrollbar,
+                FormatLabel = config.formatLabel,
                 placeholder = config.placeholder, callback = changed(option, config)})
             bind(option, config, control, true)
             function option:SetValues(values) control:SetOptions(values) end
@@ -5288,15 +5289,193 @@ end
 
 end
 
+-- Module: features/score_catalog
+modules["features/score_catalog"]=function(__bundleRequire)
+-- Score-effect metadata only. UI labels may change; stored selections stay item IDs.
+return function(runtime)
+    return function(context)
+        local storage=context.S.ReplicatedStorage
+        local api={ids={},byId={},ready=false,revision=0,pending=0}
+        local dead,running,dirty=false,false,false
+        local queued,retry,registryNode,registry
+        local cache=setmetatable({},{__mode='k'})
+        local listeners,watched={},{ }
+        local basic={GroundHit1='Default Ground Hit',GroundHit2='Hard Ground Hit'}
+        local backoff=.5
+        local request
+        local function child(node,name)return node and node:FindFirstChild(name)end
+        local function plain(value)
+            return tostring(value or ''):gsub('<.->',''):gsub('[\r\n\t]',' '):match('^%s*(.-)%s*$')
+        end
+        function api.name(id)
+            local entry=api.byId[id]
+            return entry and entry.name or basic[id] or tostring(id or '')
+        end
+        function api.onChanged(callback)
+            local token={};listeners[token]=callback
+            return function()listeners[token]=nil end
+        end
+        local function watch(key,node,signal,callback)
+            local old=watched[key]
+            if old and old.node==node then return end
+            if old then old.connection:Disconnect();watched[key]=nil end
+            if node and signal and type(signal.Connect)=='function'then
+                watched[key]={node=node,connection=signal:Connect(callback or function()request()end)}
+            end
+        end
+        local function bind(content,item,entities)
+            watch('storage-add',storage,storage.ChildAdded,function(v)if v.Name=='Content' or v.Name=='Assets'then request()end end)
+            watch('storage-remove',storage,storage.ChildRemoved,function(v)if v.Name=='Content' or v.Name=='Assets'then request()end end)
+            for key,node in {content=content,item=item,entities=entities}do
+                watch(key..'-add',node,node and node.ChildAdded)
+                watch(key..'-remove',node,node and node.ChildRemoved)
+            end
+            watch('dependency',entities,entities and entities.DescendantAdded,function(node)
+                local top=node
+                while top and top.Parent~=entities do top=top.Parent end
+                if top and cache[top] and cache[top].failed then cache[top]=nil;request()end
+            end)
+        end
+        local function update(found,complete)
+            local ids={};for id in found do ids[#ids+1]=id end
+            table.sort(ids,function(a,b)
+                local x,y=string.lower(found[a].name),string.lower(found[b].name)
+                return x==y and a<b or x<y
+            end)
+            local changed=complete~=api.ready or #ids~=#api.ids
+            for i,id in ids do
+                local old=api.byId[id]
+                if api.ids[i]~=id or not old or old.name~=found[id].name then changed=true end
+            end
+            api.ids,api.byId,api.ready=ids,found,complete
+            -- The generic initial inventory scan can finish later. Reassert only this kind.
+            local shared=context.items and context.items.lists and context.items.lists.ScoreEffect
+            local sharedChanged=false
+            if shared then
+                sharedChanged=#shared~=#ids
+                for index,id in ids do if shared[index]~=id then sharedChanged=true;break end end
+                if sharedChanged then table.clear(shared);for _,id in ids do shared[#shared+1]=id end end
+                local kinds=context.items.kindOf
+                if kinds then
+                    for id,kind in kinds do if kind=='ScoreEffect' and not found[id]then kinds[id]=nil end end
+                    for _,id in ids do kinds[id]='ScoreEffect'end
+                end
+            end
+            local inventory=context.inventory
+            if (changed or sharedChanged) and inventory and inventory.want and inventory.want.ScoreEffect and type(inventory.refresh)=='function'then inventory.refresh()end
+            if not changed then return end
+            api.revision+=1
+            for _,callback in listeners do runtime.task.spawn(function()if not dead then callback()end end)end
+        end
+        local function scan()
+            local content=child(storage,'Content');local item=child(content,'Item');local entities=child(item,'Entities')
+            bind(content,item,entities)
+            local pending=0
+            if item~=registryNode then registryNode,registry=item,nil;table.clear(cache)end
+            if item and not registry then
+                local ok,value=pcall(runtime.require,item)
+                if dead then return end
+                if ok and type(value)=='table'then registry=value else pending+=1 end
+            end
+            local scoreType=registry and registry.Type and registry.Type.ScoreEffect or 'ScoreEffect'
+            local found={}
+            for id,name in basic do found[id]={id=id,name=name,basic=true}end
+            local function add(definition,module)
+                if type(definition)~='table' or definition.Type~=scoreType then return end
+                local id=definition.Id or module and module.Name
+                if type(id)~='string' or id==''then return end
+                local name=plain(definition.DisplayName or id);if name==''then name=id end
+                found[id]={id=id,name=name}
+            end
+            local complete=false
+            if entities then
+                local count=0
+                for _,module in entities:GetChildren()do
+                    if dead then return end
+                    if not module:IsA('ModuleScript') or module.Name:match('%.spec$')then continue end
+                    local entry=cache[module]
+                    if not entry then
+                        local ok,value=pcall(runtime.require,module)
+                        if dead then return end
+                        entry={value=ok and value or nil,failed=not ok};cache[module]=entry
+                    elseif entry.failed then
+                        local ok,value=pcall(runtime.require,module)
+                        if dead then return end
+                        entry.value=ok and value or nil;entry.failed=not ok
+                    end
+                    if entry.failed then pending+=1 else add(entry.value,module)end
+                    count+=1;if count%50==0 then runtime.task.wait()end
+                end
+                complete=registry~=nil
+            elseif registry and type(registry.GetAllFromType)=='function'then
+                local ok,values=pcall(registry.GetAllFromType,registry,scoreType)
+                if dead then return end
+                if ok and type(values)=='table'then for _,value in values do add(value)end;complete=true else pending+=1 end
+            end
+            if dead then return end
+            api.pending=pending
+            update(found,complete)
+            if pending>0 then
+                local delay=backoff;backoff=math.min(8,backoff*2)
+                retry=runtime.task.delay(delay,function()
+                    retry=nil
+                    for module,entry in cache do if entry.failed then cache[module]=nil end end
+                    request()
+                end)
+            else backoff=.5 end
+        end
+        request=function()
+            if dead or context.unloaded then return end
+            if retry then pcall(runtime.task.cancel,retry);retry=nil end
+            if running then dirty=true;return end
+            if queued then return end
+            queued=runtime.task.defer(function()
+                queued=nil;if dead then return end
+                running=true
+                local ok,message=pcall(scan)
+                running=false
+                if not ok and not dead then
+                    runtime.warn('[Sterling] score catalog: '..tostring(message))
+                    retry=runtime.task.delay(5,function()retry=nil;request()end)
+                end
+                if dirty then dirty=false;request()end
+            end)
+        end
+        function api.refresh()request()end
+        function api.search(query)
+            query=string.lower(plain(query));local result={}
+            for _,id in api.ids do
+                if query=='' or string.find(string.lower(api.name(id)),query,1,true) or string.find(string.lower(id),query,1,true)then result[#result+1]=id end
+            end
+            return result
+        end
+        context.maid:Give(function()
+            dead=true
+            if queued then pcall(runtime.task.cancel,queued)end
+            if retry then pcall(runtime.task.cancel,retry)end
+            for _,entry in watched do entry.connection:Disconnect()end
+            table.clear(watched);table.clear(cache);table.clear(listeners)
+        end)
+        if context.items and type(context.items.onReady)=='function'then context.items.onReady(request)end
+        request()
+        return api
+    end
+end
+
+end
+
 -- Module: features/scoreeffect
 modules["features/scoreeffect"]=function(__bundleRequire)
 -- Initializer 605; helpers 1273-1291, 5666-5681 and 7987-7992.
+local createCatalog=__bundleRequire("features/score_catalog")
 return function(runtime)
     local vector=runtime.Vector3.new
     return function(context)
         local services,ui,util,items,inventory,player=context.S,context.ui,context.util,context.items,context.inventory,context.LP
         local workspace,run=services.Workspace,services.RunService
         ui.registerNotify('score','Score Effect Changer')
+        local catalog=createCatalog(runtime)(context)
+        context.scoreCatalog=catalog
         local state={changer=false,random=false,effect='SupernovaScoreEffect',pool={},pull=true,emote=true,slow=true,guardTime=4,slowTime=4,debug=false}
         local maid=context.Maid.new();local watching,installation=false,nil;local watchCycle=0
         local names,search={},''
@@ -5430,9 +5609,10 @@ return function(runtime)
                 local effect=state.effect
                 if state.random then
                     local chosen=util.pick(names,state.pool)
-                    if chosen then effect=chosen;ui.notify('Random Effect: '..chosen,nil,'score') end
+                    if chosen then effect=chosen;ui.notify('Random Effect: '..catalog.name(chosen),nil,'score') end
                 end
                 if type(effect)~='string' or effect=='' then return owned.original(payload,...) end
+                if not catalog.byId[effect]then return owned.original(payload,...)end
                 -- Replace the native payload before any visual/sound is spawned.
                 -- No second HitGround event, indicator, highlight or replay cue.
                 local replacement=table.clone(payload)
@@ -5470,16 +5650,10 @@ return function(runtime)
         local function update() local enabled=state.changer or state.random;if enabled then start() else stop() end;inventory.mark('ScoreEffect',enabled) end
         inventory.painter('ScoreEffect',function(value) local effect=value or inventory.realEquipped.ScoreEffect;if effect then state.effect=effect end end)
         local function rebuild()
-            names={};local seen={}
-            for _,name in ipairs(items.lists.ScoreEffect or {}) do
-                if type(name)=='string' and name~='' and not seen[name] then seen[name]=true;names[#names+1]=name end
-            end
-            table.sort(names,function(a,b) local x,y=string.lower(a),string.lower(b);return x==y and a<b or x<y end)
+            names=table.clone(catalog.ids)
         end
         local function filtered()
-            local result={};local query=string.lower(search):match('^%s*(.-)%s*$')
-            for _,name in ipairs(names) do if query=='' or string.find(string.lower(name),query,1,true) then result[#result+1]=name end end
-            return result
+            return catalog.search(search)
         end
         rebuild();state.effect=names[1] or state.effect
         local group=ui.group('Visuals','Score Effect','Left')
@@ -5487,9 +5661,11 @@ return function(runtime)
         local function refresh() local values=filtered();if selected then selected:SetValues(values) end;if pool then pool:SetValues(values) end end
         group:AddInput('effectsearch',{text='Search effects',placeholder='Effect name',default='',noSave=true,
             callback=function(value) search=tostring(value or '');refresh() end})
-        selected=group:AddDropdown('effectselect',{text='Select Score Effect',values=filtered(),default=state.effect,callback=function(value)
-            if value then state.effect=value;ui.notify('Selected Effect: '..value,nil,'score') end
+        selected=group:AddDropdown('effectselect',{text='Select Score Effect',values=filtered(),default=state.effect,
+            formatLabel=catalog.name,stableOptions=true,scrollbar=true,maxOptions=8,rowHeight=22,callback=function(value)
+            if value then state.effect=value;ui.notify('Selected Effect: '..catalog.name(value),nil,'score') end
         end})
+        group:AddButton({text='Refresh effects',callback=function()catalog.refresh()end})
         group:AddToggle('scoreeffect',{text='ScoreEffect Changer',default=false,callback=function(value) state.changer=value;update() end})
         group:AddToggle('randomeffect',{text='Random Effect',tip='Pick a random effect every time you score',default=false,callback=function(value) state.random=value;update() end})
         group:AddToggle('supernovastick',{text='Anti-Pull',default=true,tip='Supernova, Black Hole, Ball Portal, Green Energy',callback=function(value) state.pull=value;if not value then stopGuard() end end})
@@ -5498,14 +5674,15 @@ return function(runtime)
         group:AddSlider('supernovastickduration',{text='Protection Duration',tip='Seconds the protection stays active after the effect fires',default=4,min=1,max=10,step=.5,callback=function(value) state.guardTime=value end})
         group:AddSlider('slowmoduration',{text='Slow Motion Protection',tip='Seconds to keep your movement normal after a Time Stopper effect',default=8,min=2,max=20,step=.5,callback=function(value) state.slowTime=value end})
         group:AddToggle('slowmodebug',{text='Log Slow Motion Changes',default=false,noSave=true,tip='Prints what the Time Stopper effect changed to the console (F9), for troubleshooting',callback=function(value) state.debug=value end})
-        pool=group:AddDropdown('randomeffectpool',{text='Random Effect Pool',tip='Empty means all effects',values=filtered(),default={},multi=true,preserveSelection=true,callback=function(values)
+        pool=group:AddDropdown('randomeffectpool',{text='Random Effect Pool',tip='Empty means all effects',values=filtered(),default={},multi=true,preserveSelection=true,
+            formatLabel=catalog.name,stableOptions=true,scrollbar=true,maxOptions=8,rowHeight=22,callback=function(values)
             state.pool={}
             for key,value in pairs(values or {}) do
                 if type(key)=='string' and value==true then state.pool[key]=true
                 elseif type(value)=='string' then state.pool[value]=true end
             end
         end})
-        items.onReady(function() rebuild();refresh() end)
+        context.maid:Give(catalog.onChanged(function()rebuild();refresh()end))
     end
 end
 
@@ -6919,14 +7096,14 @@ return function(runtime)
         menu:AddKeybind('MenuKeybind', {text = 'Menu bind', default = 'RightShift', menuKey = true})
         menu:AddButton({label = 'Unload', text = 'Unload', tip = 'Remove the hub and undo all changes', callback = function() context.unload() end})
         menu:AddButton({label='Performance report',text='Save',tip='Save current FPS, ping and Auto Receive counters for this test build',callback=function()
-            local report={version='V76_TESTE',environment=createPerformance(runtime).snapshot(),
+            local report={version='V80_TESTE',environment=createPerformance(runtime).snapshot(),
                 receive=type(context.receivePerformance)=='function' and context.receivePerformance() or nil,
                 live_server_acceptance_verified=false,time=runtime.os.time()}
             local ok,body=pcall(http.JSONEncode,http,report)
             if not ok then ui.notify('Could not encode performance report.',5);return end
             local config=context.config
             if not config or type(config.writeSetting)~='function' then ui.notify('File saving is unavailable in this executor.',5);return end
-            local path=config.folder..'/performance_V76.json';local saved,message=config.writeSetting(path,body)
+            local path=config.folder..'/performance_V80.json';local saved,message=config.writeSetting(path,body)
             ui.notify(saved and ('Report saved: '..path) or ('Could not save report: '..tostring(message)),6)
         end})
         local keybinds = ui.group('UI Settings', 'Keybinds', 'Left')
@@ -7472,7 +7649,7 @@ children('ballesp',{'ballespcolor'})
 children('customprotect',{'customprotectname'})
 children('visuallevel',{'visuallevelvalue'})
 children('visualstreak',{'visualstreakvalue'})
-children('scoreeffect',{'effectsearch','effectselect'})
+children('scoreeffect',{'effectsearch','effectselect'},true)
 children('randomeffect',{'randomeffectpool'})
 children('supernovastick',{'supernovastickduration'})
 children('blockslowmo',{'slowmoduration','slowmodebug'})
@@ -7494,6 +7671,7 @@ layout.Keybinds.leadfeetbind.action='Use Lead Feet'
 layout.Keybinds.akarianimationbind.action='Play Dash Animation'
 layout.Buttons['Main/Hitbox Settings']={['Remove Hitboxes']='hitboxenable'}
 layout.Buttons['Visuals/Custom Protect']={['Apply now']='customprotect'}
+layout.Buttons['Visuals/Score Effect']={['Refresh effects']='scoreeffect'}
 layout.Buttons['Visuals/Visual Level']={['Apply Visual Level']='visuallevel',['Apply Visual Streak']='visualstreak'}
 layout.Buttons['Character/Copy Avatar']={['Copy Avatar']='copyavatarenable',['Restore Original Avatar']='copyavatarenable'}
 function layout.owner(group,method,options)
@@ -7745,18 +7923,26 @@ return function(runtime)
     end
     function panel:CreateDropdown(cfg)
      local item=control('Dropdown',cfg);local placeholder=cfg.placeholder or 'None';local emptyLabel=cfg.placeholder or 'Label'
-     local visible={}
+     local visible,labels={},{}
+     local function display(value)
+      if type(cfg.FormatLabel)=='function' then return tostring(cfg.FormatLabel(value)) end
+      return value
+     end
+     local function caption(list)
+      local result={};for _,value in ipairs(list) do result[#result+1]=display(value) end
+      return table.concat(result,', ')
+     end
      local function settings(values)
       values=table.clone(values or {});if #values==0 then values={placeholder} end
-      visible={};for _,value in ipairs(values) do visible[value]=true end
-      return {title=cfg.name,flag=item.Flag,options=values,maximum_options=cfg.MaxOptions or 8,multi_dropdown=cfg.Multi==true,touch_safe=cfg.TouchSafe==true,callback=function(value)
+      visible={};labels={};for _,value in ipairs(values) do visible[value]=true;labels[value]=display(value) end
+      return {title=cfg.name,flag=item.Flag,options=values,maximum_options=cfg.MaxOptions or 8,multi_dropdown=cfg.Multi==true,touch_safe=cfg.TouchSafe==true,format_label=cfg.FormatLabel,callback=function(value)
        if cfg.Multi then
         local map=selected(vendor._config._flags[item.Flag]);map[placeholder]=nil
         if cfg.PreserveSelection then
          if item._requestedSelection then map=table.clone(item._requestedSelection)
          else for name,enabled in pairs(item.Value or {}) do if enabled and not visible[name] then map[name]=true end end end
          local _,list=selected(map);vendor._config._flags[item.Flag]=list
-         if item.Label then item.Label.Text=#list>0 and table.concat(list,', ') or emptyLabel end
+         if item.Label then item.Label.Text=#list>0 and caption(list) or emptyLabel end
         end
         emit(item,map)
        else emit(item,value~=placeholder and value or nil) end
@@ -7791,7 +7977,7 @@ return function(runtime)
       if cfg.Multi then
        local map,list=selected(value);vendor._config._flags[self.Flag]=list
        if cfg.PreserveSelection then self._requestedSelection=map end
-      self.Label.Text=#list>0 and table.concat(list,', ') or emptyLabel
+      self.Label.Text=#list>0 and caption(list) or emptyLabel
        self.Native:update(list[1] or placeholder)
        self._requestedSelection=nil
       else self.Native:update(value~=nil and value or placeholder) end
@@ -7800,7 +7986,7 @@ return function(runtime)
       if cfg.StableOptions then
        local normalized=values or {};if #normalized==0 then normalized={placeholder} end
        local same=#opts.options==#normalized
-       if same then for index,value in ipairs(normalized) do if opts.options[index]~=value then same=false;break end end end
+       if same then for index,value in ipairs(normalized) do if opts.options[index]~=value or labels[value]~=display(value) then same=false;break end end end
        if same then return end
       end
       local opened=cfg.StableOptions and self.Native._state
@@ -10772,6 +10958,11 @@ end
 					_state = false,
 					_size = 0
 				}
+				local optionValues={}
+				local function caption(value)
+					if type(settings.format_label)=='function' then return tostring(settings.format_label(value)) end
+					return (typeof(value)=='string' and value) or value.Name
+				end
 
 				if not settings.Order then
 					if self._size == 0 then
@@ -10926,6 +11117,24 @@ end
 				UIListLayout.Parent = Box
 
 				function DropdownManager:update(option: string)
+					-- Captions are presentation only. Native callbacks/config keep stable IDs.
+					if type(settings.format_label)=='function' then
+						local entries=Library._config._flags[settings.flag]
+						if settings.multi_dropdown then
+							if type(entries)~='table'then entries={}end
+							local shown={};for _,id in ipairs(entries)do shown[#shown+1]=caption(id)end
+							CurrentOption.Text=table.concat(shown,', ')
+							Library._config._flags[settings.flag]=entries
+						else CurrentOption.Text=caption(option);Library._config._flags[settings.flag]=option end
+						for _,object in Options:GetChildren()do
+							if object.Name=='Option'then
+								local id=optionValues[object]
+								local chosen=settings.multi_dropdown and table.find(entries,id)~=nil or not settings.multi_dropdown and id==option
+								object.TextTransparency=chosen and .2 or .6
+							end
+						end
+						Config:save(game.GameId,Library._config);settings.callback(option);return
+					end
 
 					if settings.multi_dropdown then
 						if settings.touch_safe then
@@ -11107,7 +11316,7 @@ end
 						Option.Size = UDim2.new(0, 186, 0, 16)
 						Option.TextColor3 = Color3.fromRGB(235,238,242)
 						Option.BorderColor3 = Color3.fromRGB(0, 0, 0)
-						Option.Text = (typeof(value) == "string" and value) or value.Name;
+						Option.Text = caption(value);optionValues[Option]=value
 						Option.AutoButtonColor = false
 						Option.Name = 'Option'
 						Option.BackgroundTransparency = 1

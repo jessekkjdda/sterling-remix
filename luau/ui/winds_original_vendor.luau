@@ -2619,6 +2619,11 @@ end
 					_state = false,
 					_size = 0
 				}
+				local optionValues={}
+				local function caption(value)
+					if type(settings.format_label)=='function' then return tostring(settings.format_label(value)) end
+					return (typeof(value)=='string' and value) or value.Name
+				end
 
 				if not settings.Order then
 					if self._size == 0 then
@@ -2773,6 +2778,24 @@ end
 				UIListLayout.Parent = Box
 
 				function DropdownManager:update(option: string)
+					-- Captions are presentation only. Native callbacks/config keep stable IDs.
+					if type(settings.format_label)=='function' then
+						local entries=Library._config._flags[settings.flag]
+						if settings.multi_dropdown then
+							if type(entries)~='table'then entries={}end
+							local shown={};for _,id in ipairs(entries)do shown[#shown+1]=caption(id)end
+							CurrentOption.Text=table.concat(shown,', ')
+							Library._config._flags[settings.flag]=entries
+						else CurrentOption.Text=caption(option);Library._config._flags[settings.flag]=option end
+						for _,object in Options:GetChildren()do
+							if object.Name=='Option'then
+								local id=optionValues[object]
+								local chosen=settings.multi_dropdown and table.find(entries,id)~=nil or not settings.multi_dropdown and id==option
+								object.TextTransparency=chosen and .2 or .6
+							end
+						end
+						Config:save(game.GameId,Library._config);settings.callback(option);return
+					end
 
 					if settings.multi_dropdown then
 						if settings.touch_safe then
@@ -2954,7 +2977,7 @@ end
 						Option.Size = UDim2.new(0, 186, 0, 16)
 						Option.TextColor3 = Color3.fromRGB(235,238,242)
 						Option.BorderColor3 = Color3.fromRGB(0, 0, 0)
-						Option.Text = (typeof(value) == "string" and value) or value.Name;
+						Option.Text = caption(value);optionValues[Option]=value
 						Option.AutoButtonColor = false
 						Option.Name = 'Option'
 						Option.BackgroundTransparency = 1

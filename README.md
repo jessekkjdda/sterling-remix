@@ -2,9 +2,20 @@
 
 Hub em Luau com código organizado por módulo e um carregador fixo pelo GitHub.
 
-Esta pasta contém **V76_TESTE**, publicada na main e no loader normal.
-O bundle é exatamente o mesmo TXT da V76 testado pelo usuário, sem alterações
-funcionais adicionais nesta publicação. A identificação TESTE foi preservada.
+Esta pasta contém **V80_TESTE**, preparada sobre a V76 do loader normal.
+
+Score Effect Changer mostra e ordena os nomes `DisplayName` do jogo; a busca aceita
+o nome exibido e o ID antigo. Dropdown, seleção aleatória e configurações mantêm os
+IDs originais, inclusive quando o nome muda ou contém vírgulas. O catálogo lê os
+itens oficiais de tipo ScoreEffect, incluindo efeitos com Handler, atualiza por
+eventos quando os módulos chegam e repete dependências que falharam com espera
+progressiva. Há botão Refresh effects e rolagem visível. Assets sem item registrado
+não são tratados como efeitos selecionáveis. Os dois presets de impacto no chão
+continuam disponíveis. A substituição nativa de um único efeito é preservada.
+
+Validação local usa metadados sintéticos e UI simulada em Windows, Android, iOS e
+Windows com toque; a contagem privada das places de 29/11 é 185 itens registrados.
+Não houve playtest real; a lista acompanha o catálogo disponível no cliente.
 
 Auto Spin agora usa exclusivamente **Lucky Spins**: lê `LuckySpins` e envia
 `Roll(true)`, sem recorrer a giros regulares. A seleção e o timeout da V75
@@ -54,7 +65,7 @@ mesmo usuário/jogo religa somente o Auto Spin, mesmo se o toggle geral voltou
 desligado. Aguarda o catálogo de estilos antes de retomar; ganhar o alvo,
 desligar manualmente ou falhar o rejoin cancela a continuação. As preferências
 e a fonte do Autoexec permanecem como estavam. Essa fonte precisa carregar
-esta V76 para que as correções também estejam presentes após o rejoin. O loader
+esta versão para que as correções também estejam presentes após o rejoin. O loader
 normal abaixo já fornece essa versão e pode ser usado como fonte do Autoexec.
 Veja validation/spin_resume_v73.json para testes e limites.
 
@@ -97,7 +108,7 @@ FPS/ping da UI atualizam até duas vezes por segundo, o blur é omitido por padr
 em celulares e pausa quando oculto, e Landing Marker atualiza a 10 Hz no mobile.
 
 Em `UI Settings > Menu > Performance report > Save`, o relatório fica em
-`FalseHub/performance_V76.json`. Ele registra FPS/ping, orçamento de antecipação,
+`FalseHub/performance_V80.json`. Ele registra FPS/ping, orçamento de antecipação,
 consultas próprias, preparação e contatos locais; duração de callback não mede
 GPU ou todo o trabalho assíncrono nativo. Os testes são locais, com rede/engine
 simulados; o playtest em partida ainda é necessário. Veja validation/receive_heartbeat_v70.json.

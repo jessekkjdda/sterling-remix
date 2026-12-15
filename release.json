@@ -1,7 +1,7 @@
 {
-  "version": "V76_TESTE",
+  "version": "V80_TESTE",
   "channel": "test",
-  "previous_version": "V75_TESTE",
+  "previous_version": "V76_TESTE",
   "loader_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
   "entrypoint": "remix.lua",
   "modules": [
@@ -70,17 +70,17 @@
     "luau/features/style_catalog.luau",
     "luau/features/data_auto_spin.luau",
     "luau/core/performance.luau",
-    "luau/features/receive_forecast.luau"
+    "luau/features/receive_forecast.luau",
+    "luau/features/score_catalog.luau"
   ],
-  "bundle_header": "-- sterling remix V76 TESTE | Lucky-only Auto Spin and serialized final-result stop guards. Separate experimental download.",
-  "sha256": "a76f5b8aeb73fc00e0993b42136752c92a069af32db81f34b19da56bc74f6076",
+  "bundle_header": "-- sterling remix V80 TESTE | Live score-effect catalog and native display names; preserve saved item IDs.",
+  "sha256": "0f0822ff8d25d4607ba1fa4ce8cff662c405dcc6b162533be9d1e8dffbd3604a",
   "historical_luau_checks": 17304,
   "historical_validation": "validation/V56_original.json",
-  "release_date": "2026-12-12",
+  "release_date": "2026-12-13",
   "publication": {
     "branch": "main",
-    "previous_published_version": "V68_TESTE",
-    "source_export_commit": "8aa523ed3af14882ddacd0bc998329b07f41cdac",
-    "same_bundle_as_tested_txt": true
+    "normal_loader_updated": true,
+    "loader_address_unchanged": true
   }
 }

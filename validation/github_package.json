@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V76_TESTE",
+  "version": "V80_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -46,6 +46,7 @@
     "luau/features/receive_motion.luau",
     "luau/features/receive_native.luau",
     "luau/features/receive_turn.luau",
+    "luau/features/score_catalog.luau",
     "luau/features/scoreeffect.luau",
     "luau/features/shift_indicator.luau",
     "luau/features/spikesettings.luau",
@@ -93,6 +94,7 @@
     "tests/support/receive_fixture.luau",
     "tests/support/receive_flow.luau",
     "tests/support/receive_loop_fixture.luau",
+    "tests/support/score_catalog_fixture.luau",
     "tests/support/score_fixture.luau",
     "tests/support/spin_hub_fixture.luau",
     "tests/support/test_async_fixture.luau",
@@ -123,7 +125,9 @@
     "tests/test_receive_turn_v67.luau",
     "tests/test_receive_ui_v67.luau",
     "tests/test_receive_ui_v69.luau",
+    "tests/test_score_catalog_v80.luau",
     "tests/test_scoreeffect_ui_v71.luau",
+    "tests/test_scoreeffect_ui_v80.luau",
     "tests/test_scoreeffect_v71.luau",
     "tests/test_shift_indicator_v66.luau",
     "tests/test_spin_lucky_v76.luau",
@@ -139,9 +143,19 @@
     "tests/test_ui_clicks_v57.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 136,
+  "compiled_count": 140,
   "loader_checks": 48,
   "feature_suites": [
+    {
+      "name": "test_score_catalog_v80",
+      "checks": 23,
+      "mismatches": 0
+    },
+    {
+      "name": "test_scoreeffect_ui_v80",
+      "checks": 52,
+      "mismatches": 0
+    },
     {
       "name": "test_spin_lucky_v76",
       "checks": 497,
@@ -298,10 +312,10 @@
       "mismatches": 0
     }
   ],
-  "feature_checks": 11337,
+  "feature_checks": 11412,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "a76f5b8aeb73fc00e0993b42136752c92a069af32db81f34b19da56bc74f6076",
+  "bundle_sha256": "0f0822ff8d25d4607ba1fa4ce8cff662c405dcc6b162533be9d1e8dffbd3604a",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

@@ -223,18 +223,26 @@ return function(runtime)
     end
     function panel:CreateDropdown(cfg)
      local item=control('Dropdown',cfg);local placeholder=cfg.placeholder or 'None';local emptyLabel=cfg.placeholder or 'Label'
-     local visible={}
+     local visible,labels={},{}
+     local function display(value)
+      if type(cfg.FormatLabel)=='function' then return tostring(cfg.FormatLabel(value)) end
+      return value
+     end
+     local function caption(list)
+      local result={};for _,value in ipairs(list) do result[#result+1]=display(value) end
+      return table.concat(result,', ')
+     end
      local function settings(values)
       values=table.clone(values or {});if #values==0 then values={placeholder} end
-      visible={};for _,value in ipairs(values) do visible[value]=true end
-      return {title=cfg.name,flag=item.Flag,options=values,maximum_options=cfg.MaxOptions or 8,multi_dropdown=cfg.Multi==true,touch_safe=cfg.TouchSafe==true,callback=function(value)
+      visible={};labels={};for _,value in ipairs(values) do visible[value]=true;labels[value]=display(value) end
+      return {title=cfg.name,flag=item.Flag,options=values,maximum_options=cfg.MaxOptions or 8,multi_dropdown=cfg.Multi==true,touch_safe=cfg.TouchSafe==true,format_label=cfg.FormatLabel,callback=function(value)
        if cfg.Multi then
         local map=selected(vendor._config._flags[item.Flag]);map[placeholder]=nil
         if cfg.PreserveSelection then
          if item._requestedSelection then map=table.clone(item._requestedSelection)
          else for name,enabled in pairs(item.Value or {}) do if enabled and not visible[name] then map[name]=true end end end
          local _,list=selected(map);vendor._config._flags[item.Flag]=list
-         if item.Label then item.Label.Text=#list>0 and table.concat(list,', ') or emptyLabel end
+         if item.Label then item.Label.Text=#list>0 and caption(list) or emptyLabel end
         end
         emit(item,map)
        else emit(item,value~=placeholder and value or nil) end
@@ -269,7 +277,7 @@ return function(runtime)
       if cfg.Multi then
        local map,list=selected(value);vendor._config._flags[self.Flag]=list
        if cfg.PreserveSelection then self._requestedSelection=map end
-      self.Label.Text=#list>0 and table.concat(list,', ') or emptyLabel
+      self.Label.Text=#list>0 and caption(list) or emptyLabel
        self.Native:update(list[1] or placeholder)
        self._requestedSelection=nil
       else self.Native:update(value~=nil and value or placeholder) end
@@ -278,7 +286,7 @@ return function(runtime)
       if cfg.StableOptions then
        local normalized=values or {};if #normalized==0 then normalized={placeholder} end
        local same=#opts.options==#normalized
-       if same then for index,value in ipairs(normalized) do if opts.options[index]~=value then same=false;break end end end
+       if same then for index,value in ipairs(normalized) do if opts.options[index]~=value or labels[value]~=display(value) then same=false;break end end end
        if same then return end
       end
       local opened=cfg.StableOptions and self.Native._state

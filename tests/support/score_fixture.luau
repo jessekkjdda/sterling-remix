@@ -9,6 +9,8 @@ return function(ready)
     c.items.lists.ScoreEffect={'zetaScoreEffect','alphaScoreEffect','BetaScoreEffect','AlphaScoreEffect',
         'GroundHit2','GroundHit1','alphaScoreEffect','100%ScoreEffect'}
     f.originalNames=table.clone(c.items.lists.ScoreEffect)
+    f.originalScoreList=c.items.lists.ScoreEffect
+    require('./score_catalog_fixture')(f,c,f.originalNames)
     local node=c.S.ReplicatedFirst
     for _,name in ipairs({'Controllers','GameController','Effects','Registry'}) do node=f.instance(name,'Folder',node) end
     f.nativeParent=node;local parent=node;if ready==false then parent=nil end

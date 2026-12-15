@@ -16,12 +16,13 @@ for _,platform in ipairs({'Windows','Android','IOS','WindowsTouch'}) do
     local storage=f.runtime.game:GetService('ReplicatedStorage')
     local assets=f.instance('Assets','Folder',storage);local effects=f.instance('ScoreEffect','Folder',assets)
     for _,name in ipairs({'ZuluScoreEffect','alphaScoreEffect','BetaScoreEffect'}) do f.instance(name,'ModuleScript',effects) end
+    require('./support/score_catalog_fixture')(f,{S={ReplicatedStorage=storage}},{'ZuluScoreEffect','alphaScoreEffect','BetaScoreEffect'})
     local library=require('../luau/sterling_main')(f.runtime);f.drain();f.drain()
     local c=library.Context;local selected,pool=c.ui.options.effectselect,c.ui.options.randomeffectpool;local search
     for _,control in ipairs(c.ui.window.Controls) do if control.Id=='effectsearch' then search=control end end
     check(search and search.Card==c.ui.toggles.scoreeffect.control.Card and selected.control.Card==search.Card,'search shares the existing Score Effect Changer card on '..platform)
-    check(table.concat(buttons(selected),',')=='alphaScoreEffect,BetaScoreEffect,ZuluScoreEffect','native dropdown displays alphabetical effect names: '..table.concat(buttons(selected),','))
-    check(table.concat(buttons(pool),',')=='alphaScoreEffect,BetaScoreEffect,ZuluScoreEffect','random pool is also alphabetical')
+    check(table.concat(buttons(selected),',')=='alphaScoreEffect,BetaScoreEffect,Default Ground Hit,Hard Ground Hit,ZuluScoreEffect','native dropdown displays alphabetical effect names: '..table.concat(buttons(selected),','))
+    check(table.concat(buttons(pool),',')=='alphaScoreEffect,BetaScoreEffect,Default Ground Hit,Hard Ground Hit,ZuluScoreEffect','random pool is also alphabetical')
     selected:SetValue('ZuluScoreEffect');pool:SetValue({ZuluScoreEffect=true,BetaScoreEffect=true});f.drain()
     search.Input.Text=' BETA ';search.Input.FocusLost:Fire();f.drain()
     check(table.concat(buttons(selected),',')=='BetaScoreEffect' and table.concat(buttons(pool),',')=='BetaScoreEffect','native textbox filters both dropdowns literally and ignores case')
@@ -34,7 +35,7 @@ for _,platform in ipairs({'Windows','Android','IOS','WindowsTouch'}) do
     search.Input.Text='[';search.Input.FocusLost:Fire();f.drain()
     check(selected.Value=='ZuluScoreEffect' and pool.Value.ZuluScoreEffect,'empty search results retain both current selections')
     search.Input.Text='';search.Input.FocusLost:Fire();f.drain()
-    check(table.concat(buttons(selected),',')=='alphaScoreEffect,BetaScoreEffect,ZuluScoreEffect','clearing native search restores alphabetical choices')
+    check(table.concat(buttons(selected),',')=='alphaScoreEffect,BetaScoreEffect,Default Ground Hit,Hard Ground Hit,ZuluScoreEffect','clearing native search restores alphabetical choices')
     local saved=c.config.serialize()
     check(saved.options.effectselect=='ZuluScoreEffect' and saved.options.randomeffectpool.ZuluScoreEffect and saved.options.effectsearch==nil,'settings retain effects but omit the temporary search')
     c.unload()

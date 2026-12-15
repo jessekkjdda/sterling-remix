@@ -100,6 +100,7 @@ return function(runtime)
                 PreserveSelection = config.preserveSelection == true,
                 TouchSafe = config.touchSafe == true, StableOptions = config.stableOptions == true,
                 MaxOptions = config.maxOptions, RowHeight = config.rowHeight, Scrollbar = config.scrollbar,
+                FormatLabel = config.formatLabel,
                 placeholder = config.placeholder, callback = changed(option, config)})
             bind(option, config, control, true)
             function option:SetValues(values) control:SetOptions(values) end

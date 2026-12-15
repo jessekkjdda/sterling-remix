@@ -1,0 +1,48 @@
+{
+  "version": "V80_TESTE",
+  "passed": true,
+  "base_version": "V76_TESTE",
+  "base_commit": "377a55f769fa76a313ea655844888f6f207c6728",
+  "bundle_sha256": "0f0822ff8d25d4607ba1fa4ce8cff662c405dcc6b162533be9d1e8dffbd3604a",
+  "behavior": [
+    "Official native DisplayName labels and alphabetical sorting. Search also accepts legacy IDs.",
+    "Stable IDs retained in callbacks, score payloads and saved single/multi selections; duplicate names and commas are safe.",
+    "Dedicated native item metadata discovery includes Handler effects, coalesces instance events, caches valid definitions and retries failed dependencies with backoff.",
+    "Late metadata and root replacement recover, manual refresh is inside the existing card, unload disconnects callbacks and cancels retries.",
+    "Asset-only entries without native item registration are excluded; both native ground presets preserved.",
+    "Native single-render replacement and restoration on disable are unchanged."
+  ],
+  "checks": {
+    "compiled": 140,
+    "loader": 48,
+    "public_feature_assertions": 11412,
+    "score_catalog": 23,
+    "score_ui": 52,
+    "score_render_regressions": 51,
+    "score_ui_regressions": 40,
+    "private_metadata_catalog_assertions": 557,
+    "native_registered_effects_in_supplied_places": 185,
+    "selectable_in_private_metadata_fixture": 187
+  },
+  "ui_fixture_platforms": [
+    "Windows",
+    "Android",
+    "IOS",
+    "WindowsTouch"
+  ],
+  "private_place_versions": "2026-11-29 real and download; names read as data, extracted native bodies not executed or published.",
+  "live_roblox_execution": false,
+  "user_playtest_pending": true,
+  "unchanged_production_modules": 60,
+  "changed_or_added_modules": [
+    "luau/core/ui.luau",
+    "luau/features/scoreeffect.luau",
+    "luau/features/uisettings.luau",
+    "luau/ui/winds_original_menu.luau",
+    "luau/ui/winds_original_vendor.luau",
+    "luau/ui/winds_control_layout.luau",
+    "luau/features/score_catalog.luau"
+  ],
+  "other_dropdowns_use_original_path": true,
+  "normal_loader_address_unchanged": true
+}

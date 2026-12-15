@@ -1,10 +1,13 @@
 -- Initializer 605; helpers 1273-1291, 5666-5681 and 7987-7992.
+local createCatalog=require('./score_catalog')
 return function(runtime)
     local vector=runtime.Vector3.new
     return function(context)
         local services,ui,util,items,inventory,player=context.S,context.ui,context.util,context.items,context.inventory,context.LP
         local workspace,run=services.Workspace,services.RunService
         ui.registerNotify('score','Score Effect Changer')
+        local catalog=createCatalog(runtime)(context)
+        context.scoreCatalog=catalog
         local state={changer=false,random=false,effect='SupernovaScoreEffect',pool={},pull=true,emote=true,slow=true,guardTime=4,slowTime=4,debug=false}
         local maid=context.Maid.new();local watching,installation=false,nil;local watchCycle=0
         local names,search={},''
@@ -138,9 +141,10 @@ return function(runtime)
                 local effect=state.effect
                 if state.random then
                     local chosen=util.pick(names,state.pool)
-                    if chosen then effect=chosen;ui.notify('Random Effect: '..chosen,nil,'score') end
+                    if chosen then effect=chosen;ui.notify('Random Effect: '..catalog.name(chosen),nil,'score') end
                 end
                 if type(effect)~='string' or effect=='' then return owned.original(payload,...) end
+                if not catalog.byId[effect]then return owned.original(payload,...)end
                 -- Replace the native payload before any visual/sound is spawned.
                 -- No second HitGround event, indicator, highlight or replay cue.
                 local replacement=table.clone(payload)
@@ -178,16 +182,10 @@ return function(runtime)
         local function update() local enabled=state.changer or state.random;if enabled then start() else stop() end;inventory.mark('ScoreEffect',enabled) end
         inventory.painter('ScoreEffect',function(value) local effect=value or inventory.realEquipped.ScoreEffect;if effect then state.effect=effect end end)
         local function rebuild()
-            names={};local seen={}
-            for _,name in ipairs(items.lists.ScoreEffect or {}) do
-                if type(name)=='string' and name~='' and not seen[name] then seen[name]=true;names[#names+1]=name end
-            end
-            table.sort(names,function(a,b) local x,y=string.lower(a),string.lower(b);return x==y and a<b or x<y end)
+            names=table.clone(catalog.ids)
         end
         local function filtered()
-            local result={};local query=string.lower(search):match('^%s*(.-)%s*$')
-            for _,name in ipairs(names) do if query=='' or string.find(string.lower(name),query,1,true) then result[#result+1]=name end end
-            return result
+            return catalog.search(search)
         end
         rebuild();state.effect=names[1] or state.effect
         local group=ui.group('Visuals','Score Effect','Left')
@@ -195,9 +193,11 @@ return function(runtime)
         local function refresh() local values=filtered();if selected then selected:SetValues(values) end;if pool then pool:SetValues(values) end end
         group:AddInput('effectsearch',{text='Search effects',placeholder='Effect name',default='',noSave=true,
             callback=function(value) search=tostring(value or '');refresh() end})
-        selected=group:AddDropdown('effectselect',{text='Select Score Effect',values=filtered(),default=state.effect,callback=function(value)
-            if value then state.effect=value;ui.notify('Selected Effect: '..value,nil,'score') end
+        selected=group:AddDropdown('effectselect',{text='Select Score Effect',values=filtered(),default=state.effect,
+            formatLabel=catalog.name,stableOptions=true,scrollbar=true,maxOptions=8,rowHeight=22,callback=function(value)
+            if value then state.effect=value;ui.notify('Selected Effect: '..catalog.name(value),nil,'score') end
         end})
+        group:AddButton({text='Refresh effects',callback=function()catalog.refresh()end})
         group:AddToggle('scoreeffect',{text='ScoreEffect Changer',default=false,callback=function(value) state.changer=value;update() end})
         group:AddToggle('randomeffect',{text='Random Effect',tip='Pick a random effect every time you score',default=false,callback=function(value) state.random=value;update() end})
         group:AddToggle('supernovastick',{text='Anti-Pull',default=true,tip='Supernova, Black Hole, Ball Portal, Green Energy',callback=function(value) state.pull=value;if not value then stopGuard() end end})
@@ -206,13 +206,14 @@ return function(runtime)
         group:AddSlider('supernovastickduration',{text='Protection Duration',tip='Seconds the protection stays active after the effect fires',default=4,min=1,max=10,step=.5,callback=function(value) state.guardTime=value end})
         group:AddSlider('slowmoduration',{text='Slow Motion Protection',tip='Seconds to keep your movement normal after a Time Stopper effect',default=8,min=2,max=20,step=.5,callback=function(value) state.slowTime=value end})
         group:AddToggle('slowmodebug',{text='Log Slow Motion Changes',default=false,noSave=true,tip='Prints what the Time Stopper effect changed to the console (F9), for troubleshooting',callback=function(value) state.debug=value end})
-        pool=group:AddDropdown('randomeffectpool',{text='Random Effect Pool',tip='Empty means all effects',values=filtered(),default={},multi=true,preserveSelection=true,callback=function(values)
+        pool=group:AddDropdown('randomeffectpool',{text='Random Effect Pool',tip='Empty means all effects',values=filtered(),default={},multi=true,preserveSelection=true,
+            formatLabel=catalog.name,stableOptions=true,scrollbar=true,maxOptions=8,rowHeight=22,callback=function(values)
             state.pool={}
             for key,value in pairs(values or {}) do
                 if type(key)=='string' and value==true then state.pool[key]=true
                 elseif type(value)=='string' then state.pool[value]=true end
             end
         end})
-        items.onReady(function() rebuild();refresh() end)
+        context.maid:Give(catalog.onChanged(function()rebuild();refresh()end))
     end
 end

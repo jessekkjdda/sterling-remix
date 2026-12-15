@@ -26,7 +26,7 @@ children('ballesp',{'ballespcolor'})
 children('customprotect',{'customprotectname'})
 children('visuallevel',{'visuallevelvalue'})
 children('visualstreak',{'visualstreakvalue'})
-children('scoreeffect',{'effectsearch','effectselect'})
+children('scoreeffect',{'effectsearch','effectselect'},true)
 children('randomeffect',{'randomeffectpool'})
 children('supernovastick',{'supernovastickduration'})
 children('blockslowmo',{'slowmoduration','slowmodebug'})
@@ -48,6 +48,7 @@ layout.Keybinds.leadfeetbind.action='Use Lead Feet'
 layout.Keybinds.akarianimationbind.action='Play Dash Animation'
 layout.Buttons['Main/Hitbox Settings']={['Remove Hitboxes']='hitboxenable'}
 layout.Buttons['Visuals/Custom Protect']={['Apply now']='customprotect'}
+layout.Buttons['Visuals/Score Effect']={['Refresh effects']='scoreeffect'}
 layout.Buttons['Visuals/Visual Level']={['Apply Visual Level']='visuallevel',['Apply Visual Streak']='visualstreak'}
 layout.Buttons['Character/Copy Avatar']={['Copy Avatar']='copyavatarenable',['Restore Original Avatar']='copyavatarenable'}
 function layout.owner(group,method,options)

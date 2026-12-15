@@ -1,5 +1,13 @@
 # Atualizações
 
+## V80_TESTE — 2026-12-13 — nomes e descoberta dos Score Effects
+
+- Nomes oficiais DisplayName na seleção e no Random Effect Pool, em ordem alfabética; pesquisa também aceita IDs antigos. Callbacks, payloads e configurações conservam os IDs, inclusive com nomes iguais, vírgulas e renomeação posterior.
+- Catálogo dedicado aos itens de tipo ScoreEffect; inclui Handler e acompanha o surgimento/remoção das definições. Requerimentos bem-sucedidos em cache, tentativas com espera progressiva para dependências incompletas, atualização manual e limpeza no unload.
+- Preserva os dois impactos básicos; remove da seleção assets sem cadastro de item. Substituição no HitGround nativo permanece única, com restauração ao desligar.
+- Suporte opcional a rótulos de dropdown restrito aos controles que o solicitam. Outros dropdowns mantêm seu caminho anterior. Base do loader normal V76; módulos de receive, shift, spins e corner não alterados.
+- Testes locais e limites em validation/scoreeffect_v80.json; sem execução em servidor real.
+
 ## V76_TESTE — 2026-12-12 — Lucky Spins e proteção da parada, publicada no loader
 
 - Publicada na main após autorização e confirmação de playtest do usuário. Bundle idêntico ao TXT da V76; nenhuma mudança funcional foi acrescentada na publicação. O endereço fixo do loader permanece igual.
