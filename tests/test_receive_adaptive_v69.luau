@@ -12,7 +12,7 @@ local function setup(ping,mode,timing)
     f.nativeHitbox.get=function(spec) if spec.MoveId=='Bump' then return f.bump end;return get(spec) end
     f.model,f.part=f.ball(1,v(0,3,15))
     f.controllers.BallController.ActiveBalls[1].Velocity=v(0,0,-200)
-    initialize(r)(c);f.fire('autoreceivemove',mode or 'Set');f.fire('autoreceivetiming',timing or 'Adaptive');f.fire('autoreceive',true)
+    initialize(r)(c);f.fire('autoreceivetrigger','Hitbox');f.fire('autoreceivemove',mode or 'Set');f.fire('autoreceivetiming',timing or 'Adaptive');f.fire('autoreceive',true)
     return f,c
 end
 for _,fps in ipairs({15,20,30,60,144,240}) do

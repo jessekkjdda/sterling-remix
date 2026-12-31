@@ -1,12 +1,15 @@
--- Predictive preparation and continuous contacts through the selected native receive action.
+-- Configurable legacy range trigger or hitbox prediction; actual contacts stay native.
 local createNative=require('./receive_native')
 local createPerformance=require('../core/performance')
+local createRange=require('./receive_range')
 return function(runtime)
     return function(context)
         local services,ui,player=context.S,context.ui,context.LP
         local storage,run,collection=services.ReplicatedStorage,services.RunService,services.CollectionService
         local native=createNative(runtime)(context)
         local performance=createPerformance(runtime)
+        local ranges=createRange(runtime)
+        local trigger,lastRangeFire='Range',nil
         local enabled,stepping,warned,generation=false,false,false,0
         local entries,hits={},{};local serial=0;local hitConnection
         local tracked,balls,seen={},{},{};local tagSignals=false
@@ -39,6 +42,7 @@ return function(runtime)
                 if not seen[ball] then
                     if entry.id~=nil then hits[entry.id]=nil end
                     native.releaseBall(ball)
+                    ranges.invalidate(ball)
                     entries[ball]=nil
                 end
             end
@@ -99,7 +103,7 @@ return function(runtime)
             if changed or newEvent then
                 entry.id=id;entry.team=lastTeam;entry.stamp=stamp;entry.hitter=lastHitter
                 if not acknowledgment then
-                    entry.handled=false;entry.revision+=1;native.invalidate(ball)
+                    entry.handled=false;entry.revision+=1;native.invalidate(ball);ranges.invalidate(ball)
                 end
             end
             return entry
@@ -115,6 +119,7 @@ return function(runtime)
             for ball,entry in pairs(entries) do
                 if entry.id==ballId then
                     native.invalidate(ball)
+                    ranges.invalidate(ball)
                     if name==player.Name then
                         entry.handled=true
                         if active and active.ball==ball then active.confirmed=true;metrics.own_touch_ack+=1 end
@@ -166,30 +171,45 @@ return function(runtime)
             local opponent=false
             for _,ball in ipairs(balls) do local entry=entries[ball];if entry.team and entry.team~=team.Name and entry.hitter~=player.Name then opponent=true;break end end
             if not opponent then return end
-            local contacts,forecasts=native.candidates(character,balls,delta)
-            if not contacts or not enabled or cycle~=generation then return end
-            local inside={};for _,ball in ipairs(contacts) do inside[ball]=true end
-            local blocked=false
-            for _,ball in ipairs(balls) do
-                local entry=entries[ball]
-                if not inside[ball] then entry.handled=false
-                elseif entry.team==nil or entry.team==team.Name or entry.hitter==player.Name then blocked=true end
-            end
-            if blocked then return end
             local target,preparation,canPrepare
-            for _,ball in ipairs(contacts) do
-                local entry=entries[ball]
-                if entry and not entry.handled and entry.team and entry.team~=team.Name
-                    and entry.hitter~=player.Name and native.canInteract(ball) then target=ball;canPrepare=true;break end
-            end
-            if not target then
-                for _,candidate in ipairs(forecasts or {}) do
+            if trigger=='Range'then
+                local candidates,inside,rearm=ranges.candidates(character,balls)
+                for _,ball in ipairs(balls)do
+                    if not inside[ball]or rearm[ball]then entries[ball].handled=false end
+                end
+                local now=runtime.os.clock()
+                if lastRangeFire and now-lastRangeFire<.35 then return end
+                for _,candidate in ipairs(candidates)do
                     local entry=entries[candidate.ball]
                     if entry and not entry.handled and entry.team and entry.team~=team.Name and entry.hitter~=player.Name then
-                        local allowed
-                        if native.timingMode~='Classic' and candidate.position then allowed=native.canInteractAt(candidate.ball,candidate.position)
-                        else allowed=native.canInteract(candidate.ball) end
-                        if allowed then target=candidate.ball;preparation=candidate;canPrepare=true;break end
+                        target=candidate.ball;preparation=candidate;canPrepare=true;break
+                    end
+                end
+            else
+                local contacts,forecasts=native.candidates(character,balls,delta)
+                if not contacts or not enabled or cycle~=generation then return end
+                local inside={};for _,ball in ipairs(contacts) do inside[ball]=true end
+                local blocked=false
+                for _,ball in ipairs(balls) do
+                    local entry=entries[ball]
+                    if not inside[ball] then entry.handled=false
+                    elseif entry.team==nil or entry.team==team.Name or entry.hitter==player.Name then blocked=true end
+                end
+                if blocked then return end
+                for _,ball in ipairs(contacts) do
+                    local entry=entries[ball]
+                    if entry and not entry.handled and entry.team and entry.team~=team.Name
+                        and entry.hitter~=player.Name and native.canInteract(ball) then target=ball;canPrepare=true;break end
+                end
+                if not target then
+                    for _,candidate in ipairs(forecasts or {}) do
+                        local entry=entries[candidate.ball]
+                        if entry and not entry.handled and entry.team and entry.team~=team.Name and entry.hitter~=player.Name then
+                            local allowed
+                            if native.timingMode~='Classic' and candidate.position then allowed=native.canInteractAt(candidate.ball,candidate.position)
+                            else allowed=native.canInteract(candidate.ball) end
+                            if allowed then target=candidate.ball;preparation=candidate;canPrepare=true;break end
+                        end
                     end
                 end
             end
@@ -208,6 +228,7 @@ return function(runtime)
             end
             local ticket=native.begin(character,target,power,eligible)
             if ticket then
+                if trigger=='Range'then lastRangeFire=runtime.os.clock()end
                 ticket.revision=entry.revision;ticket.predicted_time=preparation and preparation.time;active=ticket
                 metrics.last_requested_lead_ms=preparation and preparation.time*1000 or 0
                 if ticket.context and ticket.context.IsHit then entry.handled=true;ticket.observedHit=true end
@@ -220,7 +241,7 @@ return function(runtime)
             local elapsed=math.max(0,runtime.os.clock()-began);metrics.steps+=1;metrics.cpu_total+=elapsed;metrics.cpu_max=math.max(metrics.cpu_max,elapsed)
             if not ok and not warned and enabled then warned=true;notify('Auto Receive: '..tostring(message)) end
         end
-        local function reset() generation+=1;cancelActive();table.clear(entries);table.clear(hits);native.close() end
+        local function reset() generation+=1;cancelActive();table.clear(entries);table.clear(hits);native.close();ranges.reset();lastRangeFire=nil end
         local function stop()
             enabled=false;generation+=1;maid:Clean();hitConnection=nil;tagSignals=false;table.clear(tracked);table.clear(balls);reset()
         end
@@ -244,7 +265,8 @@ return function(runtime)
             maid:Give(run.RenderStepped:Connect(step))
         end
         context.receivePerformance=function()
-            local out=table.clone(native.stats);out.enabled=enabled;out.mode=native.timingMode;out.move=native.move
+            local out=table.clone(native.stats);out.enabled=enabled;out.mode=trigger=='Range' and 'Range' or native.timingMode;out.move=native.move
+            out.trigger=trigger;out.range=ranges.radius;out.anticipation_ms=ranges.leadTime*1000
             out.steps=metrics.steps;out.callback_mean_ms=metrics.steps>0 and metrics.cpu_total*1000/metrics.steps or 0
             out.callback_max_ms=metrics.cpu_max*1000;out.last_requested_lead_ms=metrics.last_requested_lead_ms
             out.own_touch_ack=metrics.own_touch_ack;out.environment=performance.snapshot()
@@ -252,15 +274,22 @@ return function(runtime)
         end
         context.maid:Give(stop)
         local group=ui.group('Main','Auto Receive','Left')
-        local toggle=group:AddToggle('autoreceive',{text='Auto Receive',tip='Prepare native receives for incoming enemy balls and track contacts between frames',default=false,
+        local toggle=group:AddToggle('autoreceive',{text='Auto Receive',tip='Open native receives by configurable range and anticipation, or compare the hitbox trigger',default=false,
             callback=function(value) if value then start() else stop() end end})
+        group:AddDropdown('autoreceivetrigger',{text='Receive trigger',values={'Range','Hitbox'},default='Range',callback=function(value)
+            if (value=='Range'or value=='Hitbox')and trigger~=value then reset();trigger=value end
+        end})
+        group:AddSlider('autoreceiverange',{text='Receive Range',tip='Range trigger: maximum 3D distance from your character, in studs',default=20,min=3,max=50,step=1,
+            callback=function(value)if type(value)=='number'and value==value then ranges.radius=math.clamp(value,3,50)end end})
+        group:AddSlider('autoreceiveleadtime',{text='Anticipation',tip='Range trigger: seconds before estimated arrival. Within 7 studs, receive can open immediately',default=.3,min=0,max=.8,step=.01,suffix='s',
+            callback=function(value)if type(value)=='number'and value==value then ranges.leadTime=math.clamp(value,0,.8)end end})
         group:AddDropdown('autoreceivemove',{text='Receive type',values={'Set','Bump'},default='Set',callback=function(value)
             if (value=='Set' or value=='Bump') and native.move~=value then reset();native.move=value end
         end})
-        group:AddToggle('autoreceiveturn',{text='Predict turns',tip='Short prediction for an ongoing body turn; real contact is still required',default=true,
+        group:AddToggle('autoreceiveturn',{text='Predict turns (Hitbox)',tip='Hitbox trigger: short prediction for an ongoing body turn; real contact is still required',default=true,
             callback=function(value) native.predictTurns=value==true end})
-        group:AddDropdown('autoreceivetiming',{text='Receive timing',values={'Adaptive','Classic'},default='Adaptive',
-            tip='Adaptive prepares earlier using ping, frame time and the native action window. Actual contact remains native.',
+        group:AddDropdown('autoreceivetiming',{text='Hitbox timing',values={'Adaptive','Classic'},default='Adaptive',
+            tip='Hitbox trigger only: Adaptive uses ping/frame time; Classic keeps its shorter prediction. Range uses the Anticipation slider.',
             callback=function(value) if (value=='Adaptive' or value=='Classic') and native.timingMode~=value then reset();native.timingMode=value end end})
         group:AddSlider('autoreceivepower',{text='Receive Power (%)',tip='Set charge; Bump always uses minimum charge. Manual moves keep their own charge',
             default=100,min=0,max=100,step=1,callback=function(value)

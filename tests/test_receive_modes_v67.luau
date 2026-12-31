@@ -16,7 +16,7 @@ local function world()
  return f,c
 end
 for _,power in {0,1,25,100} do
- local f,c=world();local r=f.runtime;initialize(r)(c)
+ local f,c=world();local r=f.runtime;initialize(r)(c);f.fire('autoreceivetrigger','Hitbox')
  check(c.ui.options.autoreceivemove.Value=='Set' and c.ui.toggles.autoreceiveturn.Value,'Set and short turn prediction are defaults')
  f.fire('autoreceivepower',power);f.fire('autoreceivemove','Bump')
  f.place(f.part,r.Vector3.new(4.5,2,-14));f.fire('autoreceive',true);f.frame()
@@ -31,7 +31,7 @@ for _,power in {0,1,25,100} do
  c.maid:Clean();f.progress()
 end
 do
- local f,c=world();initialize(f.runtime)(c);f.delayDispatch=true
+ local f,c=world();initialize(f.runtime)(c);f.fire('autoreceivetrigger','Hitbox');f.delayDispatch=true
  f.fire('autoreceive',true);f.frame();check(#f.queuedActions==1,'Set action can still be queued')
  f.fire('autoreceivemove','Bump');f.frame();f.dispatch()
  check(#f.sent==1 and f.sent[1].Move=='Bump' and f.sent[1].Charge==0,'mode switch cancels the queued old action before registration')
@@ -50,7 +50,7 @@ do
  adapter.close();c.maid:Clean();f.progress()
 end
 for _,flag in {'busy','stunned','serving','jumping','cooldown','playing'} do
- local f,c=world();initialize(f.runtime)(c);f.fire('autoreceivemove','Bump')
+ local f,c=world();initialize(f.runtime)(c);f.fire('autoreceivetrigger','Hitbox');f.fire('autoreceivemove','Bump')
  f.flags[flag]=flag~='playing';f.fire('autoreceive',true);f.frame()
  check(#f.sent==0,'Bump preserves native state gate: '..flag)
  f.flags[flag]=not f.flags[flag];f.frame()

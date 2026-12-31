@@ -27,7 +27,7 @@ for _,platform in ipairs({'Windows','Android','IOS','WindowsTouch'}) do
     check(timing.Value=='Adaptive' and timing.control.Card==c.ui.toggles.autoreceive.control.Card,'adaptive timing is the default inside the existing receive card')
     local observed
     c.ui.toggles.autoreceive:OnChanged(function(value) if value then observed=timing.Value end end)
-    c.config.apply({options={autoreceivetiming='Classic',autoreceivemove='Bump',autoreceivepower=25},toggles={autoreceive=true}});f.drain()
+    c.config.apply({options={autoreceivetrigger='Hitbox',autoreceivetiming='Classic',autoreceivemove='Bump',autoreceivepower=25},toggles={autoreceive=true}});f.drain()
     check(observed=='Classic','saved timing restores before the receive toggle')
     c.ui.toggles.autoreceive:SetValue(false)
     local saved=c.config.serialize()
@@ -41,10 +41,10 @@ for _,platform in ipairs({'Windows','Android','IOS','WindowsTouch'}) do
     for _,control in ipairs(c.ui.window.LogicalControls) do if control.Name=='Performance report' then report=control;break end end
     check(report~=nil,'performance report has a normal menu control')
     report.Button.MouseButton1Click:Fire();f.drain()
-    local body=files['FalseHub/performance_V81.json']
+    local body=files['FalseHub/performance_V82.json']
     check(body~=nil,'report uses the existing verified file API')
     local decoded=c.S.HttpService:JSONDecode(body)
-    check(decoded.version=='V81_TESTE' and decoded.environment.ping_ms==90 and decoded.receive.mode=='Classic','report contains measured environment and chosen receive mode')
+    check(decoded.version=='V82_TESTE' and decoded.environment.ping_ms==90 and decoded.receive.mode=='Classic','report contains measured environment and chosen receive mode')
     if platform=='Android' or platform=='IOS' then
         local effects=0;for _,node in ipairs(f.instances) do if node.ClassName=='DepthOfFieldEffect' then effects+=1 end end
         check(effects==0,'mobile automatic UI omits the acrylic depth-of-field effect')

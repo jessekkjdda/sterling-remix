@@ -15,7 +15,7 @@ local function children(parent,ids,editableWhenOff)
  for _,id in ipairs(ids) do layout.Parents[id]={id=parent,name=names[parent],editableWhenOff=editableWhenOff} end
 end
 children('hitboxenable',{'hitboxsize','hitboxcolor'})
-children('autoreceive',{'autoreceivepower','autoreceivemove','autoreceiveturn','autoreceivetiming'})
+children('autoreceive',{'autoreceivetrigger','autoreceiverange','autoreceiveleadtime','autoreceivepower','autoreceivemove','autoreceiveturn','autoreceivetiming'})
 children('dataautospin',{'dataautosearch','dataautotargets','dataautostatus','dataautotimeout','dataautotimeoutseconds'},true)
 children('autocorner',{'autocornerreach'})
 children('autocounter',{'autocountermove','autocounternetrange','autocounterlateral','autocounterdelay','autocounterjump'})

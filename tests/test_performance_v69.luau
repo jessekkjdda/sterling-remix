@@ -29,7 +29,7 @@ do
     function collection:GetTagged(tag) tagReads+=1;return original(self,tag) end
     function collection:GetInstanceAddedSignal() return added end
     function collection:GetInstanceRemovedSignal() return removed end
-    initialize(f.runtime)(c);f.fire('autoreceive',true)
+    initialize(f.runtime)(c);f.fire('autoreceivetrigger','Hitbox');f.fire('autoreceive',true)
     for _=1,20 do f.frame(1/60) end
     check(tagReads==1,'event-supported collection is discovered once instead of twice every frame')
     local metrics=c.receivePerformance();check(metrics.steps==40 and metrics.candidate_passes==40 and metrics.queries==0,'both frame phases preserve the far-ball broad phase without engine collision queries')
@@ -42,7 +42,7 @@ end
 do
     local f,c=fixture();local model,part=f.ball(1,f.runtime.Vector3.new(-8,3,-13))
     f.controllers.BallController.ActiveBalls[1].Velocity=f.runtime.Vector3.new(150,0,0)
-    initialize(f.runtime)(c);f.fire('autoreceive',true);f.frame(1/60)
+    initialize(f.runtime)(c);f.fire('autoreceivetrigger','Hitbox');f.fire('autoreceive',true);f.frame(1/60)
     check(#f.actions==1 and #f.sent==0,'test has an active action awaiting contact')
     for _=1,4 do f.frame(.01) end
     -- Each native poll may perform its target-only fallback, but the feature

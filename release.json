@@ -1,7 +1,7 @@
 {
-  "version": "V81_TESTE",
+  "version": "V82_TESTE",
   "channel": "test",
-  "previous_version": "V80_TESTE",
+  "previous_version": "V81_TESTE",
   "loader_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
   "entrypoint": "remix.lua",
   "modules": [
@@ -72,13 +72,14 @@
     "luau/core/performance.luau",
     "luau/features/receive_forecast.luau",
     "luau/features/score_catalog.luau",
-    "luau/ui/pointer_drag.luau"
+    "luau/ui/pointer_drag.luau",
+    "luau/features/receive_range.luau"
   ],
-  "bundle_header": "-- sterling remix V81 TESTE | Own UI drag lifetimes; cancel hidden/focus-lost gestures and skip unchanged slider work.",
-  "sha256": "2cdc2466b12421495521cfcd9cd4116a3f54f32a70a20bf4d727af540acde89e",
+  "bundle_header": "-- sterling remix V82 TESTE | Configurable legacy range/anticipation trigger; retain native contacts and Hitbox comparison.",
+  "sha256": "c490a12a0cdb91869e12cd368e4669b2b95335d0d9868a2d98e22620bfee335e",
   "historical_luau_checks": 17304,
   "historical_validation": "validation/V56_original.json",
-  "release_date": "2026-12-15",
+  "release_date": "2026-12-31",
   "publication": {
     "branch": "main",
     "normal_loader_updated": true,

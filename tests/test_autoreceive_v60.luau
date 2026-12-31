@@ -5,7 +5,7 @@ local hitbox=require('../luau/features/hitbox')
 local checks=0
 local function check(value,message) assert(value,message);checks+=1 end
 local function world()
-    local f,c=fixture();f.model,f.part=f.ball(1);initialize(f.runtime)(c);return f,c
+    local f,c=fixture();f.model,f.part=f.ball(1);initialize(f.runtime)(c);f.fire('autoreceivetrigger','Hitbox');return f,c
 end
 local function enable(f) f.fire('autoreceive',true) end
 local function cleanup(f) f.ctx.maid:Clean();f.progress() end
@@ -13,7 +13,7 @@ do
     local f,c=world();f.frame()
     check(#f.sent==0 and f.queryCount==0,'disabled feature is idle')
     check(c.ui.options.autoreceivepower.Value==100,'default receive power is full native charge')
-    check(c.ui.options.autoreceiverange==nil and c.ui.options.autoreceiveleadtime==nil,'no additional radius/timing sliders')
+    check(c.ui.options.autoreceiverange.Value==20 and c.ui.options.autoreceiveleadtime.Value==.3,'manual range controls coexist with the explicitly selected Hitbox mode')
     enable(f);f.frame()
     check(#f.sent==1 and #f.actions==1,'actual contact reaches native receive output')
     check(f.sent[1].Move=='Set' and f.sent[1].Charge==1 and f.sent[1].SpecialCharge==.61,'native receive charge with untouched special charge')

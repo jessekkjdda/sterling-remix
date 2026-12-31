@@ -16,7 +16,7 @@ for _,fps in ipairs({15,20,30,60,144,240}) do
             local start=v(0,top+300*math.min(.005,.5/fps),-1)
             local ball,part=f.ball(1,start)
             f.storage:SetAttribute('LastHitTeam',f.blue.Name);f.storage:SetAttribute('LastHitter',f.teammate.Name)
-            initialize(r)(c);f.fire('autoreceivemove',mode);f.fire('autoreceivetiming',timing)
+            initialize(r)(c);f.fire('autoreceivetrigger','Hitbox');f.fire('autoreceivemove',mode);f.fire('autoreceivetiming',timing)
             f.fire('autoreceivepower',37);f.fire('autoreceive',true)
             c.S.RunService.RenderStepped:Fire(1/fps);f.progress()
             check(#f.registrations==0,'no receive before an attributed opposing touch')

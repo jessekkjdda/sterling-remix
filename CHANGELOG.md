@@ -1,5 +1,13 @@
 # Atualizações
 
+## V82_TESTE — 2026-12-31 — range e antecipação configuráveis no Auto Receive
+
+- Novo Receive trigger com Range como padrão e Hitbox como comparação da V81. Range abre por distância 3D/velocidade de aproximação, sem exigir previsão de interseção com a hitbox para iniciar a ação.
+- Receive Range de 3–50 studs (padrão 20); Anticipation de 0–0,80 s em passos de 0,01 s (padrão 0,30 s). Ajustes em tempo real e persistência normal. Proximidade imediata de até 7 studs continua respeitando o raio; zero desliga apenas a previsão por tempo. Intervalo mínimo Range de 0,35 s.
+- Ação nativa conserva validação real do contato, regras, payload e duração. Set mantém a força configurada e Bump usa a mínima; guardas de equipe/último toque, estado de jogo e cancelamento preservadas.
+- Hitbox conserva Adaptive/Classic e previsão de giros; rótulos indicam o escopo dessas opções. Troca de gatilho cancela a ação pendente. Slider não interrompe a ação já aberta.
+- Validação em validation/receive_range_v82.json; testes públicos antigos selecionam Hitbox explicitamente para conservar os cenários geométricos da V81. Testes novos cobrem o padrão Range, sliders, contato nativo e persistência PC/mobile. Sem playtest real.
+
 ## V81_TESTE — 2026-12-15 — limpeza dos arrastes da UI
 
 - Corrige conexões de slider que continuavam ativas com menu fechado ou após uma nova interação sem release anterior. Arrastes são encerrados em ocultação, perda de foco, cancelamento, release, troca de aba e unload.

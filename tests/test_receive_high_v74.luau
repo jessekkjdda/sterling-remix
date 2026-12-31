@@ -24,7 +24,7 @@ for _,height in {26,42} do
     check(#future==1 and api.canInteractAt(ball,future[1].position),'later future overlap is legal and remains eligible')
     check(future[1].time>0 and future[1].time<=.135,'legal contact stays inside the original adaptive horizon')
     api.close()
-    initialize(r)(c);f.fire('autoreceive',true);f.render(1/60)
+    initialize(r)(c);f.fire('autoreceivetrigger','Hitbox');f.fire('autoreceive',true);f.render(1/60)
     check(#f.registrations==1 and #f.sent==0,'preparation starts early but cannot send a predicted hit')
     c.maid:Clean();f.progress()
 end
@@ -47,7 +47,7 @@ for _,mode in {'Set','Bump'} do
 for _,height in {11,12} do
     local f,c=loopFixture();local r=f.runtime;local v=r.Vector3.new
     local ball,part=f.ball(1,v(0,height,-13));f.controllers.BallController.ActiveBalls[1].Velocity=v(0,-200,0)
-    initialize(r)(c);f.fire('autoreceivetiming',timing);f.fire('autoreceivemove',mode);f.fire('autoreceivepower',37);f.fire('autoreceive',true)
+    initialize(r)(c);f.fire('autoreceivetrigger','Hitbox');f.fire('autoreceivetiming',timing);f.fire('autoreceivemove',mode);f.fire('autoreceivepower',37);f.fire('autoreceive',true)
     c.S.RunService.Heartbeat:Fire(1/15)
     check(#f.registrations==1 and #f.sent==0,'owned native stage is prepared without early interaction')
     local candidates=c.receivePerformance().candidate_passes
@@ -67,7 +67,7 @@ for _,reason in {'disable','own_team','air','ended','stunned','expired','debug_u
     if reason=='debug_unavailable' then r.debug={info=false}
     elseif reason=='debug_wrong_stack' then r.debug={info=function()return function()end end} end
     local ball,part=f.ball(1,v(0,12,-13));f.controllers.BallController.ActiveBalls[1].Velocity=v(0,-200,0)
-    initialize(r)(c);f.fire('autoreceive',true);c.S.RunService.Heartbeat:Fire(1/15)
+    initialize(r)(c);f.fire('autoreceivetrigger','Hitbox');f.fire('autoreceive',true);c.S.RunService.Heartbeat:Fire(1/15)
     check(#f.registrations==1 and #f.sent==0,'control prepares native action: '..reason)
     f.time=.025;f.place(part,v(0,6,-13))
     if reason=='disable' then f.fire('autoreceive',false)

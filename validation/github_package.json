@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V81_TESTE",
+  "version": "V82_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -45,6 +45,7 @@
     "luau/features/receive_forecast.luau",
     "luau/features/receive_motion.luau",
     "luau/features/receive_native.luau",
+    "luau/features/receive_range.luau",
     "luau/features/receive_turn.luau",
     "luau/features/score_catalog.luau",
     "luau/features/scoreeffect.luau",
@@ -127,6 +128,8 @@
     "tests/test_receive_modes_v67.luau",
     "tests/test_receive_motion_v60.luau",
     "tests/test_receive_power_ui_v60.luau",
+    "tests/test_receive_range_ui_v82.luau",
+    "tests/test_receive_range_v82.luau",
     "tests/test_receive_turn_v67.luau",
     "tests/test_receive_ui_v67.luau",
     "tests/test_receive_ui_v69.luau",
@@ -148,9 +151,19 @@
     "tests/test_ui_clicks_v57.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 145,
+  "compiled_count": 148,
   "loader_checks": 48,
   "feature_suites": [
+    {
+      "name": "test_receive_range_v82",
+      "checks": 98,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_range_ui_v82",
+      "checks": 60,
+      "mismatches": 0
+    },
     {
       "name": "test_pointer_drag_v81",
       "checks": 28,
@@ -332,10 +345,10 @@
       "mismatches": 0
     }
   ],
-  "feature_checks": 11556,
+  "feature_checks": 11714,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "2cdc2466b12421495521cfcd9cd4116a3f54f32a70a20bf4d727af540acde89e",
+  "bundle_sha256": "c490a12a0cdb91869e12cd368e4669b2b95335d0d9868a2d98e22620bfee335e",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

@@ -3,7 +3,7 @@ local initialize=require('../luau/features/autoreceive')
 local checks=0
 local function check(ok,message)checks+=1;assert(ok,message)end
 local function world()
- local f,c=fixture();f.model,f.part=f.ball(1);initialize(f.runtime)(c);f.fire('autoreceive',true)
+ local f,c=fixture();f.model,f.part=f.ball(1);initialize(f.runtime)(c);f.fire('autoreceivetrigger','Hitbox');f.fire('autoreceive',true)
  return f,c
 end
 local f,c=world();local v,cf=f.runtime.Vector3.new,f.runtime.CFrame.new

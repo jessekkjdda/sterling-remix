@@ -1,0 +1,79 @@
+{
+  "version": "V82_TESTE",
+  "passed": true,
+  "base_version": "V81_TESTE",
+  "default_trigger": "Range",
+  "controls": {
+    "autoreceivetrigger": [
+      "Range",
+      "Hitbox"
+    ],
+    "autoreceiverange": {
+      "default": 20,
+      "min": 3,
+      "max": 50,
+      "step": 1,
+      "unit": "studs,3D"
+    },
+    "autoreceiveleadtime": {
+      "default": 0.3,
+      "min": 0,
+      "max": 0.8,
+      "step": 0.01,
+      "unit": "seconds"
+    }
+  },
+  "near_fallback_studs": 7,
+  "near_fallback_respects_range": true,
+  "minimum_range_attempt_interval_seconds": 0.35,
+  "sliders_affect_next_attempt_without_reexecution": true,
+  "manual_slider_not_overridden_by_ping_or_fps": true,
+  "native_hit_validation_duration_and_payload_unchanged": true,
+  "charge_behavior": {
+    "Set": "configured slider",
+    "Bump": "minimum"
+  },
+  "new_suites": [
+    {
+      "name": "test_receive_range_v82",
+      "checks": 98,
+      "mismatches": 0
+    },
+    {
+      "name": "test_receive_range_ui_v82",
+      "checks": 60,
+      "mismatches": 0
+    }
+  ],
+  "new_checks": 158,
+  "package_checks": {
+    "compiled": 148,
+    "loader": 48,
+    "features": 11714
+  },
+  "platforms": [
+    "Windows",
+    "Android",
+    "IOS",
+    "WindowsTouch"
+  ],
+  "coverage": [
+    "Live slider adjustment changes opening time before physical contact",
+    "Range bypasses candidate hitbox/trajectory query, never grants a predicted hit",
+    "Own/enemy touch, team, playing, stun, busy, cooldown, ground and cancellation guards",
+    "Set/Bump native registration and hit charge remain consistent",
+    "Trigger mode switch cancels pending action; existing Hitbox tests select the old mode explicitly",
+    "15,30,60,144FPS with high,diagonal,lateral approaches",
+    "Near fallback,manual-zero behavior,invalid coordinates and helper hitbox exclusion",
+    "Mouse/touch precision,zero preservation,normal config save,exact fractional restore on all four platforms",
+    "Legacy action interval and no per-frame duplicate while pending"
+  ],
+  "bundle_sha256": "c490a12a0cdb91869e12cd368e4669b2b95335d0d9868a2d98e22620bfee335e",
+  "live_roblox_execution": false,
+  "limitations": [
+    "Engine,network,file and input APIs are simulated in local tests.",
+    "High anticipation can let native action expire before arrival; native duration is not extended.",
+    "The legacy trigger uses measured closing speed and 3D distance, not a guarantee of a future contact.",
+    "Within7studs the immediate fallback remains active even with zero prediction."
+  ]
+}

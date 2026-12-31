@@ -21,7 +21,7 @@
   "luau/features/animations.luau": "016c3523151dfed342aec231cd4c964b2a3d3a929126da9ffea33861def7cf3d",
   "luau/features/attributes.luau": "ce0fd3b15f0cc43276e20bd1800ae2cbd85881548c0c8e9f6ff66f698eb691ec",
   "luau/features/autocorner.luau": "33fdd50d8576521c9ccf0bda54b36756d179f18034e71fe2fbc6b2c19a638ca9",
-  "luau/features/autoreceive.luau": "1ec5bdba2b882037ff2599f54a7f12567d179cd750df33674f949bd46f8f257b",
+  "luau/features/autoreceive.luau": "0ed4d4719495ab29b22a77d953f85dd23dddd9f6214ea5dabe384d704a6a1eaa",
   "luau/features/autoshiftlock.luau": "14d366d91ca42de9a20b7594782aaf56a532979806160dbce05062498b39b19c",
   "luau/features/avatar.luau": "ccbea40a06b33950179f8f6f6f86402b541f65e7110357a0fd02e18c2e6fb776",
   "luau/features/ball.luau": "e8477e7956a59d3892e295923d7cd59983998684f189654a946a886cf1c1be51",
@@ -42,7 +42,7 @@
   "luau/features/spikesettings2.luau": "cf77b6882989aaa6728a96c7409886bb8f38771610cea3d18f8121bea0a75570",
   "luau/features/spikesettings2_ui.luau": "a6d04bfa870624951f5af75944e684d52bfb436652c954f5f1806a01ae1ae10b",
   "luau/features/spins_engine.luau": "1f7d639439a10c7037cda89a21f9f43604b8df785cf190d661f4475e25fbe356",
-  "luau/features/uisettings.luau": "30f0211fa2591a353cc123df3b8092180805e56b52df2a6a9cc213ba4c3ae9dd",
+  "luau/features/uisettings.luau": "15058d7b0124102e831e996da2d506ef97caea24f73316112945d92b72fe6556",
   "luau/features/visuallevel.luau": "cac223d41dec7e124fdf438c7ac195dcc4d08f308182ecb66d5d5d72f872972a",
   "luau/ui/sterling_settings.luau": "eacef9ea7e51e5ba6863a91f2d38dea108cda18ebb8503754b017be78380926e",
   "luau/ui/sterling_bindings.luau": "926ed0c9bde2c1057c091d11a1cc7c7b2ae004a207a440f12e4a017c4aadd0ab",
@@ -52,7 +52,7 @@
   "luau/features/tsh_bar_visual.luau": "e1baa721983230b118549d4d64340309557ace3d8da58363de34897b2820f2b0",
   "luau/ui/winds_original_menu.luau": "a5d196300d35b94378f15ce1c751c66ee49ac4ebd32a039a260321b6aac5a42f",
   "luau/ui/winds_original_vendor.luau": "ca746f2c2f2a3f85b1870c8ceeb72feb6ec759f66b356af22e35a7e42ecea6d4",
-  "luau/ui/winds_control_layout.luau": "5a057968366ca9b62ad9c90c732b8b1f25bcb237f32ce0ccdc3cfb02d4d198b9",
+  "luau/ui/winds_control_layout.luau": "eb14d719c88f504c3ac6ff094300d5c8bc2a38ac1545b7834cc8808331f2ea36",
   "luau/features/desync_rotation_guard.luau": "dce05f55326176397a3aa8b9529ee19a06abb2713d151a93b81a51420453e7a4",
   "luau/features/lag_switch.luau": "f74f0ce08d568cd41ff7e01111884ad2acf5a983945283d89cf05c08b1349cde",
   "luau/features/tsh_bar_lock_legit.luau": "129310988ffe84c137394cc0ab9808e68fef2e0983c7c0610ea8ba54b1065c43",
@@ -66,5 +66,6 @@
   "luau/core/performance.luau": "758c5fff9edde602d031dd571e344c32e0a031fd44e09c0977388e921d343368",
   "luau/features/receive_forecast.luau": "a2adc262b08fe659781164dc1da91f641a87bf2b9f8ed1334c4179ad1089ccc9",
   "luau/features/score_catalog.luau": "f32af99712da6d2b2f1b1dfcbc3f10d568cb17ec74a3c9b158573177a1a3f42e",
-  "luau/ui/pointer_drag.luau": "64e6cf84e6ad127d129890e966c6e91326312c59b9fb458c307f72034764e4f1"
+  "luau/ui/pointer_drag.luau": "64e6cf84e6ad127d129890e966c6e91326312c59b9fb458c307f72034764e4f1",
+  "luau/features/receive_range.luau": "43cfc8a1e22c7243f87ea1f89a5950692d16e3ba9dd1e28d50632fcc7f0c777c"
 }

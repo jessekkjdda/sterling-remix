@@ -2,7 +2,28 @@
 
 Hub em Luau com código organizado por módulo e um carregador fixo pelo GitHub.
 
-Esta pasta contém **V81_TESTE**, preparada sobre a V80 do loader normal.
+Esta pasta contém **V82_TESTE**, preparada sobre a V81 do loader normal.
+
+Em `Main > Auto Receive`, **Receive trigger = Range** restaura a preparação por
+proximidade e velocidade de aproximação. **Receive Range** ajusta a distância 3D
+entre 3 e 50 studs (padrão 20). **Anticipation** ajusta o tempo estimado de chegada
+entre 0 e 0,80 s, em passos de 0,01 s (padrão 0,30 s). Dentro de 7 studs, o modo
+Range pode abrir imediatamente, respeitando o limite de distância configurado.
+Zero desativa a previsão por tempo e conserva essa abertura por proximidade.
+
+Os sliders afetam as próximas tentativas e são salvos pela configuração normal.
+Não exigem reexecução. Range não usa a geometria da hitbox para decidir a abertura
+nem substitui a antecipação manual por ping/FPS. O contato e o envio da batida
+continuam na ação nativa, com suas regras e duração. Set conserva a força escolhida;
+Bump usa a mínima. Equipe, último rebatedor e estados de jogo continuam verificados.
+Uma ação Range pendente preserva o intervalo mínimo de 0,35 s entre tentativas.
+
+**Receive trigger = Hitbox** mantém a implementação da V81 para comparação.
+**Hitbox timing** (Adaptive/Classic) e **Predict turns (Hitbox)** se aplicam somente
+a essa opção. O seletor permite comparar sem executar outro script. Trocar o
+gatilho cancela a tentativa pendente; editar os sliders preserva a ação já aberta.
+Valores altos podem abrir cedo e deixar a janela nativa vencer antes da chegada.
+Veja validation/receive_range_v82.json; testes de engine/rede são simulados.
 
 Os arrastes de janela e sliders encerram ao fechar o menu, trocar de aba, perder
 o foco, cancelar/soltar o clique ou descarregar a hub. Uma nova interação substitui
@@ -97,7 +118,8 @@ os nomes sem diferenciar maiúsculas/minúsculas; as duas listas ficam em ordem
 alfabética e preservam as escolhas escondidas pela pesquisa.
 Veja validation/scoreeffect_v71.json para testes e limites da mudança.
 
-Execute o TXT completo para testar e use `Main > Auto Receive > Receive timing`:
+Para comparar a detecção por hitbox, escolha **Receive trigger = Hitbox** e use
+`Main > Auto Receive > Hitbox timing`:
 **Adaptive** prepara a recepção com antecedência baseada em ping, duração do frame
 e janela nativa. **Classic** conserva a antecedência curta para comparação.
 
@@ -120,7 +142,7 @@ FPS/ping da UI atualizam até duas vezes por segundo, o blur é omitido por padr
 em celulares e pausa quando oculto, e Landing Marker atualiza a 10 Hz no mobile.
 
 Em `UI Settings > Menu > Performance report > Save`, o relatório fica em
-`FalseHub/performance_V81.json`. Ele registra FPS/ping, orçamento de antecipação,
+`FalseHub/performance_V82.json`. Ele registra FPS/ping, orçamento de antecipação,
 consultas próprias, preparação e contatos locais; duração de callback não mede
 GPU ou todo o trabalho assíncrono nativo. Os testes são locais, com rede/engine
 simulados; o playtest em partida ainda é necessário. Veja validation/receive_heartbeat_v70.json.

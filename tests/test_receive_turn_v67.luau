@@ -48,7 +48,7 @@ for _,fps in {30,60,144,240} do
   local angle=math.atan(1/3)+rate*dt*.5
   f.model,f.part=f.ball(1,f.localRoot.Position+r.Vector3.new(distance*math.cos(angle),0,-distance*math.sin(angle)))
   f.part.Size=r.Vector3.new(radius*2,radius*2,radius*2)
-  initialize(r)(c);f.fire('autoreceiveturn',predict);f.fire('autoreceive',true)
+  initialize(r)(c);f.fire('autoreceivetrigger','Hitbox');f.fire('autoreceiveturn',predict);f.fire('autoreceive',true)
   for _,heading in {-2*rate*dt,-rate*dt,0} do
    f.localRoot.CFrame=r.CFrame.new(f.localRoot.Position)*r.CFrame.Angles(0,heading,0);f.frame(dt)
   end
