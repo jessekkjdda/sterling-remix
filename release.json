@@ -1,7 +1,7 @@
 {
-  "version": "V82_TESTE",
+  "version": "V83_TESTE",
   "channel": "test",
-  "previous_version": "V81_TESTE",
+  "previous_version": "V82_TESTE",
   "loader_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
   "entrypoint": "remix.lua",
   "modules": [
@@ -73,10 +73,15 @@
     "luau/features/receive_forecast.luau",
     "luau/features/score_catalog.luau",
     "luau/ui/pointer_drag.luau",
-    "luau/features/receive_range.luau"
+    "luau/features/receive_range.luau",
+    "luau/features/sharp_cut.luau",
+    "luau/features/sharp_flight.luau",
+    "luau/features/sharp_markers.luau",
+    "luau/features/corner_tsh_model.luau",
+    "luau/features/tsh_bar_minimum.luau"
   ],
-  "bundle_header": "-- sterling remix V82 TESTE | Configurable legacy range/anticipation trigger; retain native contacts and Hitbox comparison.",
-  "sha256": "c490a12a0cdb91869e12cd368e4669b2b95335d0d9868a2d98e22620bfee335e",
+  "bundle_header": "-- sterling remix V83 TESTE | Camera-selected front-zone TSH Sharp Cut and configurable threshold-to-full TSH Barlock Minimum.",
+  "sha256": "1df22ee12c030f8412c9953eb8d7f00c305e9bd87e57fe044bf87ea58c080def",
   "historical_luau_checks": 17304,
   "historical_validation": "validation/V56_original.json",
   "release_date": "2026-12-31",

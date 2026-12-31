@@ -2,6 +2,7 @@
 local createTshBarLock=require('./tsh_bar_lock')
 local createTshBarVisual=require('./tsh_bar_visual')
 local createTshBarLegit=require('./tsh_bar_lock_legit')
+local createTshMinimum=require('./tsh_bar_minimum')
 return function(runtime)
     return function(context)
         local ui,player,services=context.ui,context.LP,context.S
@@ -11,6 +12,7 @@ return function(runtime)
         local tshBarLock=createTshBarLock(runtime)(context)
         local tshBarVisual=createTshBarVisual(runtime)(context)
         local tshBarLegit=createTshBarLegit(runtime)(context)
+        local tshMinimum=createTshMinimum(runtime)(context)
         local target,targetUntil,removeHook,float=nil,0,nil,nil
         local physics;local ballList={};local busy=false
         local muteMaid=context.Maid.new();local connections,sounds,boxes={},{},{}
@@ -106,7 +108,12 @@ return function(runtime)
             local move=payload.Move
             if move~='Spike' and move~='ServeSpike' then return false end
             if move=='Spike' then
-                if state.redirect and type(context.autoCornerAim)~='function' then
+                local sharp=context.autoSharpAim
+                if type(sharp)=='function'then
+                    local ok,applied=pcall(sharp,payload)
+                    if ok and applied then return false end
+                end
+                if state.redirect and(type(context.autoCornerAim)~='function'or type(sharp)=='function')then
                     local camera=workspace.CurrentCamera
                     if camera then local look=camera.CFrame.LookVector;payload.LookVector=look;payload.Direction=look;if payload.MoveDirection then payload.MoveDirection=look end end
                 end
@@ -173,19 +180,35 @@ return function(runtime)
         group:AddToggle('sanju',{text='Sanju Tilt',tip='Sanju tilt effect',callback=function(value) state.sanju=value;updateHook() end})
         -- Keep the saved ID so V41 profiles continue to restore the renamed toggle.
         group:AddToggle('maxcharge',{text='TSH Bar Lock',tip='Original ground charging, reduced loss and gradual air charging; HUD animates with normal game rules and can differ from real charge',callback=function(value)
+            local own=ui.toggles.maxcharge;if own and own.Value~=value then return end
             if value then
+                tshMinimum.SetEnabled(false)
+                local minimum=ui.toggles.maxchargeminimum;if minimum and minimum.Value then minimum:SetValue(false)end
                 tshBarLegit.SetEnabled(false)
                 local other=ui.toggles.maxchargelegit;if other and other.Value then other:SetValue(false) end
             end
             state.maxcharge=value;tshBarLock.SetEnabled(value);tshBarVisual.SetEnabled(value)
         end})
         group:AddToggle('maxchargelegit',{text='TSH Bar Lock Legit',tip='Smooth native charge, small direction loss and gradual air gain above 75%; native serving. Separate mode.',callback=function(value)
+            local own=ui.toggles.maxchargelegit;if own and own.Value~=value then return end
             if value then
+                tshMinimum.SetEnabled(false)
+                local minimum=ui.toggles.maxchargeminimum;if minimum and minimum.Value then minimum:SetValue(false)end
                 tshBarVisual.SetEnabled(false)
                 tshBarLock.SetEnabled(false)
                 local other=ui.toggles.maxcharge;if other and other.Value then other:SetValue(false) end
             end
             tshBarLegit.SetEnabled(value)
         end})
+        group:AddToggle('maxchargeminimum',{text='TSH Barlock Minimum',tip='Charge normally to your threshold, then complete to 100% until the charge is consumed',default=false,callback=function(value)
+            local own=ui.toggles.maxchargeminimum;if own and own.Value~=value then return end
+            if value then
+                tshBarLock.SetEnabled(false);tshBarVisual.SetEnabled(false);tshBarLegit.SetEnabled(false)
+                for _,id in {'maxcharge','maxchargelegit'}do local other=ui.toggles[id];if other and other.Value then other:SetValue(false)end end
+            end
+            tshMinimum.SetEnabled(value)
+        end})
+        group:AddSlider('maxchargeminpercent',{text='Minimum charge (%)',tip='Original TSH charge required before completing the bar to 100%',default=95,min=0,max=100,step=1,
+            callback=function(value)tshMinimum.SetPercent(value)end})
     end
 end

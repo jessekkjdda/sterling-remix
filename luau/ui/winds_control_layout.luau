@@ -9,7 +9,7 @@ local names={
  scoreeffect='ScoreEffect Changer',randomeffect='Random Effect',supernovastick='Anti-Pull',blockslowmo='Block Slow Motion',
  playercard='PlayerCard Changer',randomcard='Random Card',autoapplyball='Auto Apply Ball',randomball='Random Ball',
  autoapplyjersey='Auto Apply Jersey',akarianimation='Akari Dash Animation',
- notif_master='Show Notifications',attributesenable='Attributes',copyavatarenable='Copy Avatar',
+ notif_master='Show Notifications',attributesenable='Attributes',copyavatarenable='Copy Avatar',maxchargeminimum='TSH Barlock Minimum',
 }
 local function children(parent,ids,editableWhenOff)
  for _,id in ipairs(ids) do layout.Parents[id]={id=parent,name=names[parent],editableWhenOff=editableWhenOff} end
@@ -17,7 +17,8 @@ end
 children('hitboxenable',{'hitboxsize','hitboxcolor'})
 children('autoreceive',{'autoreceivetrigger','autoreceiverange','autoreceiveleadtime','autoreceivepower','autoreceivemove','autoreceiveturn','autoreceivetiming'})
 children('dataautospin',{'dataautosearch','dataautotargets','dataautostatus','dataautotimeout','dataautotimeoutseconds'},true)
-children('autocorner',{'autocornerreach'})
+children('autocorner',{'autocornerreach','autocornersharpdepth','autocornersharpmargin','autocornersharpcone','autocornerpartial','autocornersharptargets','autocornerstatus'})
+children('maxchargeminimum',{'maxchargeminpercent'})
 children('autocounter',{'autocountermove','autocounternetrange','autocounterlateral','autocounterdelay','autocounterjump'})
 children('kisukidive',{'kisukicharge','kisukiaim'})
 children('airmove',{'airspeed'})

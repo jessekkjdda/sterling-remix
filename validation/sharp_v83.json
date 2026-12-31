@@ -1,0 +1,84 @@
+{
+  "version": "V83_TESTE",
+  "passed": true,
+  "package_checks": {
+    "compiled": 159,
+    "loader": 48,
+    "features": 13336
+  },
+  "new_suites": [
+    {
+      "name": "test_sharp_math_v83",
+      "checks": 573,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_send_v83",
+      "checks": 777,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_minimum_v83",
+      "checks": 136,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_ui_v83",
+      "checks": 80,
+      "mismatches": 0
+    }
+  ],
+  "new_checks": 1566,
+  "bundle_sha256": "1df22ee12c030f8412c9953eb8d7f00c305e9bd87e57fe044bf87ea58c080def",
+  "live_roblox_execution": false,
+  "feature": "Camera-selected TSH Sharp Cut",
+  "targets": "Two lateral landing points between net and first attack line; first third of opposing half court, limited by ball radius",
+  "settings": {
+    "depth": {
+      "default": 10,
+      "min": 3,
+      "max": 12
+    },
+    "line_margin": {
+      "default": 2,
+      "min": 1,
+      "max": 6
+    },
+    "aim_cone_degrees": {
+      "default": 25,
+      "min": 5,
+      "max": 35
+    },
+    "partial_assist_degrees": {
+      "default": 60,
+      "min": 0,
+      "max": 90
+    },
+    "show_targets": false
+  },
+  "camera_body_input_native_joints_unchanged": true,
+  "post_contact_packet_only": true,
+  "native_contacts_forwarded_in_matrix": 120,
+  "model": {
+    "training_records": 153,
+    "type": "Empirical aggregate coefficients from prior user measurements",
+    "not_private_server_formula": true,
+    "no_real_accuracy_rate_measured": true
+  },
+  "coverage": [
+    "Two teams, left/right camera targets, ambiguous/backward/vertical aim bypass",
+    "Independent numeric gravity-first integration at 15,30,60,144,240fps",
+    "Native contact remains unchanged for Motor6D and AnimationConstraint",
+    "One native Interact and preserved ID/key/charge/timestamps/return/errors",
+    "Redirect/Sanju in both hook orders; weak packet cache/idempotence",
+    "Prediction failure, frozen packet, stale snapshot, unsupported styles/modifiers/charge/curve preserve native shot",
+    "Guides are local and excluded from collisions/queries; cleanup owned",
+    "PC/Android/IOS/WindowsTouch normal configuration persistence"
+  ],
+  "limitations": [
+    "Engine,network,input and collision boundaries are mocked in offline tests.",
+    "TSH model was not measured specifically for independent camera partial and look/tilt changes; live test required.",
+    "Measured domain is normal charge>=95%, special charge near0 or>=95%, power1.3, gravity17, contact height14..24 and net path4..52.",
+    "Unsafe/unmodeled/infeasible shots are forwarded unchanged. No guaranteed sharp success percentage."
+  ]
+}

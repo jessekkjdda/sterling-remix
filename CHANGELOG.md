@@ -1,5 +1,13 @@
 # Atualizações
 
+## V83_TESTE — 2026-12-31 — Sharp Cut por câmera e TSH Barlock Minimum
+
+- Sharp cut como nova opção do Auto Corner, com dois destinos entre rede e primeira linha, profundidade/margem ajustáveis e guias locais opcionais. Seleção por alinhamento real da câmera; bypass para olhar para trás, alvos ambíguos ou ângulo fora do cone.
+- Partial contínuo limitado no pacote pós-contato, com o modelo empírico TSH. Sem girar câmera/boneco, escrever input/juntas/tilt nativo ou modificar a hitbox. Modelos inviáveis preservam o spike; Back corners e perfis antigos continuam disponíveis.
+- Precedência idempotente do Sharp em relação a Redirect/Sanju, com falha protegida e um único RPC nativo. Validação de curva, carga, gravidade, potência e domínio do modelo. Status informa correção ou bypass.
+- TSH Barlock Minimum separado: carregamento nativo até um percentual configurável (padrão 95%), depois completa para 100% até consumo. Saque/cooldown/respawn/troca/disable respeitados. Original e Legit preservados; modos exclusivos, com proteção contra callbacks de toggle já ultrapassados.
+- Auto Receive Range V82 e demais módulos mantidos. UI de PC/mobile salva as novas opções. Dados brutos de places e corpos nativos usados em validação ficam fora do repositório. Sem playtest real ou taxa de acerto do Sharp medida.
+
 ## V82_TESTE — 2026-12-31 — range e antecipação configuráveis no Auto Receive
 
 - Novo Receive trigger com Range como padrão e Hitbox como comparação da V81. Range abre por distância 3D/velocidade de aproximação, sem exigir previsão de interseção com a hitbox para iniciar a ação.

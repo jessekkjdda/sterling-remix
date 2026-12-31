@@ -1,0 +1,62 @@
+{
+  "version": "V83_TESTE",
+  "passed": true,
+  "package_checks": {
+    "compiled": 159,
+    "loader": 48,
+    "features": 13336
+  },
+  "new_suites": [
+    {
+      "name": "test_sharp_math_v83",
+      "checks": 573,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_send_v83",
+      "checks": 777,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_minimum_v83",
+      "checks": 136,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_ui_v83",
+      "checks": 80,
+      "mismatches": 0
+    }
+  ],
+  "new_checks": 1566,
+  "bundle_sha256": "1df22ee12c030f8412c9953eb8d7f00c305e9bd87e57fe044bf87ea58c080def",
+  "live_roblox_execution": false,
+  "feature": "TSH Barlock Minimum",
+  "threshold_percent": {
+    "default": 95,
+    "min": 0,
+    "max": 100
+  },
+  "behavior": "Native charging until threshold, then full-charge source snap/getter and native spring completion; latch until native consumption",
+  "mutually_exclusive_modes": [
+    "Original",
+    "Legit",
+    "Minimum"
+  ],
+  "original_algorithms_unchanged": true,
+  "uses_real_hud": true,
+  "private_original_spring_checks": 64,
+  "private_original_body_published": false,
+  "coverage": [
+    "Exact prethreshold curve matches baseline at30,60,144,240fps for0,50,80,95,100%",
+    "Native movement binding,target-cell function and UpdateSpring method remain installed",
+    "Native spring mathematical body tested unmodified, including settled-state behavior",
+    "Consumption,cooldown,serving,death,hidden bar,style switch and ownership cleanup",
+    "Rapid queued toggle callbacks cannot reactivate superseded modes",
+    "Slider mouse/touch and persisted threshold before enable across4platforms"
+  ],
+  "limitations": [
+    "Only original Spring numeric body was executed privately; renderer/network/executor still mocked.",
+    "A .01% comparison tolerance handles a spring settling just below1 at a100% threshold."
+  ]
+}

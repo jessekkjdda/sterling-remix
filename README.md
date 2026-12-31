@@ -2,7 +2,40 @@
 
 Hub em Luau com código organizado por módulo e um carregador fixo pelo GitHub.
 
-Esta pasta contém **V82_TESTE**, preparada sobre a V81 do loader normal.
+Esta pasta contém **V83_TESTE**, preparada sobre a V82 do loader normal.
+
+Em `Main > Auto Corner`, **Corner target = Sharp cut** oferece dois pontos laterais
+na faixa entre a rede e a primeira linha de ataque. `Sharp depth` começa em 10 studs;
+a profundidade sempre fica limitada ao primeiro terço da meia quadra, com espaço
+para o raio da bola. `Line margin` começa em 2 studs. `Show sharp targets` mostra
+os dois guias locais sem colisão, toque ou participação nas consultas de hitbox.
+
+A câmera escolhe o ponto mais alinhado horizontalmente. `Aim cone` limita a
+correção (padrão 25 graus); olhar para trás ou entre dois alvos sem preferência
+clara conserva a cortada. `Partial assist` limita o ajuste equivalente do partial
+no pacote da batida (padrão 60 graus). A câmera, o cursor, Shift Lock, orientação
+física, input, C0/Transform e valores nativos de tilt não são escritos por esse modo.
+
+A assistência é experimental para TSH e usa o modelo empírico de 153 contatos
+já medidos. Não é a fórmula privada do servidor e não é uma taxa de acerto real.
+Mantém carga normal cheia, carga especial próxima de zero ou >=95%, potência
+TSH padrão, gravidade base 17, contato/altura dentro do domínio medido. Falta de
+trajetória prevista segura, alvo fora do cone, modificadores, estilos não suportados
+e chutes curvos mantêm o pacote nativo. O status no card informa a aplicação ou
+motivo da preservação. O modo não fabrica contato, chave ou outra chamada Interact.
+`Back corners` mantém a opção anterior; perfis que já a selecionaram continuam nela.
+
+Em `Main > TSH Barlock Minimum`, **Minimum charge (%)** começa em 95 e permite
+0–100. A barra carrega normalmente até o percentual escolhido; ao alcançar o limite,
+a opção completa a leitura/célula para 100% e finaliza o percurso do spring nativo.
+Depois mantém a carga até consumo/cooldown. Saque, morte, barra oculta, respawn,
+troca de estilo e descarregamento suspendem ou restauram os caminhos originais.
+Os modos Original, Legit e Minimum são mutuamente exclusivos; seus algoritmos
+anteriores permanecem. Minimum mostra a barra real do jogo e não liga a apresentação
+independente usada pelo modo Original. O percentual é salvo pela configuração normal.
+
+Testes e limites em validation/sharp_v83.json e validation/tsh_minimum_v83.json.
+Ainda é necessário playtest real no executor; não há promessa de precisão total.
 
 Em `Main > Auto Receive`, **Receive trigger = Range** restaura a preparação por
 proximidade e velocidade de aproximação. **Receive Range** ajusta a distância 3D
@@ -142,7 +175,7 @@ FPS/ping da UI atualizam até duas vezes por segundo, o blur é omitido por padr
 em celulares e pausa quando oculto, e Landing Marker atualiza a 10 Hz no mobile.
 
 Em `UI Settings > Menu > Performance report > Save`, o relatório fica em
-`FalseHub/performance_V82.json`. Ele registra FPS/ping, orçamento de antecipação,
+`FalseHub/performance_V83.json`. Ele registra FPS/ping, orçamento de antecipação,
 consultas próprias, preparação e contatos locais; duração de callback não mede
 GPU ou todo o trabalho assíncrono nativo. Os testes são locais, com rede/engine
 simulados; o playtest em partida ainda é necessário. Veja validation/receive_heartbeat_v70.json.

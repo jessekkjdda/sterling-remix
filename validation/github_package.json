@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V82_TESTE",
+  "version": "V83_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -31,6 +31,7 @@
     "luau/features/characterlines.luau",
     "luau/features/configs.luau",
     "luau/features/corner_trajectory.luau",
+    "luau/features/corner_tsh_model.luau",
     "luau/features/data.luau",
     "luau/features/data_auto_spin.luau",
     "luau/features/desync_rotation_guard.luau",
@@ -49,6 +50,9 @@
     "luau/features/receive_turn.luau",
     "luau/features/score_catalog.luau",
     "luau/features/scoreeffect.luau",
+    "luau/features/sharp_cut.luau",
+    "luau/features/sharp_flight.luau",
+    "luau/features/sharp_markers.luau",
     "luau/features/shift_indicator.luau",
     "luau/features/spikesettings.luau",
     "luau/features/spikesettings2.luau",
@@ -57,6 +61,7 @@
     "luau/features/style_catalog.luau",
     "luau/features/tsh_bar_lock.luau",
     "luau/features/tsh_bar_lock_legit.luau",
+    "luau/features/tsh_bar_minimum.luau",
     "luau/features/tsh_bar_visual.luau",
     "luau/features/uisettings.luau",
     "luau/features/visuallevel.luau",
@@ -99,6 +104,8 @@
     "tests/support/receive_loop_fixture.luau",
     "tests/support/score_catalog_fixture.luau",
     "tests/support/score_fixture.luau",
+    "tests/support/sharp_fixture.luau",
+    "tests/support/sharp_wire_fixture.luau",
     "tests/support/spin_hub_fixture.luau",
     "tests/support/test_async_fixture.luau",
     "tests/support/test_black_fixture.luau",
@@ -137,6 +144,9 @@
     "tests/test_scoreeffect_ui_v71.luau",
     "tests/test_scoreeffect_ui_v80.luau",
     "tests/test_scoreeffect_v71.luau",
+    "tests/test_sharp_math_v83.luau",
+    "tests/test_sharp_send_v83.luau",
+    "tests/test_sharp_ui_v83.luau",
     "tests/test_shift_indicator_v66.luau",
     "tests/test_spin_lucky_v76.luau",
     "tests/test_spin_queue_v68.luau",
@@ -147,13 +157,34 @@
     "tests/test_spin_ui_v68.luau",
     "tests/test_style_catalog_v68.luau",
     "tests/test_tsh_loss_v59.luau",
+    "tests/test_tsh_minimum_v83.luau",
     "tests/test_tsh_visual_v64.luau",
     "tests/test_ui_clicks_v57.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 148,
+  "compiled_count": 159,
   "loader_checks": 48,
   "feature_suites": [
+    {
+      "name": "test_sharp_math_v83",
+      "checks": 573,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_send_v83",
+      "checks": 777,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_minimum_v83",
+      "checks": 136,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_ui_v83",
+      "checks": 80,
+      "mismatches": 0
+    },
     {
       "name": "test_receive_range_v82",
       "checks": 98,
@@ -336,7 +367,7 @@
     },
     {
       "name": "test_ui_clicks_v57",
-      "checks": 2108,
+      "checks": 2164,
       "mismatches": 0
     },
     {
@@ -345,10 +376,10 @@
       "mismatches": 0
     }
   ],
-  "feature_checks": 11714,
+  "feature_checks": 13336,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "c490a12a0cdb91869e12cd368e4669b2b95335d0d9868a2d98e22620bfee335e",
+  "bundle_sha256": "1df22ee12c030f8412c9953eb8d7f00c305e9bd87e57fe044bf87ea58c080def",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,
