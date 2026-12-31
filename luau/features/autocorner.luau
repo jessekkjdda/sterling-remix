@@ -1,4 +1,4 @@
--- V84: camera-selected Sharp Cut with managed tilt/partial and a separate native collision basis.
+-- V85: camera-selected Sharp Cut; model tilt/contact stay in the measured native body frame.
 local createTrajectory=require('./corner_trajectory')
 local createSharp=require('./sharp_cut')
 local createMarkers=require('./sharp_markers')
@@ -279,7 +279,7 @@ return function(runtime)
                     local result=entry.result
                     payload.LookVector=result.direction;payload.Direction=result.direction;payload.TiltDirection=result.tilt;applied=true
                     if not entry.applied then
-                        entry.applied=true;stats.aimed+=1;stats.lane=result.lane;stats.partialDelta=result.partialDelta;stats.tiltName=result.tiltName;stats.predictedError=result.error
+                        entry.applied=true;stats.aimed+=1;stats.lane=result.lane;stats.partialDelta=result.partialDelta;stats.tiltName=result.tiltName;stats.bodyTiltZ=result.tiltZ;stats.predictedError=result.error
                         stats.sentLane=result.lane;stats.lastShotClock=now
                         stats.last=string.format('Applied %s | %s | partial %.1f deg',result.lane,result.tiltName,result.partialDelta)
                     end

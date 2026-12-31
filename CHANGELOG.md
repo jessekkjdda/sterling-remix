@@ -1,5 +1,13 @@
 # Atualizações
 
+## V85_TESTE — 2026-12-31
+
+- Corrige a referência de tilt/contato do Sharp: as características medidas são relativas ao corpo, mesmo quando a direção da cortada é redirecionada pela câmera.
+- A escolha de tilt e partial passa a prever o próprio componente frente/trás nativo do vetor que será enviado e mostrado pela pose. A pose, a câmera e as demais opções mantêm seus mecanismos.
+- Regressão nova reproduz a inconsistência na V84 e passa na V85, com projeção corporal independente, rotação de quadra, dois times/lados e envio nativo único.
+- Verificação:162arquivos compilados,48checks do loader e14.171checks públicos. Os resultados de grade são sintéticos, não precisão em partida; não houve execução Roblox/executor.
+
+
 ## V84_TESTE — 2026-12-31
 
 - Sharp Cut escolhe tilt A/D/S+A/S+D/neutro e partial em conjunto, inclusive a partir do neutro; contato e vetores previstos usam a referência da mira enviada.

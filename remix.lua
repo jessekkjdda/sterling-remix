@@ -1,5 +1,5 @@
 local hub=(function()
--- sterling remix V84 TESTE | Managed TSH Sharp tilt/partial and live native-threshold Minimum without a charge latch.
+-- sterling remix V85 TESTE | Native body-frame TSH tilt/contact prediction with camera-selected Sharp Cut.
 local modules,cache,loading={},{},{}
 local function requireBundled(name)
  if cache[name]~=nil then return cache[name] end
@@ -1762,7 +1762,7 @@ end
 
 -- Module: features/autocorner
 modules["features/autocorner"]=function(__bundleRequire)
--- V84: camera-selected Sharp Cut with managed tilt/partial and a separate native collision basis.
+-- V85: camera-selected Sharp Cut; model tilt/contact stay in the measured native body frame.
 local createTrajectory=__bundleRequire("features/corner_trajectory")
 local createSharp=__bundleRequire("features/sharp_cut")
 local createMarkers=__bundleRequire("features/sharp_markers")
@@ -2043,7 +2043,7 @@ return function(runtime)
                     local result=entry.result
                     payload.LookVector=result.direction;payload.Direction=result.direction;payload.TiltDirection=result.tilt;applied=true
                     if not entry.applied then
-                        entry.applied=true;stats.aimed+=1;stats.lane=result.lane;stats.partialDelta=result.partialDelta;stats.tiltName=result.tiltName;stats.predictedError=result.error
+                        entry.applied=true;stats.aimed+=1;stats.lane=result.lane;stats.partialDelta=result.partialDelta;stats.tiltName=result.tiltName;stats.bodyTiltZ=result.tiltZ;stats.predictedError=result.error
                         stats.sentLane=result.lane;stats.lastShotClock=now
                         stats.last=string.format('Applied %s | %s | partial %.1f deg',result.lane,result.tiltName,result.partialDelta)
                     end
@@ -6020,12 +6020,10 @@ return function(runtime)
         if not gravity then return nil,'Modified ball gravity'end
         local heading=flat(selected.position-spec.origin);local body=flat(spec.bodyLook);local camera=flat(spec.cameraLook)
         if not heading or not body or not camera or math.abs(heading.Z)<.05 then return nil,'Sharp angle unavailable'end
-        local right,back=v(-heading.Z,0,heading.X),-heading
-        local bodyRight,bodyBack=v(-body.Z,0,body.X),-body
-        -- The contact, model tilt and encoded tilt must all use the outgoing look frame.
-        -- V83 kept the contact in the old body frame while rotating the shot/tilt frame.
-        local relative=bodyRight*spec.contact.X+bodyBack*spec.contact.Z
-        local contact=v(dot(relative,right),spec.contact.Y,dot(relative,back))
+        -- Measured tilt_z and contact are BODY-local, not relative to redirected aim.
+        -- Keep that feature definition when LookVector is changed independently.
+        local right,back=v(-body.Z,0,body.X),-body
+        local contact=spec.contact
         local move=v(spec.tilt.X,0,spec.tilt.Z);local nativeMagnitude=move.Magnitude
         if not finite(nativeMagnitude)or nativeMagnitude>1.01 or math.abs(spec.tilt.Y-1)>.01 then return nil,'Unsupported native tilt'end
         local nativeAngle=nativeMagnitude>.05 and math.atan2(dot(move,right),dot(move,back))or 0
@@ -6078,7 +6076,7 @@ return function(runtime)
                     if not best or score<best.score then
                         result.direction=heading;result.tilt=candidate.tilt;result.error=math.abs(error);result.score=score
                         result.lane=selected.lane;result.target=selected.position;result.partialDelta=math.deg(candidate.partial)
-                        result.tiltName=candidate.name;result.tiltZ=z;result.modelContact=contact
+                        result.tiltName=candidate.name;result.tiltZ=z;result.modelContact=contact;result.modelBodyLook=body
                         result.horizontal=horizontal;result.vertical=vertical;result.gravity=gravity;best=result
                     end
                 end
@@ -7924,14 +7922,14 @@ return function(runtime)
         menu:AddKeybind('MenuKeybind', {text = 'Menu bind', default = 'RightShift', menuKey = true})
         menu:AddButton({label = 'Unload', text = 'Unload', tip = 'Remove the hub and undo all changes', callback = function() context.unload() end})
         menu:AddButton({label='Performance report',text='Save',tip='Save current FPS, ping and Auto Receive counters for this test build',callback=function()
-            local report={version='V84_TESTE',environment=createPerformance(runtime).snapshot(),
+            local report={version='V85_TESTE',environment=createPerformance(runtime).snapshot(),
                 receive=type(context.receivePerformance)=='function' and context.receivePerformance() or nil,
                 live_server_acceptance_verified=false,time=runtime.os.time()}
             local ok,body=pcall(http.JSONEncode,http,report)
             if not ok then ui.notify('Could not encode performance report.',5);return end
             local config=context.config
             if not config or type(config.writeSetting)~='function' then ui.notify('File saving is unavailable in this executor.',5);return end
-            local path=config.folder..'/performance_V84.json';local saved,message=config.writeSetting(path,body)
+            local path=config.folder..'/performance_V85.json';local saved,message=config.writeSetting(path,body)
             ui.notify(saved and ('Report saved: '..path) or ('Could not save report: '..tostring(message)),6)
         end})
         local keybinds = ui.group('UI Settings', 'Keybinds', 'Left')

@@ -1,0 +1,71 @@
+{
+  "version": "V85_TESTE",
+  "passed": true,
+  "bundle_sha256": "b2c458644b706190e989158b278da921ac7daf1ab690d939d2c2e01329cc355c",
+  "problem": "Redirected-aim-local features were used with a model trained on native body-local tilt/contact; pose and prediction could describe different forward/back lean.",
+  "correction": "Keep contact and tilt_z in the actual native body frame; outgoing LookVector still points at the camera-selected target. Encoded TiltDirection projects to the exact body-local tilt_z used in prediction.",
+  "evidence": "Collector defines tilt_local through actor.pivot; native jump projects tilt on Root.CFrame axes. Regression fails V84 on body-feature mismatch and passes V85.",
+  "package_checks": {
+    "compiled": 162,
+    "loader": 48,
+    "features": 14171
+  },
+  "focused_suites": [
+    {
+      "name": "test_sharp_body_frame_v85",
+      "checks": 541,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_control_v84",
+      "checks": 193,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_math_v83",
+      "checks": 573,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_send_v83",
+      "checks": 777,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_ui_v83",
+      "checks": 92,
+      "mismatches": 0
+    }
+  ],
+  "focused_checks": 2176,
+  "synthetic_frame_audit": {
+    "cases_per_version": 432,
+    "v84_solved_cases": 156,
+    "v84_cases_with_body_feature_error_above_0_05": 156,
+    "v84_max_body_feature_difference": 1.635156523394627,
+    "v85_solved_cases": 164,
+    "v85_cases_with_body_feature_error_above_0_05": 0,
+    "v85_max_body_feature_difference": 1.6653345369377348e-16,
+    "not_observed_game_accuracy": true,
+    "not_ground_impact_measurements": true
+  },
+  "coverage": [
+    "Independent native body-axis projection of actual encoded TiltDirection",
+    "Measured native body-local contact preserved under redirected aim",
+    "Forward velocity/flight check from actual body-local features, not a virtual aim frame",
+    "Whole-court half-turn keeps local geometry and rotates world vectors",
+    "Both teams/lanes preserve a single native Interact and truthful body-tilt diagnostics",
+    "Existing contact/pose/UI/Minimum/Receive/Shift/Spin tests rerun"
+  ],
+  "model_coefficients_changed": false,
+  "body_pose_algorithm_changed": false,
+  "minimum_algorithm_changed": false,
+  "live_roblox_execution": false,
+  "real_success_rate_measured": false,
+  "user_playtest_pending": true,
+  "limitations": [
+    "Empirical velocity model remains limited to measured TSH charge/power/gravity/contact conditions.",
+    "Actual independent-aim server response and floor-impact accuracy still require live validation.",
+    "Moving sets and unmeasured contexts may still overshoot; this fixes a confirmed feature-reference error, not every possible trajectory error."
+  ]
+}

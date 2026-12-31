@@ -2,7 +2,7 @@
 
 Hub em Luau com código organizado por módulo e um carregador fixo pelo GitHub.
 
-Esta pasta contém **V84_TESTE**, preparada sobre a V83 do loader normal.
+Esta pasta contém **V85_TESTE**, preparada sobre a V84 do loader normal.
 
 Em `Main > Auto Corner`, **Corner target = Sharp cut** oferece dois pontos laterais
 entre a rede e a primeira linha de ataque. A câmera seleciona o ponto mais alinhado
@@ -13,7 +13,10 @@ com espaço para o raio da bola. `Line margin` começa em 2 studs.
 O Sharp agora escolhe o tilt automaticamente entre A, D, S+A, S+D e neutro, inclusive
 quando o usuário não faz um tilt. Calcula junto o partial equivalente, usando a
 orientação atual da câmera. `Partial assist` limita esse ajuste em graus (padrão60).
-A mira, o tilt e a geometria do contato usam a mesma referência de batida no modelo.
+O destino e a direção de saída usam a mira escolhida. O tilt e o contato usados
+pelo modelo mantêm a referência do CORPO nativo, como na coleta original. O componente
+frente/trás previsto é a projeção do próprio TiltDirection enviado sobre o eixo do
+corpo; mudar a mira não gira silenciosamente essas características do modelo.
 Os vetores são aplicados ao pacote de Spike que o contato nativo já gerou.
 
 A pose do boneco acompanha o tilt planejado por uma camada de apresentação no
@@ -50,7 +53,14 @@ morte, barra oculta, respawn, outro estilo e desligamento suspendem o mapeamento
 Original, Legit e Minimum continuam mutuamente exclusivos; os dois modos anteriores
 mantêm seus algoritmos. As opções usam a configuração normal da hub.
 
-Testes e limites em validation/sharp_v84.json e validation/tsh_minimum_v84.json.
+A V85 corrige uma inconsistência da V84: esta media tilt/contato em uma referência
+virtual girada com a mira, embora os dados do modelo fossem relativos ao corpo.
+O teste novo reproduz a falha na V84 e confere os vetores previstos e enviados com
+projeções independentes sobre os eixos nativos, nos dois times e lados da quadra.
+Isso verifica a consistência dos vetores, não uma taxa de acerto real no servidor.
+O modelo de velocidade continua estimado e ainda pode errar com condições não medidas.
+
+Testes e limites em validation/sharp_v85.json e validation/tsh_minimum_v84.json.
 A rede, o executor e o renderer foram simulados; playtest real ainda é necessário.
 
 Em `Main > Auto Receive`, **Receive trigger = Range** restaura a preparação por

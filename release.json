@@ -1,7 +1,7 @@
 {
-  "version": "V84_TESTE",
+  "version": "V85_TESTE",
   "channel": "test",
-  "previous_version": "V83_TESTE",
+  "previous_version": "V84_TESTE",
   "loader_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
   "entrypoint": "remix.lua",
   "modules": [
@@ -81,8 +81,8 @@
     "luau/features/tsh_bar_minimum.luau",
     "luau/features/sharp_pose.luau"
   ],
-  "bundle_header": "-- sterling remix V84 TESTE | Managed TSH Sharp tilt/partial and live native-threshold Minimum without a charge latch.",
-  "sha256": "8aaa6fe678c46d9d4b7edc0aac23b808b28ca4719b31f485488b8cf9e81b85e3",
+  "bundle_header": "-- sterling remix V85 TESTE | Native body-frame TSH tilt/contact prediction with camera-selected Sharp Cut.",
+  "sha256": "b2c458644b706190e989158b278da921ac7daf1ab690d939d2c2e01329cc355c",
   "historical_luau_checks": 17304,
   "historical_validation": "validation/V56_original.json",
   "release_date": "2026-12-31",

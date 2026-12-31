@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V84_TESTE",
+  "version": "V85_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -145,6 +145,7 @@
     "tests/test_scoreeffect_ui_v71.luau",
     "tests/test_scoreeffect_ui_v80.luau",
     "tests/test_scoreeffect_v71.luau",
+    "tests/test_sharp_body_frame_v85.luau",
     "tests/test_sharp_control_v84.luau",
     "tests/test_sharp_math_v83.luau",
     "tests/test_sharp_send_v83.luau",
@@ -164,12 +165,17 @@
     "tests/test_ui_clicks_v57.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 161,
+  "compiled_count": 162,
   "loader_checks": 48,
   "feature_suites": [
     {
+      "name": "test_sharp_body_frame_v85",
+      "checks": 541,
+      "mismatches": 0
+    },
+    {
       "name": "test_sharp_control_v84",
-      "checks": 211,
+      "checks": 193,
       "mismatches": 0
     },
     {
@@ -383,10 +389,10 @@
       "mismatches": 0
     }
   ],
-  "feature_checks": 13648,
+  "feature_checks": 14171,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "8aaa6fe678c46d9d4b7edc0aac23b808b28ca4719b31f485488b8cf9e81b85e3",
+  "bundle_sha256": "b2c458644b706190e989158b278da921ac7daf1ab690d939d2c2e01329cc355c",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

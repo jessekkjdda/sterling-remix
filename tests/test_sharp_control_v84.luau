@@ -46,7 +46,7 @@ for _,kind in {'Motor6D','AnimationConstraint'}do for _,team in {1,2}do for _,la
     check(f.rigJoint.Transform==base and not folder.Parent,'disable restores the pose and removes its guides')
     c.maid:Clean()
 end end end
--- Changing the real body axes must not change the same world contact/model query.
+-- Model features keep the native body reference even while outgoing aim is redirected.
 do
     local f,c=require('./support/receive_fixture')();local r=f.runtime;local v=r.Vector3.new
     local api=require('../luau/features/sharp_cut')(r);local model=require('../luau/features/corner_tsh_model')(r)
@@ -63,14 +63,13 @@ do
             local result,reason=api.solve(spec)
             if result then
                 solved+=1;local heading=result.direction;local rightShot=v(-heading.Z,0,heading.X)
-                local independent=v(offset:Dot(rightShot),offset.Y,offset:Dot(-heading))
-                check((result.modelContact-independent).Magnitude<1e-9,'model contact uses the actual outgoing shot frame')
-                check(math.abs(result.tilt:Dot(-heading)-result.tiltZ)<1e-9,'modeled tilt equals the tilt really encoded in the packet')
+                local independent=spec.contact
+                check((result.modelContact-independent).Magnitude<1e-9,'model contact keeps the measured native body reference')
+                check(math.abs(result.tilt:Dot(-body)-result.tiltZ)<1e-9,'modeled tilt equals the actual native body-relative tilt in the packet')
                 local h,vy=model.predict(spec.charge,result.tiltZ,independent,18,math.abs(2/heading.Z))
-                check(math.abs(h-result.horizontal)<1e-8 and math.abs(vy-result.vertical)<1e-8,'predicted velocity matches independent frame projections')
-                if prior then check(math.abs(result.horizontal-prior.horizontal)<1e-8 and math.abs(result.vertical-prior.vertical)<1e-8,'body-frame changes cannot alter identical world-contact predictions')end
+                check(math.abs(h-result.horizontal)<1e-8 and math.abs(vy-result.vertical)<1e-8,'predicted velocity uses the actual body tilt/contact features')
                 prior=result
-            else check(not prior and type(reason)=='string','unreachable contacts remain explicit and do not send fabricated solutions')end
+            else check(type(reason)=='string','unreachable contacts remain explicit and do not send fabricated solutions')end
         end
     end end
     check(solved>=8,'frame consistency matrix includes feasible controlled sharp solutions')

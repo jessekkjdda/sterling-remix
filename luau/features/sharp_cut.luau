@@ -67,12 +67,10 @@ return function(runtime)
         if not gravity then return nil,'Modified ball gravity'end
         local heading=flat(selected.position-spec.origin);local body=flat(spec.bodyLook);local camera=flat(spec.cameraLook)
         if not heading or not body or not camera or math.abs(heading.Z)<.05 then return nil,'Sharp angle unavailable'end
-        local right,back=v(-heading.Z,0,heading.X),-heading
-        local bodyRight,bodyBack=v(-body.Z,0,body.X),-body
-        -- The contact, model tilt and encoded tilt must all use the outgoing look frame.
-        -- V83 kept the contact in the old body frame while rotating the shot/tilt frame.
-        local relative=bodyRight*spec.contact.X+bodyBack*spec.contact.Z
-        local contact=v(dot(relative,right),spec.contact.Y,dot(relative,back))
+        -- Measured tilt_z and contact are BODY-local, not relative to redirected aim.
+        -- Keep that feature definition when LookVector is changed independently.
+        local right,back=v(-body.Z,0,body.X),-body
+        local contact=spec.contact
         local move=v(spec.tilt.X,0,spec.tilt.Z);local nativeMagnitude=move.Magnitude
         if not finite(nativeMagnitude)or nativeMagnitude>1.01 or math.abs(spec.tilt.Y-1)>.01 then return nil,'Unsupported native tilt'end
         local nativeAngle=nativeMagnitude>.05 and math.atan2(dot(move,right),dot(move,back))or 0
@@ -125,7 +123,7 @@ return function(runtime)
                     if not best or score<best.score then
                         result.direction=heading;result.tilt=candidate.tilt;result.error=math.abs(error);result.score=score
                         result.lane=selected.lane;result.target=selected.position;result.partialDelta=math.deg(candidate.partial)
-                        result.tiltName=candidate.name;result.tiltZ=z;result.modelContact=contact
+                        result.tiltName=candidate.name;result.tiltZ=z;result.modelContact=contact;result.modelBodyLook=body
                         result.horizontal=horizontal;result.vertical=vertical;result.gravity=gravity;best=result
                     end
                 end
