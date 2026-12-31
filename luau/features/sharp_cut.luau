@@ -1,4 +1,4 @@
--- Pure camera-target selection and bounded, post-contact partial assistance.
+-- Camera targets and a bounded search over body tilt plus equivalent camera partial.
 -- Camera/root/joints/input and native hitbox registration are never written here.
 local createFlight=require('./sharp_flight')
 local createModel=require('./corner_tsh_model')
@@ -50,6 +50,9 @@ return function(runtime)
         if second and score-second<.005 then return nil end
         return best
     end
+    local function wrapped(angle)return (angle+math.pi)%(2*math.pi)-math.pi end
+    local presets={{name='A',angle=-math.pi/2},{name='S+A',angle=-math.pi/4},
+        {name='S+D',angle=math.pi/4},{name='D',angle=math.pi/2}}
     function api.solve(spec)
         local targets=api.targets(spec)
         if not targets then return nil,'Court targets unavailable'end
@@ -62,23 +65,51 @@ return function(runtime)
         if not valid(spec.origin)or not valid(spec.contact)or not valid(spec.tilt)then return nil,'Contact unavailable'end
         local gravity=model.gravity(spec.gravity,spec.charge)
         if not gravity then return nil,'Modified ball gravity'end
-        local heading=flat(selected.position-spec.origin);local body=flat(spec.bodyLook)
-        if not heading or not body or math.abs(heading.Z)<.05 then return nil,'Sharp angle unavailable'end
-        local rightBody=v(-body.Z,0,body.X);local backBody=-body
-        local move=v(spec.tilt.X,0,spec.tilt.Z);local magnitude=move.Magnitude
-        if not finite(magnitude)or magnitude>1.01 or math.abs(spec.tilt.Y-1)>.01 then return nil,'Unsupported native tilt'end
-        local x0,z0=dot(move,rightBody),dot(move,backBody)
-        local angle=magnitude>.05 and math.atan2(x0,z0)or 0
-        local maxCorrection=math.rad(math.clamp(spec.partialAssist or 60,0,90))
+        local heading=flat(selected.position-spec.origin);local body=flat(spec.bodyLook);local camera=flat(spec.cameraLook)
+        if not heading or not body or not camera or math.abs(heading.Z)<.05 then return nil,'Sharp angle unavailable'end
         local right,back=v(-heading.Z,0,heading.X),-heading
+        local bodyRight,bodyBack=v(-body.Z,0,body.X),-body
+        -- The contact, model tilt and encoded tilt must all use the outgoing look frame.
+        -- V83 kept the contact in the old body frame while rotating the shot/tilt frame.
+        local relative=bodyRight*spec.contact.X+bodyBack*spec.contact.Z
+        local contact=v(dot(relative,right),spec.contact.Y,dot(relative,back))
+        local move=v(spec.tilt.X,0,spec.tilt.Z);local nativeMagnitude=move.Magnitude
+        if not finite(nativeMagnitude)or nativeMagnitude>1.01 or math.abs(spec.tilt.Y-1)>.01 then return nil,'Unsupported native tilt'end
+        local nativeAngle=nativeMagnitude>.05 and math.atan2(dot(move,right),dot(move,back))or 0
+        local cameraRight,cameraBack=v(-camera.Z,0,camera.X),-camera
+        local maxCorrection=math.rad(math.clamp(spec.partialAssist or 60,0,90))
+        local managed=spec.autoTilt~=false
         local distance=v(selected.position.X-spec.origin.X,0,selected.position.Z-spec.origin.Z).Magnitude
         local netDistance=math.abs((spec.netZ-spec.origin.Z)/heading.Z)
-        local best
-        local function evaluate(delta)
-            local a=angle-delta
-            local x,z=magnitude*math.sin(a),magnitude*math.cos(a)
-            if magnitude<=.05 then x,z=0,0 end
-            local horizontal,vertical=model.predict(spec.charge,z,spec.contact,spec.origin.Y-spec.floor,netDistance)
+        local best,evaluations
+        evaluations=0
+        local function control(z,magnitude)
+            if magnitude<=.05 then return {tilt=v(0,spec.tilt.Y,0),partial=0,name='Neutral'}end
+            local x=math.sqrt(math.max(0,magnitude*magnitude-z*z));local chosen
+            for _,side in {-1,1}do
+                local tilt=right*(side*x)+back*z
+                local angle=math.atan2(dot(tilt,right),dot(tilt,back))
+                if managed then
+                    local cameraAngle=math.atan2(dot(tilt,cameraRight),dot(tilt,cameraBack))
+                    for _,preset in ipairs(presets)do
+                        local partial=wrapped(cameraAngle-preset.angle)
+                        if math.abs(partial)<=maxCorrection+1e-7 then
+                            local cost=math.abs(partial)+.02*math.abs(wrapped(angle-nativeAngle))
+                            if not chosen or cost<chosen.cost then chosen={tilt=tilt+v(0,spec.tilt.Y,0),partial=partial,name=preset.name,cost=cost}end
+                        end
+                    end
+                else
+                    local partial=wrapped(angle-nativeAngle)
+                    if math.abs(partial)<=maxCorrection+1e-7 and(not chosen or math.abs(partial)<chosen.cost)then
+                        chosen={tilt=tilt+v(0,spec.tilt.Y,0),partial=partial,name='Manual',cost=math.abs(partial)}
+                    end
+                end
+            end
+            return chosen
+        end
+        local function evaluate(z,magnitude)
+            evaluations+=1
+            local horizontal,vertical=model.predict(spec.charge,z,contact,spec.origin.Y-spec.floor,netDistance)
             if not horizontal then return nil end
             local result=flight.flight(spec.origin,heading,horizontal,vertical,gravity,spec.step,selected.position.Y,spec.net)
             if not result then return nil end
@@ -88,34 +119,39 @@ return function(runtime)
                 and(p.Z-spec.netZ)*spec.sign>spec.radius+.5
                 and(p.Z-spec.netZ)*spec.sign<=selected.maxDepth
             if not result.blocked and inside and math.abs(error)<=.6 then
-                local score=math.abs(error)+math.abs(delta)*.02
-                if not best or score<best.score then
-                    result.direction=heading;result.tilt=right*x+back*z+v(0,spec.tilt.Y,0)
-                    result.error=math.abs(error);result.score=score;result.lane=selected.lane;result.target=selected.position
-                    result.partialDelta=math.deg(delta);result.nativePartial=math.deg(angle)
-                    result.horizontal=horizontal;result.vertical=vertical;result.gravity=gravity;best=result
+                local candidate=control(z,magnitude)
+                if candidate then
+                    local score=math.abs(error)+math.abs(candidate.partial)*.02
+                    if not best or score<best.score then
+                        result.direction=heading;result.tilt=candidate.tilt;result.error=math.abs(error);result.score=score
+                        result.lane=selected.lane;result.target=selected.position;result.partialDelta=math.deg(candidate.partial)
+                        result.tiltName=candidate.name;result.tiltZ=z;result.modelContact=contact
+                        result.horizontal=horizontal;result.vertical=vertical;result.gravity=gravity;best=result
+                    end
                 end
             end
             return error
         end
-        evaluate(0)
-        if magnitude>.05 and maxCorrection>.00001 then
-            local previousDelta,previousError=-maxCorrection,evaluate(-maxCorrection)
+        if managed or nativeMagnitude<=.05 then evaluate(0,0)end
+        local magnitude=managed and 1 or nativeMagnitude
+        if magnitude>.05 then
+            local previousZ,previousError=-magnitude,evaluate(-magnitude,magnitude)
             for i=1,24 do
-                local delta=-maxCorrection+2*maxCorrection*i/24
-                local error=evaluate(delta)
+                local z=-magnitude+2*magnitude*i/24
+                local error=evaluate(z,magnitude)
                 if error and previousError and error*previousError<0 then
-                    local lo,hi,loError=previousDelta,delta,previousError
+                    local lo,hi,loError=previousZ,z,previousError
                     for _=1,12 do
-                        local mid=(lo+hi)*.5;local current=evaluate(mid)
+                        local mid=(lo+hi)*.5;local current=evaluate(mid,magnitude)
                         if not current then break end
                         if current*loError>0 then lo=mid;loError=current else hi=mid end
                     end
                 end
-                previousDelta,previousError=delta,error
+                previousZ,previousError=z,error
             end
         end
-        if not best then return nil,'No safe sharp within partial limit'end
+        if not best then return nil,'No safe sharp: tilt/partial or contact limit'end
+        best.evaluations=evaluations
         return best
     end
     return api

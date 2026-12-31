@@ -1,130 +1,124 @@
--- Native charging up to a user threshold, then a full-charge latch until consumption.
--- Original/Legit modes are separate; only this requested mode snaps at the threshold.
+-- Threshold mapping over the live native output, without feeding a boost back into it.
+-- Native movement, target, spring speed, charge/loss and cooldown stay authoritative.
 return function(runtime)
     return function(context)
         local player,run=context.LP,context.S.RunService
         local enabled,dead=false,false
         local threshold=.95
-        local entry,heartbeat;local listeners={};local retryAt=0
-        local api={};local stats={enabled=false,latched=false,threshold=95,boosts=0}
+        local entry,heartbeat,gui,guiAdded;local tracked={};local retryAt,scanAt=0,0
+        local api={};local stats={enabled=false,active=false,threshold=95,boosts=0}
         context.tshMinimumStats=stats
         local function finite(n)return type(n)=='number'and n==n and math.abs(n)<math.huge end
-        local function target(current)
+        local function specialOf(current)
             if not current or type(current.Special)~='function'then return nil end
             local ok,special=pcall(current.Special)
             return ok and type(special)=='table'and special.Id=='TimeskipShoyo'and special or nil
         end
-        local function serving()
-            return player:GetAttribute('Context_IsServing')==true or player:GetAttribute('Context_IsHitting')==true
+        local function allowed(e)
+            if dead or not enabled or context.unloaded or not e or e.current.ChargeSpring~=e.wrapper
+                or e.current.Debounce or not specialOf(e.current)then return false end
+            local character=player.Character
+            local hum=character and character:FindFirstChildOfClass('Humanoid')
+            return character==e.character and e.current.Character==character and character.Parent and hum and hum.Parent and hum.Health>0
+                and player:GetAttribute('Context_IsServing')~=true and player:GetAttribute('Context_IsHitting')~=true
+                and(type(e.current.ChargeVisibility)~='function'or e.current.ChargeVisibility()~=false)
         end
-        local function nativeParameters(e)
-            if e.current.UpdateSpring~=e.update then return end
-            local special=target(e.current)
-            if e.current.Debounce and special then
-                local data=special.Metadata and special.Metadata.Spring or {}
-                e.update(e.current,{Speed=(data.Speed or 30)*.2,Damping=data.Damping or 1})
-            else e.update(e.current)end
-            e.boosted=false
+        local function qualifies(e,value)return finite(value)and value>=threshold and allowed(e)end
+        local function offset(e,mapped)
+            local read=e.current.ChargeSpring==e.wrapper and e.original or e.current.ChargeSpring
+            local value=type(read)=='function'and read()or 0
+            if not finite(value)then value=0 end
+            if mapped and qualifies(e,value)then value=1 end
+            local special=specialOf(e.current);local image=special and special.Metadata and special.Metadata.BarImage
+            value=math.clamp(value,0,1)
+            return runtime.Vector2.new(image and image.Reverse and .5-value or value-.5,0)
         end
-        local function release(e)
-            if not e then return end
-            e.allowed=false;e.latched=false;stats.latched=false
-            if e.current.ChargeSpring==e.wrapper then
-                if e.boosted then pcall(nativeParameters,e)end
-                e.current.ChargeSpring=e.original
-                if e.wroteTarget and target(e.current)and e.current.Character==e.character then
-                    pcall(function()
-                        if e.current.Charge()==1 then e.current.Charge(e.original())end
-                    end)
-                end
+        local function isGradient(gradient)
+            if not gradient:IsA('UIGradient')or gradient.Name~='UIGradient'then return false end
+            local fill=gradient.Parent;local bar=fill and fill.Parent
+            return fill and fill.Name=='Fill'and bar and bar.Name=='SpecialCharge'and bar.Parent
+                and bar.Parent.Name=='UltimateCharge'and gui and gradient:IsDescendantOf(gui)
+        end
+        local function paint(gradient)
+            local record=tracked[gradient];local e=entry
+            if not record or record.writing or not e or not isGradient(gradient)then return end
+            local nextOffset=offset(e,true);local current=gradient.Offset
+            if current and current.X==nextOffset.X and current.Y==nextOffset.Y then return end
+            record.writing=true;pcall(function()gradient.Offset=nextOffset end);record.writing=false
+        end
+        local function clearHud()
+            for gradient,record in pairs(tracked)do
+                tracked[gradient]=nil;record.connection:Disconnect()
+                if entry and gradient.Parent then pcall(function()gradient.Offset=offset(entry,false)end)end
             end
+            if guiAdded then guiAdded:Disconnect();guiAdded=nil end
+            gui=nil;scanAt=0
         end
-        local function uninstall()local old=entry;entry=nil;release(old)end
-        local function canLatch(e)
-            return not dead and enabled and not context.unloaded and e.allowed and e.latched
-                and not e.current.Debounce and e.current.Character==e.character and player.Character==e.character
-                and e.current.ChargeSpring==e.wrapper and target(e.current)~=nil
+        local function track(gradient)
+            if tracked[gradient]or not isGradient(gradient)then return end
+            local record={writing=false};tracked[gradient]=record
+            record.connection=gradient:GetPropertyChangedSignal('Offset'):Connect(function()paint(gradient)end)
+            paint(gradient)
+        end
+        local function hud()
+            local nextGui=player:FindFirstChildOfClass('PlayerGui')
+            if nextGui~=gui then
+                clearHud();gui=nextGui
+                if gui then guiAdded=gui.DescendantAdded:Connect(track)end
+            end
+            if gui and runtime.os.clock()>=scanAt then
+                scanAt=runtime.os.clock()+1
+                for gradient,record in pairs(tracked)do
+                    if not isGradient(gradient)then record.connection:Disconnect();tracked[gradient]=nil end
+                end
+                for _,child in ipairs(gui:GetDescendants())do track(child)end
+            end
+            for gradient in pairs(tracked)do paint(gradient)end
+        end
+        local function uninstall()
+            clearHud();local e=entry;entry=nil;stats.active=false
+            if e and e.current.ChargeSpring==e.wrapper then e.current.ChargeSpring=e.original end
         end
         local function install(current)
-            local e={current=current,original=current.ChargeSpring,update=current.UpdateSpring,character=current.Character,
-                allowed=false,latched=false,armed=true,boosted=false}
+            local e={current=current,original=current.ChargeSpring,character=current.Character}
             e.wrapper=function(...)
                 if select('#',...)>0 then return e.original(...)end
                 local value=e.original()
-                if canLatch(e)then return 1 end
-                return value
+                return qualifies(e,value)and 1 or value
             end
             current.ChargeSpring=e.wrapper;entry=e
         end
         local function step()
             if dead or not enabled or context.unloaded then return end
-            if entry and(entry.current.ChargeSpring~=entry.wrapper or entry.current.UpdateSpring~=entry.update
-                or entry.current.Character~=entry.character or not target(entry.current))then uninstall();retryAt=0 end
+            if entry and(entry.current.ChargeSpring~=entry.wrapper or entry.current.Character~=entry.character
+                or not specialOf(entry.current))then uninstall();retryAt=0 end
             if not entry then
                 if runtime.os.clock()<retryAt then return end
                 retryAt=runtime.os.clock()+.5
                 local current=context.knit.controller('SpecialController')
-                if not target(current)or type(current.ChargeSpring)~='function'or type(current.Charge)~='function'
-                    or type(current.UpdateSpring)~='function'then return end
+                if not specialOf(current)or type(current.ChargeSpring)~='function'then return end
                 install(current)
             end
-            local e=entry;local current=e.current
-            local character=player.Character;local hum=character and character:FindFirstChildOfClass('Humanoid')
-            local allowed=character and character.Parent and current.Character==character and hum and hum.Parent and hum.Health>0
-                and not serving()and(type(current.ChargeVisibility)~='function'or current.ChargeVisibility()~=false)
-            local observed=e.original()
-            if not finite(observed)then return end
-            if not allowed or current.Debounce then
-                e.allowed=false;e.latched=false;stats.latched=false
-                e.armed=threshold<=.0001 or observed<threshold-.005
-                if e.boosted then nativeParameters(e)end
-                return
-            end
-            e.allowed=true
-            if observed<threshold-.005 then e.armed=true end
-            if not e.latched and e.armed and observed>=threshold-.0001 then
-                e.latched=true;stats.latched=true;stats.boosts+=1
-                e.original(1)
-            end
-            if e.latched then
-                -- Bring the underlying spring to the same full value after the snap;
-                -- native movement bindings and the target source stay installed.
-                if observed<1-1e-10 then e.update(current,{Speed=1000,Damping=1});e.boosted=true
-                elseif e.boosted then nativeParameters(e)end
-                if current.Charge()<1 then e.wroteTarget=true;current.Charge(1)end
-            end
+            local observed=entry.original();local active=qualifies(entry,observed)
+            if active and not stats.active then stats.boosts+=1 end
+            stats.active=active;stats.native=observed;stats.effective=active and 1 or observed
+            hud()
         end
         local function monitor()
             local ok,message=pcall(step)
             if not ok then uninstall();retryAt=runtime.os.clock()+.5;stats.error=tostring(message)end
         end
-        local function phaseChanged()
-            if entry and serving()then
-                entry.allowed=false;entry.latched=false;entry.armed=false;stats.latched=false
-                if entry.boosted then pcall(nativeParameters,entry)end
-            end
-            monitor()
-        end
         function api.SetPercent(value)
             if not finite(value)then return end
             threshold=math.clamp(value,0,100)/100;stats.threshold=threshold*100
-            if entry and not entry.latched and not entry.current.Debounce then entry.armed=true end
             if enabled then monitor()end
         end
         function api.SetEnabled(value)
             value=value==true
             if dead or enabled==value then return end
             enabled=value;stats.enabled=value
-            if value then
-                retryAt=0
-                heartbeat=run.Heartbeat:Connect(monitor)
-                for _,name in {'Context_IsServing','Context_IsHitting'}do listeners[#listeners+1]=player:GetAttributeChangedSignal(name):Connect(phaseChanged)end
-                monitor()
-            else
-                if heartbeat then heartbeat:Disconnect();heartbeat=nil end
-                for _,connection in ipairs(listeners)do connection:Disconnect()end
-                table.clear(listeners);uninstall()
-            end
+            if value then retryAt=0;heartbeat=run.Heartbeat:Connect(monitor);monitor()
+            else if heartbeat then heartbeat:Disconnect();heartbeat=nil end;uninstall()end
         end
         function api.Destroy()if dead then return end;api.SetEnabled(false);dead=true end
         context.maid:Give(api.Destroy)

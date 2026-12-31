@@ -20,6 +20,17 @@ for _,platform in {'Windows','Android','IOS','WindowsTouch'}do
         check(ui.options[id].control.Card==corner,'sharp option stays in existing Auto Corner card: '..id)
     end
     check(ui.toggles.autocornersharptargets.control.Card==corner,'guide toggle stays in the same card')
+    local diagnostic,statusIndex,depthIndex
+    for index,control in ipairs(ui.window.LogicalControls)do
+        if control.Id=='autocornerstatus'then diagnostic=control;statusIndex=index end
+        if control.Id=='autocornersharpdepth'then depthIndex=index end
+    end
+    check(diagnostic and diagnostic.Card==corner and statusIndex<depthIndex,'diagnostic is plain visible text above sharp sliders')
+    diagnostic:Set('Ready Right | S+D | partial 20 deg')
+    check(diagnostic.Label.Text:find('Ready Right',1,true)~=nil and diagnostic.Height>=20,'actual UI renders the automatic tilt/partial status')
+    diagnostic:Set('No safe sharp: tilt/partial or contact limit')
+    check(diagnostic.Label.Text:find('No safe sharp',1,true)~=nil and diagnostic.Label.TextWrapped,'actual UI wraps a failure reason inside the same card')
+
     local minimum=ui.toggles.maxchargeminimum.control.Card;local percent=ui.options.maxchargeminpercent
     check(percent.control.Card==minimum and percent.Value==95,'minimum percentage belongs to the normal Minimum card')
     ui.window:SelectTab('Main');ui.toggles.maxchargeminimum:SetValue(true);for _=1,4 do f.drain()end

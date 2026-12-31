@@ -1,5 +1,5 @@
 local hub=(function()
--- sterling remix V83 TESTE | Camera-selected front-zone TSH Sharp Cut and configurable threshold-to-full TSH Barlock Minimum.
+-- sterling remix V84 TESTE | Managed TSH Sharp tilt/partial and live native-threshold Minimum without a charge latch.
 local modules,cache,loading={},{},{}
 local function requireBundled(name)
  if cache[name]~=nil then return cache[name] end
@@ -1762,10 +1762,11 @@ end
 
 -- Module: features/autocorner
 modules["features/autocorner"]=function(__bundleRequire)
--- V83: camera-selected front-zone Sharp Cut and the existing back-corner mode.
+-- V84: camera-selected Sharp Cut with managed tilt/partial and a separate native collision basis.
 local createTrajectory=__bundleRequire("features/corner_trajectory")
 local createSharp=__bundleRequire("features/sharp_cut")
 local createMarkers=__bundleRequire("features/sharp_markers")
+local createPose=__bundleRequire("features/sharp_pose")
 return function(runtime)
     local vector=runtime.Vector3.new
     local trajectory=createTrajectory(runtime)
@@ -1779,6 +1780,8 @@ return function(runtime)
         local enabled,removeHook,render=false,nil,nil
         local mode,depth,margin,cone,partialAssist,showTargets='Sharp cut',10,2,25,60,false
         local markers=createMarkers(runtime)(context)
+        local pose=createPose(runtime)(context)
+        local prepared,prepare,sharpPlan
         local cache=setmetatable({},{__mode='k'})
         local stats={enabled=false,mode=mode,attempts=0,aimed=0,skipped=0,errors=0,last='Sharp Cut ready'}
         context.autoCornerStats=stats
@@ -1872,7 +1875,7 @@ return function(runtime)
             local character=player.Character
             local root=character and (character.PrimaryPart or character:FindFirstChild('HumanoidRootPart'))
             local center,half,floor,map=geometry()
-            if not root or not center then snapshot=nil;markers.Hide();return end
+            if not root or not center then snapshot=nil;prepared=nil;stats.last='Court or character unavailable';markers.Hide();return end
             local serving=player:GetAttribute('Context_IsServing')==true or player:GetAttribute('Context_IsHitting')==true
             local controller=context.knit.controller('GameController')
             local cell=controller and (controller.IsServing or controller.States and controller.States.IsServing)
@@ -1898,13 +1901,15 @@ return function(runtime)
                 style=tostring(player:GetAttribute('Game_Style')or player:GetAttribute('Gameplay_Style')or ''),spikePower=player:GetAttribute('Multiplier_SpikePower'),serverTime=serverTime,
                 lastHit=storage:GetAttribute('LastHitTimestamp'),lastHitter=storage:GetAttribute('LastHitter'),lastType=storage:GetAttribute('LastHitType')}
             snapshot=data;calibrate(data)
+            if prepare then prepare()end
+            stats.poseReady=pose.Ready();stats.poseFrames=pose.applied;stats.poseErrors=pose.errors
             if mode=='Sharp cut'and showTargets then
                 local sign=data.index==1 and 1 or data.index==2 and -1 or root.Position.Z<data.netZ and 1 or -1
                 local targets=sharp.targets({center=center,half=half,floor=floor,radius=radius,netZ=data.netZ,net=data.net,sign=sign,depth=depth,margin=margin})
                 local camera=world.CurrentCamera;local selected=camera and sharp.select(camera.CFrame.Position,camera.CFrame.LookVector,targets,sign,cone)
-                pcall(markers.Show,targets,selected and selected.lane)
+                local sent=selected and stats.sentLane==selected.lane and stats.lastShotClock and runtime.os.clock()-stats.lastShotClock<1.5
+                pcall(markers.Show,targets,selected and selected.lane,sent)
             else markers.Hide()end
-            if status and stats.last~=lastStatus then lastStatus=stats.last;status:Set(stats.last)end
         end
         local function sample(delta)
             if mode=='Sharp cut'and finite(delta)and delta>0 then
@@ -1912,8 +1917,14 @@ return function(runtime)
                 if frameElapsed<1/30 then return end
                 frameElapsed=0
             end
-            local ok=pcall(collect,delta)
-            if not ok then snapshot=nil;pcall(markers.Hide)end
+            local ok,message=pcall(collect,delta)
+            if not ok then snapshot=nil;prepared=nil;stats.last='Sharp data unavailable';stats.lastError=tostring(message);pcall(markers.Hide)end
+            local message=stats.last
+            if mode=='Sharp cut'and stats.lastShotClock and stats.preview and stats.preview~=message then message..='\n'..stats.preview end
+            if status and message~=lastStatus then
+                local shown=pcall(status.Set,status,message)
+                if shown then lastStatus=message end
+            end
         end
         local function plan(payload)
             local data=snapshot
@@ -1965,15 +1976,18 @@ return function(runtime)
             pendingShot={clock=runtime.os.clock(),model=result.ball.model,key=result.key,lastHit=result.lastHit,
                 flat=vector(result.direction.X,0,result.direction.Z).Unit}
         end
-        local function sharpPlan(payload)
+        sharpPlan=function(payload,preview)
             local data=snapshot
             if not data or data.serving or not data.root.Parent or runtime.os.clock()-data.clock>.2 then return nil,'Court snapshot unavailable'end
-            if payload.BallId==nil or payload.Key==nil then return nil,'Waiting for a native Spike contact'end
+            if not preview and(payload.BallId==nil or payload.Key==nil)then return nil,'Waiting for a native Spike contact'end
             local camera=world.CurrentCamera
             if not camera then return nil,'Camera unavailable'end
-            local ball
+            local ball,distance=nil,math.huge
             for _,candidate in ipairs(data.balls)do
-                if candidate.part.Parent and tostring(candidate.id)==tostring(payload.BallId)then ball=candidate;break end
+                if candidate.part.Parent and(preview and payload.BallId==nil or tostring(candidate.id)==tostring(payload.BallId))then
+                    local d=(candidate.part.Position-data.root.Position).Magnitude
+                    if d<distance then ball=candidate;distance=d end
+                end
             end
             if not ball then return nil,'Contact ball unavailable'end
             local native=ball.native
@@ -1989,9 +2003,27 @@ return function(runtime)
             if payload.ClientCanRunSpecial==false and finite(payload.SpecialCharge)and payload.SpecialCharge>.03 then return nil,'TSH special not active'end
             return sharp.solve({origin=origin,contact=contact,center=data.center,half=data.half,floor=data.floor,radius=data.radius,
                 netZ=data.netZ,net=data.net,sign=sign,depth=depth,margin=margin,cone=cone,partialAssist=partialAssist,
-                cameraPosition=camera.CFrame.Position,cameraLook=camera.CFrame.LookVector,bodyLook=payload.LookVector,
+                cameraPosition=camera.CFrame.Position,cameraLook=camera.CFrame.LookVector,bodyLook=pivot.LookVector,
                 tilt=payload.TiltDirection,style=data.style,spikePower=data.spikePower,gravity=data.gravity,step=data.step,
                 normalCharge=payload.Charge,charge=payload.SpecialCharge})
+        end
+        prepare=function()
+            prepared=nil
+            if not enabled or mode~='Sharp cut'then return end
+            local preview=pose.Preview()
+            local result,reason
+            if preview then result,reason=sharpPlan(preview,true)end
+            if result then
+                result.root=snapshot.root;result.expires=runtime.os.clock()+.12;prepared=result
+            end
+            if result then stats.preview=string.format('Ready %s | %s | partial %.1f deg',result.lane,result.tiltName,result.partialDelta)
+            else stats.preview=reason or 'Jump and aim at a sharp target'end
+            if not stats.lastShotClock then stats.last=stats.preview end
+        end
+        local function startPose()
+            pose.Start(function()
+                if prepared and snapshot and prepared.root==snapshot.root and runtime.os.clock()<=prepared.expires then return prepared.tilt end
+            end)
         end
         local function intercept(payload)
             if not enabled or type(payload)~='table' or payload.Move~='Spike' then return false end
@@ -2005,19 +2037,21 @@ return function(runtime)
                     stats.attempts+=1
                     local result,reason=sharpPlan(payload)
                     entry={result=result or false,clock=now,key=payload.Key,ball=payload.BallId};cache[payload]=entry
-                    if result then
-                        stats.aimed+=1;stats.lane=result.lane;stats.partialDelta=result.partialDelta;stats.predictedError=result.error
-                        stats.last=string.format('Sharp %s | assist %.1f deg',result.lane,math.abs(result.partialDelta))
-                    else stats.skipped+=1;stats.last=reason or 'Native spike'end
+                    if not result then stats.skipped+=1;stats.sentLane=nil;stats.lastShotClock=now;stats.last=reason or 'Native spike'end
                 end
                 if entry.result and snapshot and snapshot.root.Parent and not snapshot.serving then
                     local result=entry.result
                     payload.LookVector=result.direction;payload.Direction=result.direction;payload.TiltDirection=result.tilt;applied=true
+                    if not entry.applied then
+                        entry.applied=true;stats.aimed+=1;stats.lane=result.lane;stats.partialDelta=result.partialDelta;stats.tiltName=result.tiltName;stats.predictedError=result.error
+                        stats.sentLane=result.lane;stats.lastShotClock=now
+                        stats.last=string.format('Applied %s | %s | partial %.1f deg',result.lane,result.tiltName,result.partialDelta)
+                    end
                 end
             end)
             if not ok then
                 pcall(function()payload.LookVector=originalLook;payload.Direction=originalDirection;payload.TiltDirection=originalTilt end)
-                stats.errors+=1;stats.last='Native spike: sharp calculation unavailable'
+                stats.errors+=1;stats.sentLane=nil;stats.lastShotClock=runtime.os.clock();stats.last='Native spike: sharp calculation unavailable'
             end
             return false,applied
         end
@@ -2026,7 +2060,7 @@ return function(runtime)
             value=value==true
             if value==enabled then return end
             if not value then
-                enabled=false;snapshot=nil;pendingShot=nil;stats.enabled=false;table.clear(cache);markers.Hide()
+                enabled=false;prepared=nil;pose.Stop();snapshot=nil;pendingShot=nil;stats.enabled=false;table.clear(cache);markers.Hide()
                 if render then render:Disconnect();render=nil end
                 if removeHook then removeHook();removeHook=nil end
                 if context.autoCornerAim==intercept then context.autoCornerAim=nil end
@@ -2040,22 +2074,24 @@ return function(runtime)
                 local toggle=ui.toggles.autocorner;if toggle then toggle:SetValue(false,true) end
                 return
             end
-            enabled=true;stats.enabled=true;sample();render=world and context.S.RunService.RenderStepped:Connect(sample)
+            enabled=true;stats.enabled=true;frameElapsed=0;if mode=='Sharp cut'then startPose()end;sample();render=world and context.S.RunService.RenderStepped:Connect(sample)
             context.autoCornerAim=intercept
             context.autoSharpAim=mode=='Sharp cut'and sharpFirst or nil
         end
         for _,name in {'Context_IsServing','Context_IsHitting'} do context.maid:Give(player:GetAttributeChangedSignal(name):Connect(function() if enabled then sample() end end)) end
         context.maid:Give(function() setEnabled(false) end)
         local group=context.spikeGroup or ui.group('Main','Auto Corner','Right')
-        group:AddToggle('autocorner',{text='Auto Corner',tip='Experimental TSH Sharp Cut or legacy back corners; camera stays under your control',callback=setEnabled})
+        group:AddToggle('autocorner',{text='Auto Corner',tip='TSH Sharp Cut controls body tilt and equivalent partial; camera remains under your control',callback=setEnabled})
         local targetOption
         targetOption=group:AddDropdown('autocornerreach',{text='Corner target',values={'Sharp cut','Back corners'},default='Sharp cut',callback=function(value)
             -- Migrate old All/Nearest profiles without changing their saved option ID.
             if value~='Back corners'and value~='Sharp cut'then value='Back corners';if targetOption then targetOption:SetValue(value,true)end end
-            mode=value;stats.mode=value;stats.last=value=='Sharp cut'and 'Sharp Cut ready'or 'Back corners active';table.clear(cache);pendingShot=nil;frameElapsed=0
+            mode=value;stats.mode=value;stats.last=value=='Sharp cut'and 'Sharp Cut ready'or 'Back corners active';table.clear(cache);pendingShot=nil;prepared=nil;frameElapsed=0
+            if enabled and mode=='Sharp cut'then pose.Stop();startPose()else pose.Stop()end
             context.autoSharpAim=enabled and mode=='Sharp cut'and sharpFirst or nil
             if enabled then sample()end
         end})
+        status=group:AddLabel('Sharp Cut ready',{id='autocornerstatus',compact=true})
         local function setting(name,value,lo,hi)
             if not finite(value)then return end
             value=math.clamp(value,lo,hi)
@@ -2065,9 +2101,8 @@ return function(runtime)
         group:AddSlider('autocornersharpdepth',{text='Sharp depth',tip='Studs beyond the net; targets always stay before the first attack line',default=10,min=3,max=12,step=.5,callback=function(value)setting('depth',value,3,12)end})
         group:AddSlider('autocornersharpmargin',{text='Line margin',tip='Inset from the sidelines; ball size is also respected',default=2,min=1,max=6,step=.5,callback=function(value)setting('margin',value,1,6)end})
         group:AddSlider('autocornersharpcone',{text='Aim cone',tip='Maximum horizontal camera correction toward a sharp target, in degrees',default=25,min=5,max=35,step=1,callback=function(value)setting('cone',value,5,35)end})
-        group:AddSlider('autocornerpartial',{text='Partial assist',tip='Maximum equivalent partial-angle correction on the shot; does not rotate your camera',default=60,min=0,max=90,step=1,callback=function(value)setting('partial',value,0,90)end})
+        group:AddSlider('autocornerpartial',{text='Partial assist',tip='Maximum partial adjustment around automatic A/D/S+A/S+D tilt; keeps your camera free',default=60,min=0,max=90,step=1,callback=function(value)setting('partial',value,0,90)end})
         group:AddToggle('autocornersharptargets',{text='Show sharp targets',tip='Two local, non-collidable guides',default=false,callback=function(value)showTargets=value==true;if enabled then sample()else markers.Hide()end end})
-        status=group:AddLabel('Sharp Cut ready',{id='autocornerstatus',compact=true})
         group:AddKeybind('autocornerbind',{text='Auto Corner bind',default='C',callback=function()
             local toggle=ui.toggles.autocorner;if toggle then toggle:SetValue(not toggle.Value) end
         end})
@@ -5916,7 +5951,7 @@ end
 
 -- Module: features/sharp_cut
 modules["features/sharp_cut"]=function(__bundleRequire)
--- Pure camera-target selection and bounded, post-contact partial assistance.
+-- Camera targets and a bounded search over body tilt plus equivalent camera partial.
 -- Camera/root/joints/input and native hitbox registration are never written here.
 local createFlight=__bundleRequire("features/sharp_flight")
 local createModel=__bundleRequire("features/corner_tsh_model")
@@ -5968,6 +6003,9 @@ return function(runtime)
         if second and score-second<.005 then return nil end
         return best
     end
+    local function wrapped(angle)return (angle+math.pi)%(2*math.pi)-math.pi end
+    local presets={{name='A',angle=-math.pi/2},{name='S+A',angle=-math.pi/4},
+        {name='S+D',angle=math.pi/4},{name='D',angle=math.pi/2}}
     function api.solve(spec)
         local targets=api.targets(spec)
         if not targets then return nil,'Court targets unavailable'end
@@ -5980,23 +6018,51 @@ return function(runtime)
         if not valid(spec.origin)or not valid(spec.contact)or not valid(spec.tilt)then return nil,'Contact unavailable'end
         local gravity=model.gravity(spec.gravity,spec.charge)
         if not gravity then return nil,'Modified ball gravity'end
-        local heading=flat(selected.position-spec.origin);local body=flat(spec.bodyLook)
-        if not heading or not body or math.abs(heading.Z)<.05 then return nil,'Sharp angle unavailable'end
-        local rightBody=v(-body.Z,0,body.X);local backBody=-body
-        local move=v(spec.tilt.X,0,spec.tilt.Z);local magnitude=move.Magnitude
-        if not finite(magnitude)or magnitude>1.01 or math.abs(spec.tilt.Y-1)>.01 then return nil,'Unsupported native tilt'end
-        local x0,z0=dot(move,rightBody),dot(move,backBody)
-        local angle=magnitude>.05 and math.atan2(x0,z0)or 0
-        local maxCorrection=math.rad(math.clamp(spec.partialAssist or 60,0,90))
+        local heading=flat(selected.position-spec.origin);local body=flat(spec.bodyLook);local camera=flat(spec.cameraLook)
+        if not heading or not body or not camera or math.abs(heading.Z)<.05 then return nil,'Sharp angle unavailable'end
         local right,back=v(-heading.Z,0,heading.X),-heading
+        local bodyRight,bodyBack=v(-body.Z,0,body.X),-body
+        -- The contact, model tilt and encoded tilt must all use the outgoing look frame.
+        -- V83 kept the contact in the old body frame while rotating the shot/tilt frame.
+        local relative=bodyRight*spec.contact.X+bodyBack*spec.contact.Z
+        local contact=v(dot(relative,right),spec.contact.Y,dot(relative,back))
+        local move=v(spec.tilt.X,0,spec.tilt.Z);local nativeMagnitude=move.Magnitude
+        if not finite(nativeMagnitude)or nativeMagnitude>1.01 or math.abs(spec.tilt.Y-1)>.01 then return nil,'Unsupported native tilt'end
+        local nativeAngle=nativeMagnitude>.05 and math.atan2(dot(move,right),dot(move,back))or 0
+        local cameraRight,cameraBack=v(-camera.Z,0,camera.X),-camera
+        local maxCorrection=math.rad(math.clamp(spec.partialAssist or 60,0,90))
+        local managed=spec.autoTilt~=false
         local distance=v(selected.position.X-spec.origin.X,0,selected.position.Z-spec.origin.Z).Magnitude
         local netDistance=math.abs((spec.netZ-spec.origin.Z)/heading.Z)
-        local best
-        local function evaluate(delta)
-            local a=angle-delta
-            local x,z=magnitude*math.sin(a),magnitude*math.cos(a)
-            if magnitude<=.05 then x,z=0,0 end
-            local horizontal,vertical=model.predict(spec.charge,z,spec.contact,spec.origin.Y-spec.floor,netDistance)
+        local best,evaluations
+        evaluations=0
+        local function control(z,magnitude)
+            if magnitude<=.05 then return {tilt=v(0,spec.tilt.Y,0),partial=0,name='Neutral'}end
+            local x=math.sqrt(math.max(0,magnitude*magnitude-z*z));local chosen
+            for _,side in {-1,1}do
+                local tilt=right*(side*x)+back*z
+                local angle=math.atan2(dot(tilt,right),dot(tilt,back))
+                if managed then
+                    local cameraAngle=math.atan2(dot(tilt,cameraRight),dot(tilt,cameraBack))
+                    for _,preset in ipairs(presets)do
+                        local partial=wrapped(cameraAngle-preset.angle)
+                        if math.abs(partial)<=maxCorrection+1e-7 then
+                            local cost=math.abs(partial)+.02*math.abs(wrapped(angle-nativeAngle))
+                            if not chosen or cost<chosen.cost then chosen={tilt=tilt+v(0,spec.tilt.Y,0),partial=partial,name=preset.name,cost=cost}end
+                        end
+                    end
+                else
+                    local partial=wrapped(angle-nativeAngle)
+                    if math.abs(partial)<=maxCorrection+1e-7 and(not chosen or math.abs(partial)<chosen.cost)then
+                        chosen={tilt=tilt+v(0,spec.tilt.Y,0),partial=partial,name='Manual',cost=math.abs(partial)}
+                    end
+                end
+            end
+            return chosen
+        end
+        local function evaluate(z,magnitude)
+            evaluations+=1
+            local horizontal,vertical=model.predict(spec.charge,z,contact,spec.origin.Y-spec.floor,netDistance)
             if not horizontal then return nil end
             local result=flight.flight(spec.origin,heading,horizontal,vertical,gravity,spec.step,selected.position.Y,spec.net)
             if not result then return nil end
@@ -6006,34 +6072,39 @@ return function(runtime)
                 and(p.Z-spec.netZ)*spec.sign>spec.radius+.5
                 and(p.Z-spec.netZ)*spec.sign<=selected.maxDepth
             if not result.blocked and inside and math.abs(error)<=.6 then
-                local score=math.abs(error)+math.abs(delta)*.02
-                if not best or score<best.score then
-                    result.direction=heading;result.tilt=right*x+back*z+v(0,spec.tilt.Y,0)
-                    result.error=math.abs(error);result.score=score;result.lane=selected.lane;result.target=selected.position
-                    result.partialDelta=math.deg(delta);result.nativePartial=math.deg(angle)
-                    result.horizontal=horizontal;result.vertical=vertical;result.gravity=gravity;best=result
+                local candidate=control(z,magnitude)
+                if candidate then
+                    local score=math.abs(error)+math.abs(candidate.partial)*.02
+                    if not best or score<best.score then
+                        result.direction=heading;result.tilt=candidate.tilt;result.error=math.abs(error);result.score=score
+                        result.lane=selected.lane;result.target=selected.position;result.partialDelta=math.deg(candidate.partial)
+                        result.tiltName=candidate.name;result.tiltZ=z;result.modelContact=contact
+                        result.horizontal=horizontal;result.vertical=vertical;result.gravity=gravity;best=result
+                    end
                 end
             end
             return error
         end
-        evaluate(0)
-        if magnitude>.05 and maxCorrection>.00001 then
-            local previousDelta,previousError=-maxCorrection,evaluate(-maxCorrection)
+        if managed or nativeMagnitude<=.05 then evaluate(0,0)end
+        local magnitude=managed and 1 or nativeMagnitude
+        if magnitude>.05 then
+            local previousZ,previousError=-magnitude,evaluate(-magnitude,magnitude)
             for i=1,24 do
-                local delta=-maxCorrection+2*maxCorrection*i/24
-                local error=evaluate(delta)
+                local z=-magnitude+2*magnitude*i/24
+                local error=evaluate(z,magnitude)
                 if error and previousError and error*previousError<0 then
-                    local lo,hi,loError=previousDelta,delta,previousError
+                    local lo,hi,loError=previousZ,z,previousError
                     for _=1,12 do
-                        local mid=(lo+hi)*.5;local current=evaluate(mid)
+                        local mid=(lo+hi)*.5;local current=evaluate(mid,magnitude)
                         if not current then break end
                         if current*loError>0 then lo=mid;loError=current else hi=mid end
                     end
                 end
-                previousDelta,previousError=delta,error
+                previousZ,previousError=z,error
             end
         end
-        if not best then return nil,'No safe sharp within partial limit'end
+        if not best then return nil,'No safe sharp: tilt/partial or contact limit'end
+        best.evaluations=evaluations
         return best
     end
     return api
@@ -6123,7 +6194,7 @@ return function(runtime)
             if folder then folder:Destroy();folder=nil end
             table.clear(entries)
         end
-        function api.Show(targets,selected)
+        function api.Show(targets,selected,sent)
             if not targets then api.Hide();return end
             if not folder or not folder.Parent then
                 api.Hide();folder=runtime.Instance.new('Folder');folder.Name=context.tag..'_SharpTargets';folder.Parent=context.S.Workspace
@@ -6143,11 +6214,147 @@ return function(runtime)
                 end
                 entry.part.Position=target.position
                 local chosen=target.lane==selected
-                local color=chosen and runtime.Color3.fromRGB(98,232,156)or runtime.Color3.fromRGB(119,177,255)
+                local color=chosen and(sent and runtime.Color3.fromRGB(98,232,156)or runtime.Color3.fromRGB(255,201,105))or runtime.Color3.fromRGB(119,177,255)
+                entry.text.Text='Sharp '..target.lane..(chosen and(sent and ' | assisted'or ' | selected')or '')
                 entry.part.Color=color;entry.part.Transparency=chosen and .1 or .35;entry.text.TextColor3=color
             end
         end
         context.maid:Give(api.Hide)
+        return api
+    end
+end
+
+end
+
+-- Module: features/sharp_pose
+modules["features/sharp_pose"]=function(__bundleRequire)
+-- Display the automatic Sharp tilt. Native C0, Values.TiltDirection and the
+-- jump/collision routines stay owned by the game until its contact is confirmed.
+return function(runtime)
+    local v,cf=runtime.Vector3.new,runtime.CFrame
+    local function valid(value)
+        return runtime.typeof(value)=='Vector3' and value.X==value.X and value.Y==value.Y and value.Z==value.Z
+            and math.abs(value.Y-1)<.001 and v(value.X,0,value.Z).Magnitude<=1.001
+    end
+    local function dot(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end
+    return function(context)
+        local api={applied=0,errors=0};local enabled,provider=false,nil
+        local handlers,orchestrator,special,tiltClass
+        local character,root,humanoid,joint,nativeTilt
+        local beforeAnimation,afterSimulation,last
+        local pitch,roll,resolveAt=0,0,0
+        local function module(item)
+            if not item then return nil end
+            local ok,value=pcall(runtime.require,item)
+            return ok and type(value)=='table' and value or nil
+        end
+        local function child(parent,name) return parent and parent:FindFirstChild(name) end
+        local function restore()
+            local entry=last;last=nil
+            if entry then pcall(function()
+                if entry.joint.Parent and entry.joint.Transform==entry.written then entry.joint.Transform=entry.base end
+            end) end
+        end
+        local function resolve()
+            local nextCharacter=context.LP.Character
+            if joint and joint.Parent and character==nextCharacter and root and root.Parent then return true end
+            restore();joint=nil;pitch,roll=0,0
+            if runtime.os.clock()<resolveAt then return false end
+            resolveAt=runtime.os.clock()+.25
+            local controllers=child(context.S.ReplicatedFirst,'Controllers')
+            local game=child(controllers,'GameController')
+            local move=child(child(game,'Actions'),'Move')
+            handlers=module(child(game,'Handlers'))
+            orchestrator=module(child(child(move,'DoMove'),'Orchestrator'))
+            special=context.knit.controller('SpecialController')
+            tiltClass=module(child(child(context.S.ReplicatedStorage,'Tools'),'TiltJoint'))
+            character=nextCharacter
+            root=character and (character.PrimaryPart or child(character,'HumanoidRootPart'))
+            humanoid=character and character:FindFirstChildOfClass('Humanoid')
+            local lower=child(character,'LowerTorso')
+            local candidate=child(lower,'Root')
+            if not handlers or type(handlers.Values)~='table' or not root or not humanoid or not candidate then return false end
+            if not candidate:IsA('Motor6D') and not candidate:IsA('AnimationConstraint') then return false end
+            nativeTilt=tiltClass and tiltClass.All and tiltClass.All[character]
+            if candidate:IsA('AnimationConstraint') and not nativeTilt then return false end
+            joint=candidate
+            return true
+        end
+        function api.Ready() return enabled and beforeAnimation~=nil and afterSimulation~=nil and joint~=nil and joint.Parent~=nil end
+        function api.Preview()
+            if not enabled or not handlers or not handlers.States or type(handlers.States.IsJumping)~='function' or not handlers.States.IsJumping() then return nil end
+            local move=handlers.Values.CurrentMove
+            if move and move~='Spike' then return nil end
+            if type(handlers.States.IsServing)=='function' and handlers.States.IsServing() then return nil end
+            if type(handlers.States.IsStunned)=='function' and handlers.States.IsStunned() then return nil end
+            local active=orchestrator and orchestrator._activeContext
+            if type(handlers.States.IsBusy)=='function' and handlers.States.IsBusy() and move~='Spike'
+                and not (active and active.Move=='Spike') then return nil end
+            local charge=active and active.Move=='Spike' and active.Charge
+            if charge==nil and type(handlers.States.Charge)=='function' then charge=handlers.States.Charge() end
+            if charge==nil then charge=1 end
+            if not special then special=context.knit.controller('SpecialController') end
+            if not special or type(special.ChargeSpring)~='function' then return nil end
+            return {Charge=charge,SpecialCharge=special.ChargeSpring(),TiltDirection=handlers.Values.TiltDirection}
+        end
+        local function paint(delta)
+            if not enabled or not resolve() or not provider or humanoid.Health<=0 then restore();return end
+            local state=api.Preview()
+            if not state then restore();pitch,roll=0,0;return end
+            local goal=provider({Client={Player=context.LP,Character=character,Root=root,Humanoid=humanoid}})
+            if not valid(goal) then restore();pitch,roll=0,0;return end
+            local unit=goal.Unit
+            local forward=dot(root.CFrame.LookVector,unit)
+            if forward>0 then forward*=2 end
+            local side=dot(root.CFrame.RightVector,unit)
+            local dt=type(delta)=='number' and delta==delta and math.clamp(delta,0,.1) or 1/60
+            local alpha=1-math.exp(-15*dt)
+            pitch+=(math.rad(-25*forward)-pitch)*alpha
+            roll+=(math.rad(-25*side)-roll)*alpha
+            local baseline=handlers.Values.JumpDefaultC0
+            if runtime.typeof(baseline)~='CFrame' then
+                baseline=nativeTilt and type(nativeTilt.GetRestC0)=='function' and nativeTilt:GetRestC0() or cf.identity
+            end
+            local natural=joint:IsA('Motor6D') and joint.C0 or nativeTilt:GetC0()
+            local wanted=baseline*cf.Angles(pitch,0,roll)
+            local source=joint.Transform
+            if last and last.joint==joint and source==last.written then source=last.base end
+            -- Motor C0 is outside Transform; AnimationConstraint's native adapter
+            -- folds its C0 into Transform. Compensate each without writing C0.
+            local correction=joint:IsA('Motor6D') and natural:Inverse()*wanted or wanted*natural:Inverse()
+            local written=correction*source
+            local entry={joint=joint,base=source,written=written}
+            last=entry
+            joint.Transform=written
+            api.applied+=1
+        end
+        function api.Step() if enabled then pcall(resolve) end end
+        function api.Start(callback)
+            enabled=true;provider=callback;resolveAt=0;api.Step()
+            -- Restore before the native animator/TiltJoint reads Transform again.
+            -- Painting after simulation never changes the native collision basis.
+            local ok=pcall(function()
+                local run=context.S.RunService
+                beforeAnimation=run.PreAnimation:Connect(restore)
+                afterSimulation=run.PostSimulation:Connect(function(delta)
+                    local painted=pcall(paint,delta)
+                    if not painted then api.errors+=1;restore() end
+                end)
+            end)
+            if not ok then
+                if beforeAnimation then beforeAnimation:Disconnect();beforeAnimation=nil end
+                if afterSimulation then afterSimulation:Disconnect();afterSimulation=nil end
+                api.errors+=1
+            end
+        end
+        function api.Stop()
+            enabled=false;provider=nil;restore();pitch,roll=0,0
+            if beforeAnimation then beforeAnimation:Disconnect();beforeAnimation=nil end
+            if afterSimulation then afterSimulation:Disconnect();afterSimulation=nil end
+            character,root,humanoid,joint,nativeTilt=nil,nil,nil,nil,nil
+            resolveAt=0
+        end
+        context.maid:Give(api.Stop)
         return api
     end
 end
@@ -6483,7 +6690,7 @@ return function(runtime)
             end
             tshBarLegit.SetEnabled(value)
         end})
-        group:AddToggle('maxchargeminimum',{text='TSH Barlock Minimum',tip='Charge normally to your threshold, then complete to 100% until the charge is consumed',default=false,callback=function(value)
+        group:AddToggle('maxchargeminimum',{text='TSH Barlock Minimum',tip='Native charge and loss; use 100% only while the original charge meets your threshold',default=false,callback=function(value)
             local own=ui.toggles.maxchargeminimum;if own and own.Value~=value then return end
             if value then
                 tshBarLock.SetEnabled(false);tshBarVisual.SetEnabled(false);tshBarLegit.SetEnabled(false)
@@ -6491,7 +6698,7 @@ return function(runtime)
             end
             tshMinimum.SetEnabled(value)
         end})
-        group:AddSlider('maxchargeminpercent',{text='Minimum charge (%)',tip='Original TSH charge required before completing the bar to 100%',default=95,min=0,max=100,step=1,
+        group:AddSlider('maxchargeminpercent',{text='Minimum charge (%)',tip='Native TSH percentage required for 100%; native behavior returns below it',default=95,min=0,max=100,step=1,
             callback=function(value)tshMinimum.SetPercent(value)end})
     end
 end
@@ -7289,133 +7496,127 @@ end
 
 -- Module: features/tsh_bar_minimum
 modules["features/tsh_bar_minimum"]=function(__bundleRequire)
--- Native charging up to a user threshold, then a full-charge latch until consumption.
--- Original/Legit modes are separate; only this requested mode snaps at the threshold.
+-- Threshold mapping over the live native output, without feeding a boost back into it.
+-- Native movement, target, spring speed, charge/loss and cooldown stay authoritative.
 return function(runtime)
     return function(context)
         local player,run=context.LP,context.S.RunService
         local enabled,dead=false,false
         local threshold=.95
-        local entry,heartbeat;local listeners={};local retryAt=0
-        local api={};local stats={enabled=false,latched=false,threshold=95,boosts=0}
+        local entry,heartbeat,gui,guiAdded;local tracked={};local retryAt,scanAt=0,0
+        local api={};local stats={enabled=false,active=false,threshold=95,boosts=0}
         context.tshMinimumStats=stats
         local function finite(n)return type(n)=='number'and n==n and math.abs(n)<math.huge end
-        local function target(current)
+        local function specialOf(current)
             if not current or type(current.Special)~='function'then return nil end
             local ok,special=pcall(current.Special)
             return ok and type(special)=='table'and special.Id=='TimeskipShoyo'and special or nil
         end
-        local function serving()
-            return player:GetAttribute('Context_IsServing')==true or player:GetAttribute('Context_IsHitting')==true
+        local function allowed(e)
+            if dead or not enabled or context.unloaded or not e or e.current.ChargeSpring~=e.wrapper
+                or e.current.Debounce or not specialOf(e.current)then return false end
+            local character=player.Character
+            local hum=character and character:FindFirstChildOfClass('Humanoid')
+            return character==e.character and e.current.Character==character and character.Parent and hum and hum.Parent and hum.Health>0
+                and player:GetAttribute('Context_IsServing')~=true and player:GetAttribute('Context_IsHitting')~=true
+                and(type(e.current.ChargeVisibility)~='function'or e.current.ChargeVisibility()~=false)
         end
-        local function nativeParameters(e)
-            if e.current.UpdateSpring~=e.update then return end
-            local special=target(e.current)
-            if e.current.Debounce and special then
-                local data=special.Metadata and special.Metadata.Spring or {}
-                e.update(e.current,{Speed=(data.Speed or 30)*.2,Damping=data.Damping or 1})
-            else e.update(e.current)end
-            e.boosted=false
+        local function qualifies(e,value)return finite(value)and value>=threshold and allowed(e)end
+        local function offset(e,mapped)
+            local read=e.current.ChargeSpring==e.wrapper and e.original or e.current.ChargeSpring
+            local value=type(read)=='function'and read()or 0
+            if not finite(value)then value=0 end
+            if mapped and qualifies(e,value)then value=1 end
+            local special=specialOf(e.current);local image=special and special.Metadata and special.Metadata.BarImage
+            value=math.clamp(value,0,1)
+            return runtime.Vector2.new(image and image.Reverse and .5-value or value-.5,0)
         end
-        local function release(e)
-            if not e then return end
-            e.allowed=false;e.latched=false;stats.latched=false
-            if e.current.ChargeSpring==e.wrapper then
-                if e.boosted then pcall(nativeParameters,e)end
-                e.current.ChargeSpring=e.original
-                if e.wroteTarget and target(e.current)and e.current.Character==e.character then
-                    pcall(function()
-                        if e.current.Charge()==1 then e.current.Charge(e.original())end
-                    end)
-                end
+        local function isGradient(gradient)
+            if not gradient:IsA('UIGradient')or gradient.Name~='UIGradient'then return false end
+            local fill=gradient.Parent;local bar=fill and fill.Parent
+            return fill and fill.Name=='Fill'and bar and bar.Name=='SpecialCharge'and bar.Parent
+                and bar.Parent.Name=='UltimateCharge'and gui and gradient:IsDescendantOf(gui)
+        end
+        local function paint(gradient)
+            local record=tracked[gradient];local e=entry
+            if not record or record.writing or not e or not isGradient(gradient)then return end
+            local nextOffset=offset(e,true);local current=gradient.Offset
+            if current and current.X==nextOffset.X and current.Y==nextOffset.Y then return end
+            record.writing=true;pcall(function()gradient.Offset=nextOffset end);record.writing=false
+        end
+        local function clearHud()
+            for gradient,record in pairs(tracked)do
+                tracked[gradient]=nil;record.connection:Disconnect()
+                if entry and gradient.Parent then pcall(function()gradient.Offset=offset(entry,false)end)end
             end
+            if guiAdded then guiAdded:Disconnect();guiAdded=nil end
+            gui=nil;scanAt=0
         end
-        local function uninstall()local old=entry;entry=nil;release(old)end
-        local function canLatch(e)
-            return not dead and enabled and not context.unloaded and e.allowed and e.latched
-                and not e.current.Debounce and e.current.Character==e.character and player.Character==e.character
-                and e.current.ChargeSpring==e.wrapper and target(e.current)~=nil
+        local function track(gradient)
+            if tracked[gradient]or not isGradient(gradient)then return end
+            local record={writing=false};tracked[gradient]=record
+            record.connection=gradient:GetPropertyChangedSignal('Offset'):Connect(function()paint(gradient)end)
+            paint(gradient)
+        end
+        local function hud()
+            local nextGui=player:FindFirstChildOfClass('PlayerGui')
+            if nextGui~=gui then
+                clearHud();gui=nextGui
+                if gui then guiAdded=gui.DescendantAdded:Connect(track)end
+            end
+            if gui and runtime.os.clock()>=scanAt then
+                scanAt=runtime.os.clock()+1
+                for gradient,record in pairs(tracked)do
+                    if not isGradient(gradient)then record.connection:Disconnect();tracked[gradient]=nil end
+                end
+                for _,child in ipairs(gui:GetDescendants())do track(child)end
+            end
+            for gradient in pairs(tracked)do paint(gradient)end
+        end
+        local function uninstall()
+            clearHud();local e=entry;entry=nil;stats.active=false
+            if e and e.current.ChargeSpring==e.wrapper then e.current.ChargeSpring=e.original end
         end
         local function install(current)
-            local e={current=current,original=current.ChargeSpring,update=current.UpdateSpring,character=current.Character,
-                allowed=false,latched=false,armed=true,boosted=false}
+            local e={current=current,original=current.ChargeSpring,character=current.Character}
             e.wrapper=function(...)
                 if select('#',...)>0 then return e.original(...)end
                 local value=e.original()
-                if canLatch(e)then return 1 end
-                return value
+                return qualifies(e,value)and 1 or value
             end
             current.ChargeSpring=e.wrapper;entry=e
         end
         local function step()
             if dead or not enabled or context.unloaded then return end
-            if entry and(entry.current.ChargeSpring~=entry.wrapper or entry.current.UpdateSpring~=entry.update
-                or entry.current.Character~=entry.character or not target(entry.current))then uninstall();retryAt=0 end
+            if entry and(entry.current.ChargeSpring~=entry.wrapper or entry.current.Character~=entry.character
+                or not specialOf(entry.current))then uninstall();retryAt=0 end
             if not entry then
                 if runtime.os.clock()<retryAt then return end
                 retryAt=runtime.os.clock()+.5
                 local current=context.knit.controller('SpecialController')
-                if not target(current)or type(current.ChargeSpring)~='function'or type(current.Charge)~='function'
-                    or type(current.UpdateSpring)~='function'then return end
+                if not specialOf(current)or type(current.ChargeSpring)~='function'then return end
                 install(current)
             end
-            local e=entry;local current=e.current
-            local character=player.Character;local hum=character and character:FindFirstChildOfClass('Humanoid')
-            local allowed=character and character.Parent and current.Character==character and hum and hum.Parent and hum.Health>0
-                and not serving()and(type(current.ChargeVisibility)~='function'or current.ChargeVisibility()~=false)
-            local observed=e.original()
-            if not finite(observed)then return end
-            if not allowed or current.Debounce then
-                e.allowed=false;e.latched=false;stats.latched=false
-                e.armed=threshold<=.0001 or observed<threshold-.005
-                if e.boosted then nativeParameters(e)end
-                return
-            end
-            e.allowed=true
-            if observed<threshold-.005 then e.armed=true end
-            if not e.latched and e.armed and observed>=threshold-.0001 then
-                e.latched=true;stats.latched=true;stats.boosts+=1
-                e.original(1)
-            end
-            if e.latched then
-                -- Bring the underlying spring to the same full value after the snap;
-                -- native movement bindings and the target source stay installed.
-                if observed<1-1e-10 then e.update(current,{Speed=1000,Damping=1});e.boosted=true
-                elseif e.boosted then nativeParameters(e)end
-                if current.Charge()<1 then e.wroteTarget=true;current.Charge(1)end
-            end
+            local observed=entry.original();local active=qualifies(entry,observed)
+            if active and not stats.active then stats.boosts+=1 end
+            stats.active=active;stats.native=observed;stats.effective=active and 1 or observed
+            hud()
         end
         local function monitor()
             local ok,message=pcall(step)
             if not ok then uninstall();retryAt=runtime.os.clock()+.5;stats.error=tostring(message)end
         end
-        local function phaseChanged()
-            if entry and serving()then
-                entry.allowed=false;entry.latched=false;entry.armed=false;stats.latched=false
-                if entry.boosted then pcall(nativeParameters,entry)end
-            end
-            monitor()
-        end
         function api.SetPercent(value)
             if not finite(value)then return end
             threshold=math.clamp(value,0,100)/100;stats.threshold=threshold*100
-            if entry and not entry.latched and not entry.current.Debounce then entry.armed=true end
             if enabled then monitor()end
         end
         function api.SetEnabled(value)
             value=value==true
             if dead or enabled==value then return end
             enabled=value;stats.enabled=value
-            if value then
-                retryAt=0
-                heartbeat=run.Heartbeat:Connect(monitor)
-                for _,name in {'Context_IsServing','Context_IsHitting'}do listeners[#listeners+1]=player:GetAttributeChangedSignal(name):Connect(phaseChanged)end
-                monitor()
-            else
-                if heartbeat then heartbeat:Disconnect();heartbeat=nil end
-                for _,connection in ipairs(listeners)do connection:Disconnect()end
-                table.clear(listeners);uninstall()
-            end
+            if value then retryAt=0;heartbeat=run.Heartbeat:Connect(monitor);monitor()
+            else if heartbeat then heartbeat:Disconnect();heartbeat=nil end;uninstall()end
         end
         function api.Destroy()if dead then return end;api.SetEnabled(false);dead=true end
         context.maid:Give(api.Destroy)
@@ -7723,14 +7924,14 @@ return function(runtime)
         menu:AddKeybind('MenuKeybind', {text = 'Menu bind', default = 'RightShift', menuKey = true})
         menu:AddButton({label = 'Unload', text = 'Unload', tip = 'Remove the hub and undo all changes', callback = function() context.unload() end})
         menu:AddButton({label='Performance report',text='Save',tip='Save current FPS, ping and Auto Receive counters for this test build',callback=function()
-            local report={version='V83_TESTE',environment=createPerformance(runtime).snapshot(),
+            local report={version='V84_TESTE',environment=createPerformance(runtime).snapshot(),
                 receive=type(context.receivePerformance)=='function' and context.receivePerformance() or nil,
                 live_server_acceptance_verified=false,time=runtime.os.time()}
             local ok,body=pcall(http.JSONEncode,http,report)
             if not ok then ui.notify('Could not encode performance report.',5);return end
             local config=context.config
             if not config or type(config.writeSetting)~='function' then ui.notify('File saving is unavailable in this executor.',5);return end
-            local path=config.folder..'/performance_V83.json';local saved,message=config.writeSetting(path,body)
+            local path=config.folder..'/performance_V84.json';local saved,message=config.writeSetting(path,body)
             ui.notify(saved and ('Report saved: '..path) or ('Could not save report: '..tostring(message)),6)
         end})
         local keybinds = ui.group('UI Settings', 'Keybinds', 'Left')

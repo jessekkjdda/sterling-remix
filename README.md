@@ -2,40 +2,56 @@
 
 Hub em Luau com código organizado por módulo e um carregador fixo pelo GitHub.
 
-Esta pasta contém **V83_TESTE**, preparada sobre a V82 do loader normal.
+Esta pasta contém **V84_TESTE**, preparada sobre a V83 do loader normal.
 
 Em `Main > Auto Corner`, **Corner target = Sharp cut** oferece dois pontos laterais
-na faixa entre a rede e a primeira linha de ataque. `Sharp depth` começa em 10 studs;
-a profundidade sempre fica limitada ao primeiro terço da meia quadra, com espaço
-para o raio da bola. `Line margin` começa em 2 studs. `Show sharp targets` mostra
-os dois guias locais sem colisão, toque ou participação nas consultas de hitbox.
+entre a rede e a primeira linha de ataque. A câmera seleciona o ponto mais alinhado
+horizontalmente; olhar para trás ou entre dois pontos sem preferência clara conserva
+a cortada. `Sharp depth` começa em 10 studs e sempre fica antes da primeira linha,
+com espaço para o raio da bola. `Line margin` começa em 2 studs.
 
-A câmera escolhe o ponto mais alinhado horizontalmente. `Aim cone` limita a
-correção (padrão 25 graus); olhar para trás ou entre dois alvos sem preferência
-clara conserva a cortada. `Partial assist` limita o ajuste equivalente do partial
-no pacote da batida (padrão 60 graus). A câmera, o cursor, Shift Lock, orientação
-física, input, C0/Transform e valores nativos de tilt não são escritos por esse modo.
+O Sharp agora escolhe o tilt automaticamente entre A, D, S+A, S+D e neutro, inclusive
+quando o usuário não faz um tilt. Calcula junto o partial equivalente, usando a
+orientação atual da câmera. `Partial assist` limita esse ajuste em graus (padrão60).
+A mira, o tilt e a geometria do contato usam a mesma referência de batida no modelo.
+Os vetores são aplicados ao pacote de Spike que o contato nativo já gerou.
 
-A assistência é experimental para TSH e usa o modelo empírico de 153 contatos
-já medidos. Não é a fórmula privada do servidor e não é uma taxa de acerto real.
-Mantém carga normal cheia, carga especial próxima de zero ou >=95%, potência
-TSH padrão, gravidade base 17, contato/altura dentro do domínio medido. Falta de
-trajetória prevista segura, alvo fora do cone, modificadores, estilos não suportados
-e chutes curvos mantêm o pacote nativo. O status no card informa a aplicação ou
-motivo da preservação. O modo não fabrica contato, chave ou outra chamada Interact.
-`Back corners` mantém a opção anterior; perfis que já a selecionaram continuam nela.
+A pose do boneco acompanha o tilt planejado por uma camada de apresentação no
+Transform da junta, restaurada antes da próxima animação nativa. Câmera, cursor,
+Shift Lock, orientação física da raiz, input, C0 e valores usados pela colisão nativa
+continuam sob controle do jogo. A opção não fabrica contato, chave ou outro Interact.
 
-Em `Main > TSH Barlock Minimum`, **Minimum charge (%)** começa em 95 e permite
-0–100. A barra carrega normalmente até o percentual escolhido; ao alcançar o limite,
-a opção completa a leitura/célula para 100% e finaliza o percurso do spring nativo.
-Depois mantém a carga até consumo/cooldown. Saque, morte, barra oculta, respawn,
-troca de estilo e descarregamento suspendem ou restauram os caminhos originais.
-Os modos Original, Legit e Minimum são mutuamente exclusivos; seus algoritmos
-anteriores permanecem. Minimum mostra a barra real do jogo e não liga a apresentação
-independente usada pelo modo Original. O percentual é salvo pela configuração normal.
+O diagnóstico fica no início do card e conserva o resultado da última tentativa,
+além da previsão atual. `Applied` significa que os campos do pacote foram alterados;
+não é confirmação de aceitação pelo servidor nem de impacto no alvo. Em `Show sharp
+targets`, amarelo indica ponto selecionado; verde indica assistência aplicada a uma
+tentativa recente. A seleção sozinha nunca indica que houve assistência.
 
-Testes e limites em validation/sharp_v83.json e validation/tsh_minimum_v83.json.
-Ainda é necessário playtest real no executor; não há promessa de precisão total.
+A assistência continua experimental para TSH e usa o modelo empírico de153contatos,
+não a fórmula privada do servidor. Exige carga normal cheia, especial próximo de
+zero ou>=95%, potência1.3, gravidade base17 e contato/altura no domínio medido.
+Sem uma trajetória prevista segura, o pacote nativo é preservado e o card explica
+o motivo. Ainda faltam medições de impactos reais e um playtest da aplicação
+independente de mira/tilt/partial. Não existe taxa real de acerto95% ou100% medida.
+`Back corners` conserva o modo anterior e a preferência já salva nos perfis.
+
+Em `Main > TSH Barlock Minimum`, **Minimum charge (%)** começa em95, ajustável0–100.
+O carregamento e a perda são os nativos do jogo durante todo o ciclo. A opção lê
+o resultado nativo ao vivo: enquanto ele atinge ou supera o percentual escolhido,
+a leitura usada pela cortada e o HUD mostram100%. Abaixo do limite, o valor nativo
+retorna imediatamente; não há trava até consumo nem tolerância adicional.
+Exemplo com95%: nativo96%→efetivo100%; nativo94%→efetivo94%.
+
+O valor de100% não é devolvido à fonte nativa: Minimum não escreve a carga alvo,
+a célula de saída, a velocidade/amortecimento do spring ou o vínculo de movimento.
+Assim, completar a leitura não prolonga nem impede a descarga nativa. A barra
+original recebe apenas a apresentação do mesmo valor efetivo. Saque, cooldown,
+morte, barra oculta, respawn, outro estilo e desligamento suspendem o mapeamento.
+Original, Legit e Minimum continuam mutuamente exclusivos; os dois modos anteriores
+mantêm seus algoritmos. As opções usam a configuração normal da hub.
+
+Testes e limites em validation/sharp_v84.json e validation/tsh_minimum_v84.json.
+A rede, o executor e o renderer foram simulados; playtest real ainda é necessário.
 
 Em `Main > Auto Receive`, **Receive trigger = Range** restaura a preparação por
 proximidade e velocidade de aproximação. **Receive Range** ajusta a distância 3D

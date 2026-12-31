@@ -1,0 +1,73 @@
+{
+  "version": "V84_TESTE",
+  "passed": true,
+  "package_checks": {
+    "compiled": 161,
+    "loader": 48,
+    "features": 13648
+  },
+  "focused_suites": [
+    {
+      "name": "test_sharp_control_v84",
+      "checks": 211,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_math_v83",
+      "checks": 573,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_send_v83",
+      "checks": 777,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_minimum_v83",
+      "checks": 225,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_ui_v83",
+      "checks": 92,
+      "mismatches": 0
+    }
+  ],
+  "focused_checks": 1878,
+  "bundle_sha256": "8aaa6fe678c46d9d4b7edc0aac23b808b28ca4719b31f485488b8cf9e81b85e3",
+  "live_roblox_execution": false,
+  "feature": "Managed TSH Sharp Cut tilt and equivalent camera partial",
+  "body_tilt_candidates": [
+    "A",
+    "D",
+    "S+A",
+    "S+D",
+    "Neutral"
+  ],
+  "partial_reference": "current horizontal camera frame; applied in shot TiltDirection without moving the actual camera",
+  "consistent_model_frame": true,
+  "body_pose": "Owned Transform layer restored at PreAnimation; native C0/Values/collision stay untouched",
+  "native_contacts_forwarded_in_matrix": 120,
+  "new_control_checks": 211,
+  "diagnostic": "Last attempt persists; preview separate; selection distinct from applied correction; Applied is not server acceptance or landing proof",
+  "coverage": [
+    "Both teams and both lanes; automatic tilt from neutral",
+    "Motor6D and AnimationConstraint presentation with restore/disable/unload",
+    "15/30/60/144/240fps collision and pose cases",
+    "Independent world-contact and outgoing-model frame projections",
+    "Native one-send RPC, untouched keys/charge/time and server errors",
+    "Real UI status wrapping/ordering and settings on Windows/Android/IOS/WindowsTouch"
+  ],
+  "model": {
+    "training_records": 153,
+    "type": "Previously authored empirical aggregate coefficients",
+    "private_server_formula_recovered": false,
+    "real_success_rate_measured": false
+  },
+  "limitations": [
+    "Full server spike formula absent; independent look/tilt/partial application requires live validation.",
+    "Model remains limited to measured normal TSH power/charge/gravity/contact conditions.",
+    "A first-zone target is not feasible in every contact; unsupported/infeasible cases retain the native packet.",
+    "No real floor impacts or in-game acceptance/performance measured."
+  ]
+}

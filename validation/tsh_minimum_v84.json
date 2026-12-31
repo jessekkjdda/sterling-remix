@@ -1,0 +1,64 @@
+{
+  "version": "V84_TESTE",
+  "passed": true,
+  "package_checks": {
+    "compiled": 161,
+    "loader": 48,
+    "features": 13648
+  },
+  "focused_suites": [
+    {
+      "name": "test_sharp_control_v84",
+      "checks": 211,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_math_v83",
+      "checks": 573,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_send_v83",
+      "checks": 777,
+      "mismatches": 0
+    },
+    {
+      "name": "test_tsh_minimum_v83",
+      "checks": 225,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_ui_v83",
+      "checks": 92,
+      "mismatches": 0
+    }
+  ],
+  "focused_checks": 1878,
+  "bundle_sha256": "8aaa6fe678c46d9d4b7edc0aac23b808b28ca4719b31f485488b8cf9e81b85e3",
+  "live_roblox_execution": false,
+  "feature": "Live native-threshold TSH Minimum",
+  "threshold_percent": {
+    "default": 95,
+    "min": 0,
+    "max": 100
+  },
+  "behavior": "Native source is read live; effective getter and existing HUD are 1 only while original>=threshold and active. Below threshold or while inactive return the original immediately.",
+  "latch": false,
+  "writes_native_goal_source_output_or_spring_parameters": false,
+  "extra_movement_binding": false,
+  "native_curve_baseline_identical": true,
+  "public_minimum_checks": 225,
+  "private_original_spring_checks": 100,
+  "private_game_body_published": false,
+  "coverage": [
+    "Entire native charge/discharge/turn/idle curves at15/30/60/144/240fps for0/50/80/95/100%",
+    "Immediate rising/falling threshold changes without waiting for a heartbeat",
+    "HUD captured original source writes, both fill directions and replacement UI",
+    "Serve/hitting/death/hidden/style/cooldown/unload and later owner cleanup",
+    "Existing exclusive toggles and persisted PC/mobile percentage"
+  ],
+  "limitations": [
+    "Original Spring body was run privately; network/renderer/executor still mocked.",
+    "HUD gets a numeric visual mapping; it never changes the native underlying source."
+  ]
+}

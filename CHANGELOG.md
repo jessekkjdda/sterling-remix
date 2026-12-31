@@ -1,5 +1,14 @@
 # Atualizações
 
+## V84_TESTE — 2026-12-31
+
+- Sharp Cut escolhe tilt A/D/S+A/S+D/neutro e partial em conjunto, inclusive a partir do neutro; contato e vetores previstos usam a referência da mira enviada.
+- O boneco acompanha a pose planejada em Transform com restauração antes da animação; C0, input, câmera, raiz e colisão nativos não são alterados.
+- Diagnóstico no início do card conserva a última tentativa. Seleção amarela é distinta de assistência aplicada verde; nenhuma cor garante o impacto.
+- Minimum passa a mapear ao vivo a carga nativa para100% somente enquanto ela alcança o percentual; abaixo dele, retorna ao valor nativo sem latch ou realimentar a carga.
+- Verificação:161arquivos compilados,48checks do loader,13.648checks públicos e100comparações privadas com o corpo original do Spring. Não houve execução em Roblox/executor.
+
+
 ## V83_TESTE — 2026-12-31 — Sharp Cut por câmera e TSH Barlock Minimum
 
 - Sharp cut como nova opção do Auto Corner, com dois destinos entre rede e primeira linha, profundidade/margem ajustáveis e guias locais opcionais. Seleção por alinhamento real da câmera; bypass para olhar para trás, alvos ambíguos ou ângulo fora do cone.

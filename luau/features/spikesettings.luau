@@ -200,7 +200,7 @@ return function(runtime)
             end
             tshBarLegit.SetEnabled(value)
         end})
-        group:AddToggle('maxchargeminimum',{text='TSH Barlock Minimum',tip='Charge normally to your threshold, then complete to 100% until the charge is consumed',default=false,callback=function(value)
+        group:AddToggle('maxchargeminimum',{text='TSH Barlock Minimum',tip='Native charge and loss; use 100% only while the original charge meets your threshold',default=false,callback=function(value)
             local own=ui.toggles.maxchargeminimum;if own and own.Value~=value then return end
             if value then
                 tshBarLock.SetEnabled(false);tshBarVisual.SetEnabled(false);tshBarLegit.SetEnabled(false)
@@ -208,7 +208,7 @@ return function(runtime)
             end
             tshMinimum.SetEnabled(value)
         end})
-        group:AddSlider('maxchargeminpercent',{text='Minimum charge (%)',tip='Original TSH charge required before completing the bar to 100%',default=95,min=0,max=100,step=1,
+        group:AddSlider('maxchargeminpercent',{text='Minimum charge (%)',tip='Native TSH percentage required for 100%; native behavior returns below it',default=95,min=0,max=100,step=1,
             callback=function(value)tshMinimum.SetPercent(value)end})
     end
 end
