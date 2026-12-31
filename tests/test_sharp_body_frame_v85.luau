@@ -60,7 +60,7 @@ check(halfTurns>=3,'half-turn matrix includes applied sharp solutions')
 c.maid:Clean()
 for _,team in {1,2}do for _,lane in {'Left','Right'}do
     local g,ctx,packet=require('./support/sharp_wire_fixture')({team=team,lane=lane})
-    local p=packet();p.TiltDirection=g.runtime.Vector3.new(0,1,0)
+    local p=packet()
     check(g.invoke(p)and #g.wire==1,'body-frame correction keeps one native send')
     local body=g.localRoot.CFrame.LookVector
     check(math.abs(ctx.autoCornerStats.bodyTiltZ+p.TiltDirection:Dot(body))<1e-9,'diagnostics describe the body tilt actually in the outgoing native packet')

@@ -53,9 +53,31 @@ return function(options)
         local animation=f.animationPose or r.CFrame.identity
         f.rigJoint.Transform=f.rigJoint:IsA('Motor6D') and animation or f.joint:GetC0()*animation
         nativeFrame(delta)
+        if not f.skipControls then f.controlFrame()end
+        if f.flags.jumping then f.tiltPhysics._handleTilt(f.jump,delta,'frame')end
         ctx.S.RunService.PostSimulation:Fire(delta)
     end
-    f.jump={Client={Player=ctx.LP,Character=ctx.LP.Character,Humanoid=f.localHum,Root=f.localRoot,Joint=f.joint},State={LastTilt=v(0,1,0)},Properties={}}
+    f.jump={Client={Player=ctx.LP,Character=ctx.LP.Character,Humanoid=f.localHum,Root=f.localRoot,Joint=f.joint},State={LastTilt=v(0,1,0),HasLifted=true,HasLanded=false},Properties={}}
+    jump.moduleValue={_CachedContext=f.jump}
+    f.localHum.FloorMaterial=r.Enum.Material.Air;f.localHum.AutoRotate=false
+    f.controls={controlsEnabled=true,activeController={enabled=true},humanoid=f.localHum,inputMoveVector=v(0,0,0)}
+    f.manualWorldInput=v(0,0,0);f.moveCalls={}
+    f.nativeMove=function(who,value,relative,tag)
+        f.moveCalls[#f.moveCalls+1]={who=who,value=value,relative=relative}
+        f.localHum.MoveDirection=value
+        return 'native-move',nil,tag,42
+    end
+    f.controls.moveFunction=f.nativeMove
+    function f.controls:GetMoveVector()return f.manualWorldInput end
+    function f.controlFrame()
+        f.controls.inputMoveVector=f.manualWorldInput
+        return f.controls.moveFunction(ctx.LP,f.manualWorldInput,false,'native-frame')
+    end
+    local pm=f.instance('PlayerModule','ModuleScript',ctx.LP.PlayerScripts)
+    pm.moduleValue={GetControls=function()return f.controls end}
+    ctx.S.UserInputService.WindowFocusReleased=f.signal('WindowFocusReleased')
+    ctx.S.UserInputService.WindowFocused=f.signal('WindowFocused')
+    function ctx.S.UserInputService:GetFocusedTextBox()return f.focusedTextBox end
     f.nativeTiltCalls=0
     f.tiltPhysics={_handleTilt=function(frame,delta,tag)
         f.nativeTiltCalls+=1;f.nativeTiltArgument=frame
@@ -71,7 +93,7 @@ return function(options)
     f.fire('autocorner',true)
     local function packet()
         return {Move='Spike',BallId='7',Charge=1,SpecialCharge=.98,LookVector=v(0,0,sign),
-            TiltDirection=v(0,1,0),Timestamp=123,Key='private-native-key',MoveDirection=v(0,0,0),ClientCanRunSpecial=true}
+            TiltDirection=f.handlers.Values.TiltDirection,Timestamp=123,Key='private-native-key',MoveDirection=v(0,0,0),ClientCanRunSpecial=true}
     end
     return f,ctx,packet,part
 end

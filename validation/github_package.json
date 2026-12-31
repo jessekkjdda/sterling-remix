@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V85_TESTE",
+  "version": "V86_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -124,6 +124,7 @@
     "tests/test_data_layout_v72.luau",
     "tests/test_data_rollback_v68.luau",
     "tests/test_mouse_ui_v81.luau",
+    "tests/test_native_tilt_v86.luau",
     "tests/test_original_shift_v66.luau",
     "tests/test_performance_v69.luau",
     "tests/test_pointer_drag_v81.luau",
@@ -165,9 +166,14 @@
     "tests/test_ui_clicks_v57.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 162,
+  "compiled_count": 163,
   "loader_checks": 48,
   "feature_suites": [
+    {
+      "name": "test_native_tilt_v86",
+      "checks": 84,
+      "mismatches": 0
+    },
     {
       "name": "test_sharp_body_frame_v85",
       "checks": 541,
@@ -175,7 +181,7 @@
     },
     {
       "name": "test_sharp_control_v84",
-      "checks": 193,
+      "checks": 185,
       "mismatches": 0
     },
     {
@@ -185,7 +191,7 @@
     },
     {
       "name": "test_sharp_send_v83",
-      "checks": 777,
+      "checks": 1013,
       "mismatches": 0
     },
     {
@@ -389,10 +395,10 @@
       "mismatches": 0
     }
   ],
-  "feature_checks": 14171,
+  "feature_checks": 14483,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "b2c458644b706190e989158b278da921ac7daf1ab690d939d2c2e01329cc355c",
+  "bundle_sha256": "3c4aa00219b6000b93fbd0e44a060506d2750ef25657770c9077759c3501d538",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

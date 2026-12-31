@@ -8,7 +8,7 @@ for _,team in {1,2}do for _,lane in {'Left','Right'}do
     local ok,a,b,tag,last=f.invoke(p)
     check(ok and a=='native-server'and b==nil and tag=='native-tag'and last==42,'native send and return tuple remain intact')
     check(#f.wire==1 and c.autoCornerStats.aimed==1 and c.autoCornerStats.lane==lane,'camera selects the requested sharp on either team')
-    check(p.LookVector~=original.LookVector and p.TiltDirection~=original.TiltDirection,'feasible sharp corrects only outgoing attack aim')
+    check(p.LookVector~=original.LookVector and p.TiltDirection==original.TiltDirection,'sharp aims using the unchanged native tilt')
     for key,value in original do if key~='LookVector'and key~='TiltDirection'then check(p[key]==value,'native field retained: '..key)end end
     check(c.S.Workspace.CurrentCamera.CFrame==camera and f.localRoot.CFrame==root,'camera and body orientation are never written')
     check(f.joint:GetC0()==c0 and f.handlers.Values.TiltDirection==tilt and f.localHum.MoveDirection==move,'native joint, tilt cell and movement are unchanged')
@@ -68,18 +68,22 @@ for _,kind in {'Motor6D','AnimationConstraint'}do for _,fps in {15,30,60,144,240
     local f,c,packet,part=setup({jointKind=kind});local r=f.runtime;local v=r.Vector3.new
     f.definition.Offset=r.CFrame.new(0,4,-3);f.definition.Size=v(6,6,6)
     for _,x in {-4,0,4}do for _,y in {1,4,7}do for _,z in {-7,-1,1}do
-        f.fire('autocorner',false);f.place(part,f.localRoot.CFrame*v(x,y,z))
-        local box=f.client.new({MovementName='Spike',Hitbox=f.definition,Ball=f.cornerBall,Charge=1})
-        local baseline=box.tryCollidingWithBall();local c0,tilt=f.joint:GetC0(),f.handlers.Values.TiltDirection
-        f.fire('autocorner',true);f.frame(1/fps)
-        check(box.tryCollidingWithBall()==baseline,'sharp cannot add/remove native contact at '..fps..'fps')
-        check(f.joint:GetC0()==c0 and f.handlers.Values.TiltDirection==tilt,'sharp never writes the native collision basis')
-        if baseline then
-            contacts+=1;local before=#f.wire;check(f.invoke(packet())and #f.wire==before+1,'each real contact forwards one native Spike')
+        f.fire('autocorner',true);f.place(part,f.localRoot.CFrame*v(x,y,z));f.frame(1/fps);f.frame(1/fps)
+        local input=f.localHum.MoveDirection;local nativeTilt=f.handlers.Values.TiltDirection
+        local autoBox=f.client.new({MovementName='Spike',Hitbox=f.definition,Ball=f.cornerBall,Charge=1})
+        local autoHit=autoBox.tryCollidingWithBall()
+        if autoHit then
+            contacts+=1;local before=#f.wire;check(f.invoke(packet())and #f.wire==before+1,'each native managed-input contact forwards one Spike')
         end
-        box.destroy()
+        autoBox.destroy();f.fire('autocorner',false)
+        f.manualWorldInput=input;f.frame(1/fps)
+        local manualBox=f.client.new({MovementName='Spike',Hitbox=f.definition,Ball=f.cornerBall,Charge=1})
+        check(manualBox.tryCollidingWithBall()==autoHit,'same genuine movement input gives the same native contact at '..fps..'fps')
+        check((f.handlers.Values.TiltDirection-nativeTilt).Magnitude<1e-9,'manual and automated native input produce the same game tilt')
+        check(f.tiltPhysics._handleTilt==f.nativeTiltOriginal,'input management never wraps native jump or collision routines')
+        manualBox.destroy();f.manualWorldInput=v(0,0,0)
     end end end
     c.maid:Clean()
 end end
-check(contacts>0,'contact regression matrix exercised actual overlap')
+check(contacts>0,'contact matrix exercised actual overlap with native tilt')
 print('SHARP_SEND_V83_CHECKS',checks,'MISMATCH',0,'CONTACTS',contacts)

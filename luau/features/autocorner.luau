@@ -1,4 +1,4 @@
--- V85: camera-selected Sharp Cut; model tilt/contact stay in the measured native body frame.
+-- V86: native PlayerModule movement drives the game tilt; the attack keeps that native TiltDirection.
 local createTrajectory=require('./corner_trajectory')
 local createSharp=require('./sharp_cut')
 local createMarkers=require('./sharp_markers')
@@ -137,8 +137,9 @@ return function(runtime)
                 style=tostring(player:GetAttribute('Game_Style')or player:GetAttribute('Gameplay_Style')or ''),spikePower=player:GetAttribute('Multiplier_SpikePower'),serverTime=serverTime,
                 lastHit=storage:GetAttribute('LastHitTimestamp'),lastHitter=storage:GetAttribute('LastHitter'),lastType=storage:GetAttribute('LastHitType')}
             snapshot=data;calibrate(data)
+            pose.Step()
             if prepare then prepare()end
-            stats.poseReady=pose.Ready();stats.poseFrames=pose.applied;stats.poseErrors=pose.errors
+            stats.nativeTiltReady=pose.Ready();stats.nativeInputFrames=pose.applied;stats.nativeInputErrors=pose.errors;stats.nativeTiltActive=pose.Active()
             if mode=='Sharp cut'and showTargets then
                 local sign=data.index==1 and 1 or data.index==2 and -1 or root.Position.Z<data.netZ and 1 or -1
                 local targets=sharp.targets({center=center,half=half,floor=floor,radius=radius,netZ=data.netZ,net=data.net,sign=sign,depth=depth,margin=margin})
@@ -216,6 +217,7 @@ return function(runtime)
             local data=snapshot
             if not data or data.serving or not data.root.Parent or runtime.os.clock()-data.clock>.2 then return nil,'Court snapshot unavailable'end
             if not preview and(payload.BallId==nil or payload.Key==nil)then return nil,'Waiting for a native Spike contact'end
+            if not pose.Ready()or not preview and not pose.Active()then return nil,pose.reason end
             local camera=world.CurrentCamera
             if not camera then return nil,'Camera unavailable'end
             local ball,distance=nil,math.huge
@@ -241,13 +243,13 @@ return function(runtime)
                 netZ=data.netZ,net=data.net,sign=sign,depth=depth,margin=margin,cone=cone,partialAssist=partialAssist,
                 cameraPosition=camera.CFrame.Position,cameraLook=camera.CFrame.LookVector,bodyLook=pivot.LookVector,
                 tilt=payload.TiltDirection,style=data.style,spikePower=data.spikePower,gravity=data.gravity,step=data.step,
-                normalCharge=payload.Charge,charge=payload.SpecialCharge})
+                normalCharge=payload.Charge,charge=payload.SpecialCharge,fixedTilt=not preview})
         end
         prepare=function()
             prepared=nil
             if not enabled or mode~='Sharp cut'then return end
-            local preview=pose.Preview()
-            local result,reason
+            local preview,reason=pose.Preview()
+            local result
             if preview then result,reason=sharpPlan(preview,true)end
             if result then
                 result.root=snapshot.root;result.expires=runtime.os.clock()+.12;prepared=result
@@ -277,11 +279,11 @@ return function(runtime)
                 end
                 if entry.result and snapshot and snapshot.root.Parent and not snapshot.serving then
                     local result=entry.result
-                    payload.LookVector=result.direction;payload.Direction=result.direction;payload.TiltDirection=result.tilt;applied=true
+                    payload.LookVector=result.direction;payload.Direction=result.direction;applied=true
                     if not entry.applied then
                         entry.applied=true;stats.aimed+=1;stats.lane=result.lane;stats.partialDelta=result.partialDelta;stats.tiltName=result.tiltName;stats.bodyTiltZ=result.tiltZ;stats.predictedError=result.error
                         stats.sentLane=result.lane;stats.lastShotClock=now
-                        stats.last=string.format('Applied %s | %s | partial %.1f deg',result.lane,result.tiltName,result.partialDelta)
+                        stats.last=string.format('Applied %s | native tilt retained',result.lane)
                     end
                 end
             end)
@@ -291,7 +293,7 @@ return function(runtime)
             end
             return false,applied
         end
-        sharpFirst=function(payload)local _,applied=intercept(payload);return applied==true end
+        sharpFirst=function(payload)intercept(payload);return enabled and mode=='Sharp cut'and type(payload)=='table'and payload.Move=='Spike'end
         local function setEnabled(value)
             value=value==true
             if value==enabled then return end
@@ -317,7 +319,7 @@ return function(runtime)
         for _,name in {'Context_IsServing','Context_IsHitting'} do context.maid:Give(player:GetAttributeChangedSignal(name):Connect(function() if enabled then sample() end end)) end
         context.maid:Give(function() setEnabled(false) end)
         local group=context.spikeGroup or ui.group('Main','Auto Corner','Right')
-        group:AddToggle('autocorner',{text='Auto Corner',tip='TSH Sharp Cut controls body tilt and equivalent partial; camera remains under your control',callback=setEnabled})
+        group:AddToggle('autocorner',{text='Auto Corner',tip='TSH Sharp Cut uses native movement input for tilt; camera remains under your control',callback=setEnabled})
         local targetOption
         targetOption=group:AddDropdown('autocornerreach',{text='Corner target',values={'Sharp cut','Back corners'},default='Sharp cut',callback=function(value)
             -- Migrate old All/Nearest profiles without changing their saved option ID.

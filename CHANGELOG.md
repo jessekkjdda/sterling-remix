@@ -1,5 +1,14 @@
 # Atualizações
 
+## V86_TESTE — 2026-12-31
+
+- Substitui a pose artificial do Sharp pela entrada nativa de movimento de PlayerModule, equivalente a WASD/analógico. O próprio jogo produz pose, tilt e replicação.
+- Mantém a câmera livre com direção contínua. A entrada já aplicada é mantida durante o golpe; ativar no meio de uma cortada não injeta um tilt novo.
+- O pacote de ataque conserva o TiltDirection nativo; a assistência avalia esse vetor fixo e corrige somente a mira quando há uma solução.
+- Restaura entrada manual/dono original no desligamento; suspende em foco/texto/solo/outras ações/controle aéreo e não gera eventos artificiais de teclado.
+- Verificação:163arquivos compilados,48checks do loader,14.483checks públicos e720comparações privadas com corpo original de tilt. Engine/rede/renderer são simulados; não houve Roblox/executor real.
+
+
 ## V85_TESTE — 2026-12-31
 
 - Corrige a referência de tilt/contato do Sharp: as características medidas são relativas ao corpo, mesmo quando a direção da cortada é redirecionada pela câmera.

@@ -79,9 +79,11 @@ return function(runtime)
         local managed=spec.autoTilt~=false
         local distance=v(selected.position.X-spec.origin.X,0,selected.position.Z-spec.origin.Z).Magnitude
         local netDistance=math.abs((spec.netZ-spec.origin.Z)/heading.Z)
+        local fixed=spec.fixedTilt==true
         local best,evaluations
         evaluations=0
         local function control(z,magnitude)
+            if fixed then return {tilt=spec.tilt,partial=0,name='Native'}end
             if magnitude<=.05 then return {tilt=v(0,spec.tilt.Y,0),partial=0,name='Neutral'}end
             local x=math.sqrt(math.max(0,magnitude*magnitude-z*z));local chosen
             for _,side in {-1,1}do
@@ -130,9 +132,11 @@ return function(runtime)
             end
             return error
         end
-        if managed or nativeMagnitude<=.05 then evaluate(0,0)end
+        if fixed then
+            evaluate(dot(move,back),nativeMagnitude)
+        elseif managed or nativeMagnitude<=.05 then evaluate(0,0)end
         local magnitude=managed and 1 or nativeMagnitude
-        if magnitude>.05 then
+        if not fixed and magnitude>.05 then
             local previousZ,previousError=-magnitude,evaluate(-magnitude,magnitude)
             for i=1,24 do
                 local z=-magnitude+2*magnitude*i/24
@@ -148,7 +152,7 @@ return function(runtime)
                 previousZ,previousError=z,error
             end
         end
-        if not best then return nil,'No safe sharp: tilt/partial or contact limit'end
+        if not best then return nil,fixed and 'No safe sharp with current native tilt'or 'No safe sharp: tilt/partial or contact limit'end
         best.evaluations=evaluations
         return best
     end

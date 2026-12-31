@@ -1,0 +1,82 @@
+{
+  "version": "V86_TESTE",
+  "passed": true,
+  "bundle_sha256": "3c4aa00219b6000b93fbd0e44a060506d2750ef25657770c9077759c3501d538",
+  "feature": "Native movement input for Sharp tilt",
+  "entrypoint": "PlayerModule:GetControls().moveFunction -> original Player.Move callback -> native jump tilt routine",
+  "input_kind": "Continuous native gamepad-like world movement direction; actual camera remains under user control; no OS key injection",
+  "writes_native_joint_pose_or_tilt_cells": false,
+  "wraps_native_jump_or_collision_functions": false,
+  "calls_update_tilt_itself": false,
+  "rewrites_attack_tilt_direction": false,
+  "attack_behavior": "Evaluate actual native packet TiltDirection once; aim-only correction on the single existing native contact RPC; preserve original on unsupported/unprepared/no solution",
+  "windup_behavior": "Hold actually applied pre-swing movement; do not first-apply a new tilt to an already started Spike",
+  "cleanup": "Latest incoming manual vector restored if still owner; zero on focus loss; later owner preserved; retained dead wrapper becomes pass-through",
+  "suspends": [
+    "Ground or no lifted native jump",
+    "Dead/seated/anchored/landed/other character",
+    "Serve/receive/other action/stun/busy",
+    "Text input/window unfocused/disabled control",
+    "RedirectionJump/air movement/AutoRotate/ignore-jump-velocity modes"
+  ],
+  "package_checks": {
+    "compiled": 163,
+    "loader": 48,
+    "features": 14483
+  },
+  "focused_suites": [
+    {
+      "name": "test_native_tilt_v86",
+      "checks": 84,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_body_frame_v85",
+      "checks": 541,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_control_v84",
+      "checks": 185,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_math_v83",
+      "checks": 573,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_send_v83",
+      "checks": 1013,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_ui_v83",
+      "checks": 92,
+      "mismatches": 0
+    }
+  ],
+  "focused_checks": 2488,
+  "native_input_checks": 84,
+  "contact_matrix": {
+    "contexts": 270,
+    "contacts_forwarded_once": 86,
+    "comparison": "Same native movement input applied manually vs automatically, with both native pose/tilt geometries",
+    "synthetic_not_game_accuracy": true
+  },
+  "private_original_tilt_checks": 720,
+  "private_bodies_published": false,
+  "private_engine_interpolation": "CFrame.Lerp engine boundary approximated; both compared paths use the same mock",
+  "camera_root_shift_algorithms_unchanged": true,
+  "receive_and_minimum_algorithms_unchanged": true,
+  "velocity_model_coefficients_changed": false,
+  "live_roblox_execution": false,
+  "real_success_rate_measured": false,
+  "user_playtest_pending": true,
+  "limitations": [
+    "Native controls API capability and actual executor/client frame ordering still need live validation.",
+    "Native tilt legitimately changes native contact geometry, just like manual keys; no forced-contact guarantee.",
+    "Empirical TSH flight model remains limited to measured power/charge/gravity/contact conditions.",
+    "Redirection and other air-control owners keep manual movement priority."
+  ]
+}

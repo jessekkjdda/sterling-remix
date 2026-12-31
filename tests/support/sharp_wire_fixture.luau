@@ -8,7 +8,7 @@ return function(options)
     f.place(part,v(-32*side,18,-2*sign))
     c.S.Workspace.CurrentCamera.CFrame=r.CFrame.lookAt(v(-32*side,25,-12*sign),v(18*side,1.2835,10*sign))
     local originalPacket=packet
-    packet=function()local p=originalPacket();p.TiltDirection=v(side,1,0);return p end
+    packet=function()return originalPacket()end
     f.fire('autocorner',false)
     local meta={};f.wire={};f.method='InvokeServer'
     meta.__namecall=function(object,payload,tag)
@@ -35,6 +35,6 @@ return function(options)
         local result=table.pack(pcall(meta.__namecall,f.remotes['BallService/RF/Interact'],payload,'native-tag'))
         f.inRpc=false;return table.unpack(result,1,result.n)
     end
-    f.fire('autocorner',true);f.frame(1/30)
+    f.fire('autocorner',true);f.frame(1/30);f.frame(1/30)
     return f,c,packet,part
 end

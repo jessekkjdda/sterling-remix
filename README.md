@@ -2,66 +2,69 @@
 
 Hub em Luau com código organizado por módulo e um carregador fixo pelo GitHub.
 
-Esta pasta contém **V85_TESTE**, preparada sobre a V84 do loader normal.
+Esta pasta contém **V86_TESTE**, preparada sobre a V85 do loader normal.
 
-Em `Main > Auto Corner`, **Corner target = Sharp cut** oferece dois pontos laterais
-entre a rede e a primeira linha de ataque. A câmera seleciona o ponto mais alinhado
-horizontalmente; olhar para trás ou entre dois pontos sem preferência clara conserva
-a cortada. `Sharp depth` começa em 10 studs e sempre fica antes da primeira linha,
-com espaço para o raio da bola. `Line margin` começa em 2 studs.
+Em `Main > Auto Corner`, **Corner target = Sharp cut** mantém dois pontos laterais
+entre a rede e a primeira linha de ataque. A câmera escolhe o ponto mais alinhado;
+`Aim cone`, `Sharp depth`, `Line margin` e `Show sharp targets` mantêm seus controles.
+`Back corners` conserva o modo anterior.
 
-O Sharp agora escolhe o tilt automaticamente entre A, D, S+A, S+D e neutro, inclusive
-quando o usuário não faz um tilt. Calcula junto o partial equivalente, usando a
-orientação atual da câmera. `Partial assist` limita esse ajuste em graus (padrão60).
-O destino e a direção de saída usam a mira escolhida. O tilt e o contato usados
-pelo modelo mantêm a referência do CORPO nativo, como na coleta original. O componente
-frente/trás previsto é a projeção do próprio TiltDirection enviado sobre o eixo do
-corpo; mudar a mira não gira silenciosamente essas características do modelo.
-Os vetores são aplicados ao pacote de Spike que o contato nativo já gerou.
+O Sharp usa agora a entrada NATIVA de movimento: o adaptador passa uma direção ao
+callback original de `PlayerModule:GetControls().moveFunction`, o mesmo caminho de
+WASD/analógico. O jogo recebe `MoveDirection` e sua rotina original de pulo calcula
+pose, C0, `Values.TiltDirection` e as chamadas normais de `UpdateTilt`.
+A camada artificial em Transform da V85 foi retirada. O hub não substitui a função
+de tilt/pulo, não escreve juntas/valores de tilt e não envia teclas sintéticas.
 
-A pose do boneco acompanha o tilt planejado por uma camada de apresentação no
-Transform da junta, restaurada antes da próxima animação nativa. Câmera, cursor,
-Shift Lock, orientação física da raiz, input, C0 e valores usados pela colisão nativa
-continuam sob controle do jogo. A opção não fabrica contato, chave ou outro Interact.
+A direção é contínua, equivalente ao analógico do jogo, para permitir o ajuste de
+partial sem girar a câmera do usuário. O planejador escolhe A/D/S+A/S+D/neutro e o
+ajuste dentro de `Partial assist`, utilizando tilt/contato relativos ao corpo nativo.
+Isso não representa pressionar teclas físicas do sistema operacional.
 
-O diagnóstico fica no início do card e conserva o resultado da última tentativa,
-além da previsão atual. `Applied` significa que os campos do pacote foram alterados;
-não é confirmação de aceitação pelo servidor nem de impacto no alvo. Em `Show sharp
-targets`, amarelo indica ponto selecionado; verde indica assistência aplicada a uma
-tentativa recente. A seleção sozinha nunca indica que houve assistência.
+A preparação acontece em um pulo nativo já levantado, no ar, com corpo e contexto
+válidos. Quando a cortada começa, mantém a última direção automática que já havia
+sido aplicada. Não troca de tilt no meio do golpe nem injeta uma inclinação nova
+ao ligar a opção durante um golpe já iniciado. A interpolação da pose continua
+sendo a nativa do jogo.
 
-A assistência continua experimental para TSH e usa o modelo empírico de153contatos,
-não a fórmula privada do servidor. Exige carga normal cheia, especial próximo de
-zero ou>=95%, potência1.3, gravidade base17 e contato/altura no domínio medido.
-Sem uma trajetória prevista segura, o pacote nativo é preservado e o card explica
-o motivo. Ainda faltam medições de impactos reais e um playtest da aplicação
-independente de mira/tilt/partial. Não existe taxa real de acerto95% ou100% medida.
-`Back corners` conserva o modo anterior e a preferência já salva nos perfis.
+Na cortada, o hub mantém o `TiltDirection` que o jogo de fato produziu. A previsão
+avalia esse vetor fixo e altera apenas LookVector/Direction se encontrar uma solução
+segura para o ponto selecionado. Sem entrada nativa disponível, sem preparação ou
+sem trajetória prevista segura, o envio original é preservado. Não há fallback de
+pose artificial, chave inventada, contato forçado ou Interact adicional.
+Enquanto Sharp estiver ligado, sua prioridade de tilt nativo também impede que o
+fallback de Sanju/Redirect substitua o tilt em uma tentativa sem solução.
 
-Em `Main > TSH Barlock Minimum`, **Minimum charge (%)** começa em95, ajustável0–100.
-O carregamento e a perda são os nativos do jogo durante todo o ciclo. A opção lê
-o resultado nativo ao vivo: enquanto ele atinge ou supera o percentual escolhido,
-a leitura usada pela cortada e o HUD mostram100%. Abaixo do limite, o valor nativo
-retorna imediatamente; não há trava até consumo nem tolerância adicional.
-Exemplo com95%: nativo96%→efetivo100%; nativo94%→efetivo94%.
+O adaptador deixa a entrada manual passar ao aterrar, morrer, sentar, servir,
+receber/usar outra ação, digitar, perder foco ou desativar controles. Redirection
+Jump, Air Movement, AutoRotate e modos que usam a direção para controle aéreo têm
+prioridade; nesses casos o Sharp suspende sua entrada automática. Desligar/trocar
+modo/descarregar restaura a função anterior e a entrada manual mais recente, sem
+deixar teclas presas nem sobrescrever um dono de movimento instalado depois.
 
-O valor de100% não é devolvido à fonte nativa: Minimum não escreve a carga alvo,
-a célula de saída, a velocidade/amortecimento do spring ou o vínculo de movimento.
-Assim, completar a leitura não prolonga nem impede a descarga nativa. A barra
-original recebe apenas a apresentação do mesmo valor efetivo. Saque, cooldown,
-morte, barra oculta, respawn, outro estilo e desligamento suspendem o mapeamento.
-Original, Legit e Minimum continuam mutuamente exclusivos; os dois modos anteriores
-mantêm seus algoritmos. As opções usam a configuração normal da hub.
+O diagnóstico no início do card conserva a última tentativa e mostra a previsão
+atual. Amarelo significa ponto selecionado; verde indica assistência aplicada a
+uma tentativa recente. `Applied` indica mudança de mira no pacote, não confirmação
+do servidor ou impacto no alvo.
 
-A V85 corrige uma inconsistência da V84: esta media tilt/contato em uma referência
-virtual girada com a mira, embora os dados do modelo fossem relativos ao corpo.
-O teste novo reproduz a falha na V84 e confere os vetores previstos e enviados com
-projeções independentes sobre os eixos nativos, nos dois times e lados da quadra.
-Isso verifica a consistência dos vetores, não uma taxa de acerto real no servidor.
-O modelo de velocidade continua estimado e ainda pode errar com condições não medidas.
+O modelo continua empírico, de153contatos TSH: carga normal cheia, especial próximo
+de zero ou>=95%, potência1.3, gravidade17 e contato no domínio medido. A escolha de
+entrada nativa corrige o mecanismo de tilt; não comprova uma taxa real de acerto.
+Condições não medidas, como levantamentos em movimento, ainda exigem playtest.
 
-Testes e limites em validation/sharp_v85.json e validation/tsh_minimum_v84.json.
-A rede, o executor e o renderer foram simulados; playtest real ainda é necessário.
+Em `Main > TSH Barlock Minimum`, **Minimum charge (%)** mantém a regra da V84/V85:
+carga e perda nativas, leitura/HUD em100% enquanto a fonte nativa alcança o limite,
+retorno imediato ao valor nativo abaixo dele. Com95%: nativo96%→100%; nativo94%→94%.
+Sem latch ou realimentação da carga. Original, Legit e Minimum continuam separados.
+
+Testes e limites em validation/native_tilt_v86.json e validation/tsh_minimum_v84.json.
+O contato é comparado à MESMA entrada manual de movimento: tilt nativo realmente
+muda a geometria da hitbox, como ocorre ao apertar WASD. A matriz não compara a
+inclinação escolhida a uma postura neutra diferente. Os86contatos da matriz foram
+encaminhados uma vez; nenhum contato foi fabricado.
+Além dos testes públicos,720comparações privadas executaram o corpo original de
+tilt com entradas equivalentes. Engine/interpolação/movimento/rede foram simulados;
+nenhum corpo privado foi publicado e ainda falta playtest real em Roblox/executor.
 
 Em `Main > Auto Receive`, **Receive trigger = Range** restaura a preparação por
 proximidade e velocidade de aproximação. **Receive Range** ajusta a distância 3D
