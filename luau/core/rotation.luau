@@ -3,7 +3,7 @@
 return function(context)
     if context.rotation then return context.rotation end
     local rotation={humanoids={}}
-    local function refresh(entry,touched)
+    local function refresh(entry,touched,keepHeading)
         local winner
         for claim in pairs(entry.claims) do
             if claim.active and (not winner or claim.priority>winner.priority) then winner=claim end
@@ -12,12 +12,14 @@ return function(context)
         if entry.humanoid.Parent then
             if winner then entry.humanoid.AutoRotate=false else entry.humanoid.AutoRotate=entry.original end
         end
-        if winner and winner.orient and (winner~=previous or winner==touched) then winner.orient() end
+        if not keepHeading and winner and winner.orient and (winner~=previous or winner==touched) then winner.orient() end
     end
-    function rotation:capture(humanoid)
+    function rotation:capture(humanoid,baseline)
         local entry=self.humanoids[humanoid]
         if not entry then
-            entry={humanoid=humanoid,original=humanoid.AutoRotate,claims={}}
+            local original=humanoid.AutoRotate
+            if type(baseline)=='boolean'then original=baseline end
+            entry={humanoid=humanoid,original=original,claims={}}
             self.humanoids[humanoid]=entry
         end
         local claim={humanoid=humanoid,active=false,released=false,priority=0}
@@ -33,10 +35,11 @@ return function(context)
             self.active=false;self.orient=nil
             refresh(entry)
         end
-        function claim:release()
+        function claim:release(keepHeading)
             if self.released then return end
             self.released=true;entry.claims[self]=nil
-            refresh(entry)
+            -- A completed one-shot body turn must not replay an old, preempted camera turn.
+            refresh(entry,nil,keepHeading==true)
             if next(entry.claims)==nil then rotation.humanoids[humanoid]=nil end
         end
         return claim

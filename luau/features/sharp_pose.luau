@@ -49,7 +49,7 @@ return function(runtime)
             local properties=jump.Properties or {}
             local values=handlers.Values or {}
             local air=context.ui.toggles.airmove
-            if properties.IsRedirect or properties.IsStrafe or hum.AutoRotate==true
+            if properties.IsRedirect or properties.IsStrafe or flags.IsStrafe or hum.AutoRotate==true
                 or player:GetAttribute('Ability_Current')=='RedirectionJump'
                 or player:GetAttribute('Modifier_RedirectionJump')==true
                 or values.Flags and values.Flags.IgnoreJumpVelocity or air and air.Value then return nil,'Manual air/redirection controls'end
@@ -130,6 +130,11 @@ return function(runtime)
         function api.Ready()return enabled and entry~=nil and not entry.dead and entry.controls.moveFunction==entry.wrapper end
         function api.Active()
             return api.Ready()and entry.active and runtime.os.clock()-(entry.appliedAt or -math.huge)<.2
+        end
+        function api.Rebase()
+            if not entry then return end
+            entry.active=false;entry.goal=nil;entry.held=nil;entry.stroke=nil;entry.jump=nil;entry.wasSpiking=false;entry.skipStroke=nil
+            api.reason='Body aligned: waiting for fresh native input'
         end
         function api.Preview()
             if not api.Ready()then return nil,api.reason end

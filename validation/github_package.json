@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V88_TESTE",
+  "version": "V89_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -32,6 +32,7 @@
     "luau/features/ballprediction.luau",
     "luau/features/characterlines.luau",
     "luau/features/configs.luau",
+    "luau/features/corner_body_align.luau",
     "luau/features/corner_trajectory.luau",
     "luau/features/corner_tsh_model.luau",
     "luau/features/data.luau",
@@ -131,6 +132,7 @@
     "tests/test_auto_spin_v68.luau",
     "tests/test_autoreceive_v60.luau",
     "tests/test_ball_hitbox_v87.luau",
+    "tests/test_corner_alignment_v89.luau",
     "tests/test_data_layout_v72.luau",
     "tests/test_data_rollback_v68.luau",
     "tests/test_floating_action_v87.luau",
@@ -158,6 +160,7 @@
     "tests/test_scoreeffect_ui_v71.luau",
     "tests/test_scoreeffect_ui_v80.luau",
     "tests/test_scoreeffect_v71.luau",
+    "tests/test_sharp_accuracy_v89.luau",
     "tests/test_sharp_body_frame_v85.luau",
     "tests/test_sharp_control_v84.luau",
     "tests/test_sharp_math_v83.luau",
@@ -180,9 +183,19 @@
     "tests/test_visual_search_v88.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 177,
+  "compiled_count": 180,
   "loader_checks": 48,
   "feature_suites": [
+    {
+      "name": "test_corner_alignment_v89",
+      "checks": 210,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_accuracy_v89",
+      "checks": 729,
+      "mismatches": 0
+    },
     {
       "name": "test_visual_search_v88",
       "checks": 85,
@@ -245,7 +258,7 @@
     },
     {
       "name": "test_sharp_ui_v83",
-      "checks": 92,
+      "checks": 104,
       "mismatches": 0
     },
     {
@@ -350,7 +363,7 @@
     },
     {
       "name": "test_receive_ui_v69",
-      "checks": 42,
+      "checks": 46,
       "mismatches": 0
     },
     {
@@ -430,7 +443,7 @@
     },
     {
       "name": "test_ui_clicks_v57",
-      "checks": 2192,
+      "checks": 2220,
       "mismatches": 0
     },
     {
@@ -439,10 +452,10 @@
       "mismatches": 0
     }
   ],
-  "feature_checks": 14874,
+  "feature_checks": 15857,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "44b924913c805526944c75219d43b3c11f13e44686799873cd66e844486bcdaa",
+  "bundle_sha256": "014b56b75dcc60024c5e69a38a253239adb9a116265e29231e9556516884ed21",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

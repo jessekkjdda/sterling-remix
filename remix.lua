@@ -1,5 +1,5 @@
 local hub=(function()
--- sterling remix V88 TESTE | Current UI with balanced spacing, compact mobile symbol and searchable visual selectors.
+-- sterling remix V89 TESTE | Grounded corner alignment, fixed airborne heading and fresh native Sharp contact checks.
 local modules,cache,loading={},{},{}
 local function requireBundled(name)
  if cache[name]~=nil then return cache[name] end
@@ -1089,7 +1089,7 @@ modules["core/rotation"]=function(__bundleRequire)
 return function(context)
     if context.rotation then return context.rotation end
     local rotation={humanoids={}}
-    local function refresh(entry,touched)
+    local function refresh(entry,touched,keepHeading)
         local winner
         for claim in pairs(entry.claims) do
             if claim.active and (not winner or claim.priority>winner.priority) then winner=claim end
@@ -1098,12 +1098,14 @@ return function(context)
         if entry.humanoid.Parent then
             if winner then entry.humanoid.AutoRotate=false else entry.humanoid.AutoRotate=entry.original end
         end
-        if winner and winner.orient and (winner~=previous or winner==touched) then winner.orient() end
+        if not keepHeading and winner and winner.orient and (winner~=previous or winner==touched) then winner.orient() end
     end
-    function rotation:capture(humanoid)
+    function rotation:capture(humanoid,baseline)
         local entry=self.humanoids[humanoid]
         if not entry then
-            entry={humanoid=humanoid,original=humanoid.AutoRotate,claims={}}
+            local original=humanoid.AutoRotate
+            if type(baseline)=='boolean'then original=baseline end
+            entry={humanoid=humanoid,original=original,claims={}}
             self.humanoids[humanoid]=entry
         end
         local claim={humanoid=humanoid,active=false,released=false,priority=0}
@@ -1119,10 +1121,11 @@ return function(context)
             self.active=false;self.orient=nil
             refresh(entry)
         end
-        function claim:release()
+        function claim:release(keepHeading)
             if self.released then return end
             self.released=true;entry.claims[self]=nil
-            refresh(entry)
+            -- A completed one-shot body turn must not replay an old, preempted camera turn.
+            refresh(entry,nil,keepHeading==true)
             if next(entry.claims)==nil then rotation.humanoids[humanoid]=nil end
         end
         return claim
@@ -1884,11 +1887,12 @@ end
 
 -- Module: features/autocorner
 modules["features/autocorner"]=function(__bundleRequire)
--- V86: native PlayerModule movement drives the game tilt; the attack keeps that native TiltDirection.
+-- V89: select once at grounded native entry; Sharp owns tilt/partial for that body frame.
 local createTrajectory=__bundleRequire("features/corner_trajectory")
 local createSharp=__bundleRequire("features/sharp_cut")
 local createMarkers=__bundleRequire("features/sharp_markers")
 local createPose=__bundleRequire("features/sharp_pose")
+local createBody=__bundleRequire("features/corner_body_align")
 return function(runtime)
     local vector=runtime.Vector3.new
     local trajectory=createTrajectory(runtime)
@@ -1903,7 +1907,10 @@ return function(runtime)
         local mode,depth,margin,cone,partialAssist,showTargets='Sharp cut',10,2,25,60,false
         local markers=createMarkers(runtime)(context)
         local pose=createPose(runtime)(context)
+        local body=createBody(runtime)(context)
+        local alignOnJump=true
         local prepared,prepare,sharpPlan
+        local startBody
         local cache=setmetatable({},{__mode='k'})
         local stats={enabled=false,mode=mode,attempts=0,aimed=0,skipped=0,errors=0,last='Sharp Cut ready'}
         context.autoCornerStats=stats
@@ -2026,10 +2033,13 @@ return function(runtime)
             pose.Step()
             if prepare then prepare()end
             stats.nativeTiltReady=pose.Ready();stats.nativeInputFrames=pose.applied;stats.nativeInputErrors=pose.errors;stats.nativeTiltActive=pose.Active()
+            stats.alignOnJump=alignOnJump;stats.bodyAligned=body.applied;stats.bodyErrors=body.errors;stats.bodyStatus=body.reason
             if mode=='Sharp cut'and showTargets then
                 local sign=data.index==1 and 1 or data.index==2 and -1 or root.Position.Z<data.netZ and 1 or -1
-                local targets=sharp.targets({center=center,half=half,floor=floor,radius=radius,netZ=data.netZ,net=data.net,sign=sign,depth=depth,margin=margin})
-                local camera=world.CurrentCamera;local selected=camera and sharp.select(camera.CFrame.Position,camera.CFrame.LookVector,targets,sign,cone)
+                local selection=alignOnJump and body.Selection()
+                local target=selection and selection.target
+                local targets=sharp.targets({center=center,half=half,floor=floor,radius=radius,netZ=data.netZ,net=data.net,sign=sign,depth=target and target.depth or depth,margin=target and target.margin or margin})
+                local camera=world.CurrentCamera;local selected=camera and sharp.select(camera.CFrame.Position,camera.CFrame.LookVector,targets,sign,cone,target and target.lane)
                 local sent=selected and stats.sentLane==selected.lane and stats.lastShotClock and runtime.os.clock()-stats.lastShotClock<1.5
                 pcall(markers.Show,targets,selected and selected.lane,sent)
             else markers.Hide()end
@@ -2074,6 +2084,11 @@ return function(runtime)
             if math.abs(look.X)>.0001 then side=look.X>0 and 1 or -1
             else side=dot(left.Unit,look)>dot(right.Unit,look) and -1 or 1 end
             local target=vector(data.center.X+side*data.half.X,data.floor+data.radius,z)
+            if alignOnJump then
+                local selection=body.Selection()
+                if not selection or selection.root~=data.root or selection.target.mode~=mode or look.Z*sign<=.025 then return nil end
+                target=selection.target.position
+            end
             local charge=finite(payload.Power) and payload.Power or finite(payload.Charge) and payload.Charge or 1
             local special=finite(payload.SpecialCharge) and payload.SpecialCharge or 0
             local key=string.format('%s:%.0f:%.0f',data.style,charge*20,special*10)
@@ -2106,6 +2121,9 @@ return function(runtime)
             if not pose.Ready()or not preview and not pose.Active()then return nil,pose.reason end
             local camera=world.CurrentCamera
             if not camera then return nil,'Camera unavailable'end
+            local selection=alignOnJump and body.Selection()
+            if alignOnJump and(not selection or selection.root~=data.root or selection.target.mode~=mode)then return nil,body.reason end
+            local locked=selection and selection.target
             local ball,distance=nil,math.huge
             for _,candidate in ipairs(data.balls)do
                 if candidate.part.Parent and(preview and payload.BallId==nil or tostring(candidate.id)==tostring(payload.BallId))then
@@ -2126,7 +2144,8 @@ return function(runtime)
             local sign=data.index==1 and 1 or data.index==2 and -1 or pivot.Position.Z<data.netZ and 1 or -1
             if payload.ClientCanRunSpecial==false and finite(payload.SpecialCharge)and payload.SpecialCharge>.03 then return nil,'TSH special not active'end
             return sharp.solve({origin=origin,contact=contact,center=data.center,half=data.half,floor=data.floor,radius=data.radius,
-                netZ=data.netZ,net=data.net,sign=sign,depth=depth,margin=margin,cone=cone,partialAssist=partialAssist,
+                netZ=data.netZ,net=data.net,sign=sign,depth=locked and locked.depth or depth,margin=locked and locked.margin or margin,cone=cone,partialAssist=partialAssist,
+                lockedLane=locked and locked.lane,maxError=alignOnJump and .25 or .6,
                 cameraPosition=camera.CFrame.Position,cameraLook=camera.CFrame.LookVector,bodyLook=pivot.LookVector,
                 tilt=payload.TiltDirection,style=data.style,spikePower=data.spikePower,gravity=data.gravity,step=data.step,
                 normalCharge=payload.Charge,charge=payload.SpecialCharge,fixedTilt=not preview})
@@ -2146,8 +2165,52 @@ return function(runtime)
         end
         local function startPose()
             pose.Start(function()
-                if prepared and snapshot and prepared.root==snapshot.root and runtime.os.clock()<=prepared.expires then return prepared.tilt end
+                if prepared and snapshot and prepared.root==snapshot.root and runtime.os.clock()<=prepared.expires
+                    and(not alignOnJump or body.Selection())then
+                    local look=prepared.root.CFrame.LookVector
+                    if dot(look,prepared.modelBodyLook)>.9999 then return prepared.tilt end
+                end
             end)
+        end
+        startBody=function()
+            body.Stop()
+            if not enabled or not alignOnJump then return end
+            body.Start(function()
+                collect(0)
+                local data=snapshot;local camera=world.CurrentCamera
+                if not data or data.serving or not data.root.Parent or runtime.os.clock()-data.clock>.2 or not camera then return end
+                local sign=data.index==1 and 1 or data.index==2 and -1 or data.root.Position.Z<data.netZ and 1 or -1
+                local target
+                if mode=='Sharp cut'then
+                    if not sharp.supports(data.style)then return end
+                    local targets=sharp.targets({center=data.center,half=data.half,floor=data.floor,radius=data.radius,netZ=data.netZ,net=data.net,sign=sign,depth=depth,margin=margin})
+                    target=sharp.select(camera.CFrame.Position,camera.CFrame.LookVector,targets,sign,cone)
+                else
+                    local look=camera.CFrame.LookVector
+                    if not valid(look)or look.Z*sign<=.025 then return end
+                    local side=look.X>=0 and 1 or -1
+                    target={position=vector(data.center.X+side*data.half.X,data.floor+data.radius,data.center.Z+sign*data.half.Z),lane=-side*sign>0 and 'Right'or 'Left'}
+                end
+                if not target then return end
+                return {position=target.position,lane=target.lane,mode=mode,depth=depth,margin=margin}
+            end,function()
+                prepared=nil;table.clear(cache);pose.Rebase()
+                collect(0)
+            end)
+        end
+        local function signature(payload)
+            local data=snapshot;local camera=world.CurrentCamera;local origin
+            if data then for _,candidate in ipairs(data.balls)do
+                if tostring(candidate.id)==tostring(payload.BallId)then origin=candidate.part.Parent and candidate.part.Position;break end
+            end end
+            return {snapshot=data,root=data and data.root.CFrame,camera=camera and camera.CFrame,origin=origin,tilt=payload.TiltDirection,
+                charge=payload.Charge,special=payload.SpecialCharge,canSpecial=payload.ClientCanRunSpecial,selection=body.Selection()}
+        end
+        local function sameSignature(a,b)
+            if not a then return false end
+            for key,value in pairs(b)do if a[key]~=value then return false end end
+            for key,value in pairs(a)do if b[key]~=value then return false end end
+            return true
         end
         local function intercept(payload)
             if not enabled or type(payload)~='table' or payload.Move~='Spike' then return false end
@@ -2157,10 +2220,11 @@ return function(runtime)
             local ok=pcall(function()
                 local entry=cache[payload]
                 local now=runtime.os.clock()
-                if not entry or now-entry.clock>.05 or entry.key~=payload.Key or entry.ball~=payload.BallId then
+                local current=signature(payload)
+                if not entry or now-entry.clock>.05 or entry.key~=payload.Key or entry.ball~=payload.BallId or not sameSignature(entry.signature,current)then
                     stats.attempts+=1
                     local result,reason=sharpPlan(payload)
-                    entry={result=result or false,clock=now,key=payload.Key,ball=payload.BallId};cache[payload]=entry
+                    entry={result=result or false,clock=now,key=payload.Key,ball=payload.BallId,signature=current};cache[payload]=entry
                     if not result then stats.skipped+=1;stats.sentLane=nil;stats.lastShotClock=now;stats.last=reason or 'Native spike'end
                 end
                 if entry.result and snapshot and snapshot.root.Parent and not snapshot.serving then
@@ -2168,6 +2232,8 @@ return function(runtime)
                     payload.LookVector=result.direction;payload.Direction=result.direction;applied=true
                     if not entry.applied then
                         entry.applied=true;stats.aimed+=1;stats.lane=result.lane;stats.partialDelta=result.partialDelta;stats.tiltName=result.tiltName;stats.bodyTiltZ=result.tiltZ;stats.predictedError=result.error
+                        stats.contactX=result.modelContact.X;stats.contactY=result.modelContact.Y;stats.contactZ=result.modelContact.Z
+                        stats.bodyAimDegrees=result.bodyAimDegrees;stats.predictedX=result.position.X;stats.predictedZ=result.position.Z
                         stats.sentLane=result.lane;stats.lastShotClock=now
                         stats.last=string.format('Applied %s | native tilt retained',result.lane)
                     end
@@ -2184,7 +2250,7 @@ return function(runtime)
             value=value==true
             if value==enabled then return end
             if not value then
-                enabled=false;prepared=nil;pose.Stop();snapshot=nil;pendingShot=nil;stats.enabled=false;table.clear(cache);markers.Hide()
+                enabled=false;prepared=nil;body.Stop();pose.Stop();snapshot=nil;pendingShot=nil;stats.enabled=false;table.clear(cache);markers.Hide()
                 if render then render:Disconnect();render=nil end
                 if removeHook then removeHook();removeHook=nil end
                 if context.autoCornerAim==intercept then context.autoCornerAim=nil end
@@ -2198,20 +2264,24 @@ return function(runtime)
                 local toggle=ui.toggles.autocorner;if toggle then toggle:SetValue(false,true) end
                 return
             end
-            enabled=true;stats.enabled=true;frameElapsed=0;if mode=='Sharp cut'then startPose()end;sample();render=world and context.S.RunService.RenderStepped:Connect(sample)
+            enabled=true;stats.enabled=true;frameElapsed=0;if mode=='Sharp cut'then startPose()end;sample();startBody();render=world and context.S.RunService.RenderStepped:Connect(sample)
             context.autoCornerAim=intercept
             context.autoSharpAim=mode=='Sharp cut'and sharpFirst or nil
         end
         for _,name in {'Context_IsServing','Context_IsHitting'} do context.maid:Give(player:GetAttributeChangedSignal(name):Connect(function() if enabled then sample() end end)) end
         context.maid:Give(function() setEnabled(false) end)
         local group=context.spikeGroup or ui.group('Main','Auto Corner','Right')
-        group:AddToggle('autocorner',{text='Auto Corner',tip='TSH Sharp Cut uses native movement input for tilt; camera remains under your control',callback=setEnabled})
+        group:AddToggle('autocorner',{text='Auto Corner',tip='Sharp coordinates the grounded jump heading, native tilt and partial; camera stays free',callback=setEnabled})
+        group:AddToggle('autocorneralign',{text='Align body on jump',tip='Choose a corner before jumping. Turns once before launch and holds the heading in flight; Redirection keeps priority.',default=true,callback=function(value)
+            alignOnJump=value==true;prepared=nil;table.clear(cache);pose.Rebase();startBody();if enabled then sample()end
+        end})
         local targetOption
         targetOption=group:AddDropdown('autocornerreach',{text='Corner target',values={'Sharp cut','Back corners'},default='Sharp cut',callback=function(value)
             -- Migrate old All/Nearest profiles without changing their saved option ID.
             if value~='Back corners'and value~='Sharp cut'then value='Back corners';if targetOption then targetOption:SetValue(value,true)end end
             mode=value;stats.mode=value;stats.last=value=='Sharp cut'and 'Sharp Cut ready'or 'Back corners active';table.clear(cache);pendingShot=nil;prepared=nil;frameElapsed=0
             if enabled and mode=='Sharp cut'then pose.Stop();startPose()else pose.Stop()end
+            startBody()
             context.autoSharpAim=enabled and mode=='Sharp cut'and sharpFirst or nil
             if enabled then sample()end
         end})
@@ -3614,6 +3684,181 @@ return function(runtime)
                 else write(flagPath, '');queued = true;notify('Autoexec disabled.') end
             end})
         runtime.task.defer(function() if read(flagPath) == '1' then queue(true) end end)
+    end
+end
+
+end
+
+-- Module: features/corner_body_align
+modules["features/corner_body_align"]=function(__bundleRequire)
+-- The Sharp coordinator chooses once at the native jump entry, before launch.
+-- Heartbeat only releases ownership; it never turns a character already in flight.
+local getRotation=__bundleRequire("core/rotation")
+return function(runtime)
+    local v=runtime.Vector3.new
+    local function finite(n)return type(n)=='number'and n==n and math.abs(n)<math.huge end
+    local function vector(p)return runtime.typeof(p)=='Vector3'and finite(p.X)and finite(p.Y)and finite(p.Z)end
+    local function flat(p)
+        if not vector(p)then return end
+        local result=v(p.X,0,p.Z);if result.Magnitude>.001 then return result.Unit end
+    end
+    local function dot(a,b)return a.X*b.X+a.Y*b.Y+a.Z*b.Z end
+    return function(context)
+        local player,input=context.LP,context.S.UserInputService
+        local rotation=getRotation(context)
+        local api={applied=0,errors=0,reason='Body alignment inactive'}
+        local enabled,focused=false,true
+        local provider,onAligned,handlers,jumpModule,entry,blockedOwner
+        local claim,locked
+        local nextTry=0;local listeners={}
+        local function release()
+            locked=nil
+            local old=claim;claim=nil
+            if old then
+                local observed=old.humanoid.AutoRotate
+                old:release(true)
+                local shared=rotation.humanoids[old.humanoid]
+                if observed==true and old.humanoid.Parent and(not shared or not shared.winner)then old.humanoid.AutoRotate=true end
+            end
+        end
+        local function blocked(jump)
+            if not focused or context.unloaded then return 'Body alignment paused'end
+            if type(input.GetFocusedTextBox)=='function'and input:GetFocusedTextBox()then return 'Typing: native body control'end
+            local properties=jump.Properties or {};local values=handlers and handlers.Values or {}
+            if properties.IsRedirect or properties.IsStrafe or jump.State.IsStrafe
+                or player:GetAttribute('Ability_Current')=='RedirectionJump'
+                or player:GetAttribute('Modifier_RedirectionJump')==true then return 'Redirection owns this jump'end
+            local air=context.ui.toggles.airmove
+            if air and air.Value or values.Flags and values.Flags.IgnoreJumpVelocity then return 'Native air ability owns this jump'end
+            if player:GetAttribute('Context_IsServing')==true or player:GetAttribute('Context_IsHitting')==true then return 'Native serving body control'end
+            local states=handlers and handlers.States or {}
+            if type(states.IsServing)=='function'and states.IsServing()
+                or type(states.IsStunned)=='function'and states.IsStunned()then return 'Native jump unavailable'end
+            if values.CurrentMove then return 'Action already started: native body control'end
+            if type(states.IsBusy)=='function'and states.IsBusy()then return 'Other action owns this jump'end
+        end
+        local function enter(jump,baseline,entryPosition)
+            release()
+            if not enabled or type(jump)~='table'or type(jump.State)~='table'or not jump.Client then return end
+            local client=jump.Client;local character=player.Character;local hum,root=client.Humanoid,client.Root
+            if client.Character~=character or client.Player~=player or not character or not character.Parent
+                or not hum or not hum.Parent or hum.Health<=0 or hum.Sit or not root or not root.Parent or root.Anchored then return end
+            -- Run after native validation (including its real Shift alignment), before applyLaunchVelocity.
+            -- A yielded/late entry, double jump or already-lifted context cannot turn the body in the air.
+            if jumpModule._CachedContext~=jump or jump.State.HasLifted or jump.State.HasLanded
+                or hum.FloorMaterial==runtime.Enum.Material.Air or not vector(entryPosition)
+                or (root.Position-entryPosition).Magnitude>.05 then api.reason='Airborne entry: wait for next grounded jump';return end
+            local reason=blocked(jump)
+            if reason then api.reason=reason;return end
+            if root.CFrame.UpVector.Y<.95 then api.reason='Unsupported body orientation';return end
+            local target=provider and provider()
+            local direction=type(target)=='table'and vector(target.position)and flat(target.position-root.Position)
+            if not direction then api.reason='Aim at a corner before jumping';return end
+            claim=rotation:capture(hum,baseline)
+            locked={root=root,humanoid=hum,character=character,jump=jump,target=table.clone(target),direction=direction,clock=runtime.os.clock(),applied=false}
+            local ticket=locked
+            claim:hold(20,function()
+                if not enabled or locked~=ticket or ticket.applied then return end
+                -- A retained callback cannot turn the character after a late ownership handoff.
+                if jump.State.HasLifted or hum.FloorMaterial==runtime.Enum.Material.Air or blocked(jump)then return end
+                root.CFrame=runtime.CFrame.lookAt(root.Position,root.Position+direction)
+                ticket.applied=true;api.applied+=1;api.reason='Body aligned '..tostring(target.lane or 'corner')
+                if onAligned then onAligned(ticket)end
+            end)
+            if not ticket.applied then release();api.reason='Another rotation owner has priority'end
+        end
+        local function uninstall()
+            local e=entry;entry=nil
+            if not e then return end
+            e.dead=true
+            if e.module.enterJumpState==e.wrapper then pcall(function()e.module.enterJumpState=e.original end)end
+        end
+        local function install()
+            if entry then
+                if entry.module.enterJumpState~=entry.wrapper then
+                    blockedOwner=entry.module;uninstall();release();api.reason='Native jump entry owner changed'
+                end
+                return
+            end
+            if runtime.os.clock()<nextTry then return end
+            nextTry=runtime.os.clock()+.5
+            local node=context.S.ReplicatedFirst
+            for _,name in {'Controllers','GameController'}do node=node and node:FindFirstChild(name)end
+            local function load(module)
+                if not module then return end
+                local ok,value=pcall(runtime.require,module)
+                if ok and type(value)=='table'then return value end
+            end
+            handlers=load(node and node:FindFirstChild('Handlers'))
+            local move=node and node:FindFirstChild('Actions');move=move and move:FindFirstChild('Move')
+            local jump=move and move:FindFirstChild('Jump');jumpModule=load(jump)
+            local validation=load(jump and jump:FindFirstChild('Validation'))
+            if not handlers or not jumpModule or not validation or validation==blockedOwner or type(validation.enterJumpState)~='function'then
+                api.reason='Native jump entry unavailable';return
+            end
+            local e={module=validation,original=validation.enterJumpState,dead=false}
+            e.wrapper=function(jump,...)
+                if e.dead or not enabled then return e.original(jump,...)end
+                local hum=type(jump)=='table'and jump.Client and jump.Client.Humanoid
+                local root=type(jump)=='table'and jump.Client and jump.Client.Root
+                local shared=hum and rotation.humanoids[hum]
+                local baseline=shared and shared.original
+                if baseline==nil and hum then baseline=hum.AutoRotate end
+                local position=root and root.Position
+                local result=table.pack(e.original(jump,...))
+                local ok,message=pcall(enter,jump,baseline,position)
+                if not ok then api.errors+=1;api.lastError=tostring(message);release();api.reason='Body alignment unavailable'end
+                return table.unpack(result,1,result.n)
+            end
+            local ok=pcall(function()validation.enterJumpState=e.wrapper end)
+            if ok then entry=e;api.reason='Aim at a corner before the next jump'
+            else e.dead=true;api.reason='Native jump entry is read-only'end
+        end
+        function api.Selection()
+            if not enabled or context.unloaded or not focused or not locked or not locked.applied or not entry or entry.dead or entry.module.enterJumpState~=entry.wrapper then return end
+            -- Passive checks only: this is also called from the native RPC hook.
+            local jump=locked.jump;local properties=jump.Properties or {};local values=handlers and handlers.Values or {}
+            local air=context.ui.toggles.airmove;local hum,root=locked.humanoid,locked.root
+            if jumpModule._CachedContext~=jump or jump.State.HasLanded or properties.IsRedirect or properties.IsStrafe or jump.State.IsStrafe
+                or values.Flags and values.Flags.IgnoreJumpVelocity or values.CurrentMove and values.CurrentMove~='Spike'
+                or air and air.Value or hum.AutoRotate==true or hum.Health<=0 or hum.Sit
+                or not root.Parent or root.Anchored or player.Character~=locked.character then return end
+            local shared=rotation.humanoids[hum];local look=flat(root.CFrame.LookVector)
+            if not shared or shared.winner~=claim or not look or dot(look,locked.direction)<math.cos(math.rad(5))then return end
+            return locked
+        end
+        function api.Step()
+            if not enabled then return end
+            local ok,message=pcall(function()
+                install()
+                if locked and(not api.Selection()or not focused or context.unloaded or runtime.os.clock()-locked.clock>4)then
+                    release();api.reason='Native body control: wait for next jump'
+                end
+            end)
+            if not ok then api.errors+=1;api.lastError=tostring(message);release();api.reason='Body alignment unavailable'end
+        end
+        function api.Start(callback,aligned)
+            api.Stop();enabled=true;focused=true;provider=callback;onAligned=aligned;nextTry=0;install()
+            listeners[#listeners+1]=context.S.RunService.Heartbeat:Connect(api.Step)
+            if input.WindowFocusReleased then listeners[#listeners+1]=input.WindowFocusReleased:Connect(function()
+                focused=false;release();api.reason='Window unfocused: wait for next jump'
+            end)end
+            if input.WindowFocused then listeners[#listeners+1]=input.WindowFocused:Connect(function()focused=true end)end
+            for _,name in {'Ability_Current','Modifier_RedirectionJump'}do
+                listeners[#listeners+1]=player:GetAttributeChangedSignal(name):Connect(function()
+                    if player:GetAttribute('Ability_Current')=='RedirectionJump'or player:GetAttribute('Modifier_RedirectionJump')==true then
+                        release();api.reason='Redirection owns this jump'
+                    end
+                end)
+            end
+        end
+        function api.Stop()
+            enabled=false;release();uninstall();provider=nil;onAligned=nil
+            for _,connection in ipairs(listeners)do connection:Disconnect()end;table.clear(listeners)
+            handlers=nil;jumpModule=nil;blockedOwner=nil;nextTry=0;api.reason='Body alignment inactive'
+        end
+        context.maid:Give(api.Stop)
+        return api
     end
 end
 
@@ -6222,7 +6467,7 @@ return function(runtime)
         end
         return out
     end
-    function api.select(cameraPosition,cameraLook,targets,sign,cone)
+    function api.select(cameraPosition,cameraLook,targets,sign,cone,lockedLane)
         local look=flat(cameraLook)
         if not valid(cameraPosition)or not look or look.Z*sign<=.025 or type(targets)~='table'then return nil end
         cone=finite(cone)and math.clamp(cone,5,35)or 25
@@ -6230,7 +6475,7 @@ return function(runtime)
         for _,target in ipairs(targets)do
             local direction=flat(target.position-cameraPosition)
             local alignment=direction and dot(look,direction)
-            if alignment and alignment>=threshold then
+            if(not lockedLane or target.lane==lockedLane)and alignment and alignment>=threshold then
                 if not score or alignment>score then second=score;score=alignment;best=target
                 elseif not second or alignment>second then second=alignment end
             end
@@ -6242,10 +6487,11 @@ return function(runtime)
     local function wrapped(angle)return (angle+math.pi)%(2*math.pi)-math.pi end
     local presets={{name='A',angle=-math.pi/2},{name='S+A',angle=-math.pi/4},
         {name='S+D',angle=math.pi/4},{name='D',angle=math.pi/2}}
+    function api.supports(style)return model.isTsh(style)end
     function api.solve(spec)
         local targets=api.targets(spec)
         if not targets then return nil,'Court targets unavailable'end
-        local selected=api.select(spec.cameraPosition,spec.cameraLook,targets,spec.sign,spec.cone)
+        local selected=api.select(spec.cameraPosition,spec.cameraLook,targets,spec.sign,spec.cone,spec.lockedLane)
         if not selected then return nil,'Aim toward a sharp target'end
         if not model.isTsh(spec.style)then return nil,'Sharp model: TSH only'end
         if not finite(spec.normalCharge)or spec.normalCharge<.95 or spec.normalCharge>1.05 then return nil,'Use full normal charge'end
@@ -6268,6 +6514,7 @@ return function(runtime)
         local managed=spec.autoTilt~=false
         local distance=v(selected.position.X-spec.origin.X,0,selected.position.Z-spec.origin.Z).Magnitude
         local netDistance=math.abs((spec.netZ-spec.origin.Z)/heading.Z)
+        local maxError=finite(spec.maxError)and math.clamp(spec.maxError,.001,.6)or .6
         local fixed=spec.fixedTilt==true
         local best,evaluations
         evaluations=0
@@ -6307,7 +6554,7 @@ return function(runtime)
                 and math.abs(p.Z-spec.center.Z)<=spec.half.Z-selected.margin
                 and(p.Z-spec.netZ)*spec.sign>spec.radius+.5
                 and(p.Z-spec.netZ)*spec.sign<=selected.maxDepth
-            if not result.blocked and inside and math.abs(error)<=.6 then
+            if not result.blocked and inside and math.abs(error)<=maxError then
                 local candidate=control(z,magnitude)
                 if candidate then
                     local score=math.abs(error)+math.abs(candidate.partial)*.02
@@ -6315,6 +6562,7 @@ return function(runtime)
                         result.direction=heading;result.tilt=candidate.tilt;result.error=math.abs(error);result.score=score
                         result.lane=selected.lane;result.target=selected.position;result.partialDelta=math.deg(candidate.partial)
                         result.tiltName=candidate.name;result.tiltZ=z;result.modelContact=contact;result.modelBodyLook=body
+                        result.bodyAimDegrees=math.deg(math.acos(math.clamp(dot(body,heading),-1,1)))
                         result.horizontal=horizontal;result.vertical=vertical;result.gravity=gravity;best=result
                     end
                 end
@@ -6517,7 +6765,7 @@ return function(runtime)
             local properties=jump.Properties or {}
             local values=handlers.Values or {}
             local air=context.ui.toggles.airmove
-            if properties.IsRedirect or properties.IsStrafe or hum.AutoRotate==true
+            if properties.IsRedirect or properties.IsStrafe or flags.IsStrafe or hum.AutoRotate==true
                 or player:GetAttribute('Ability_Current')=='RedirectionJump'
                 or player:GetAttribute('Modifier_RedirectionJump')==true
                 or values.Flags and values.Flags.IgnoreJumpVelocity or air and air.Value then return nil,'Manual air/redirection controls'end
@@ -6598,6 +6846,11 @@ return function(runtime)
         function api.Ready()return enabled and entry~=nil and not entry.dead and entry.controls.moveFunction==entry.wrapper end
         function api.Active()
             return api.Ready()and entry.active and runtime.os.clock()-(entry.appliedAt or -math.huge)<.2
+        end
+        function api.Rebase()
+            if not entry then return end
+            entry.active=false;entry.goal=nil;entry.held=nil;entry.stroke=nil;entry.jump=nil;entry.wasSpiking=false;entry.skipStroke=nil
+            api.reason='Body aligned: waiting for fresh native input'
         end
         function api.Preview()
             if not api.Ready()then return nil,api.reason end
@@ -8099,15 +8352,15 @@ return function(runtime)
         launcher.SetEnabled(true)
         menu:AddKeybind('MenuKeybind', {text = 'Menu bind', default = 'RightShift', menuKey = true})
         menu:AddButton({label = 'Unload', text = 'Unload', tip = 'Remove the hub and undo all changes', callback = function() context.unload() end})
-        menu:AddButton({label='Performance report',text='Save',tip='Save current FPS, ping and Auto Receive counters for this test build',callback=function()
-            local report={version='V88_TESTE',environment=createPerformance(runtime).snapshot(),
+        menu:AddButton({label='Performance report',text='Save',tip='Save current FPS, ping, Auto Receive and Sharp diagnostics for this test build',callback=function()
+            local report={version='V89_TESTE',environment=createPerformance(runtime).snapshot(),corner=context.autoCornerStats,
                 receive=type(context.receivePerformance)=='function' and context.receivePerformance() or nil,
                 live_server_acceptance_verified=false,time=runtime.os.time()}
             local ok,body=pcall(http.JSONEncode,http,report)
             if not ok then ui.notify('Could not encode performance report.',5);return end
             local config=context.config
             if not config or type(config.writeSetting)~='function' then ui.notify('File saving is unavailable in this executor.',5);return end
-            local path=config.folder..'/performance_V88.json';local saved,message=config.writeSetting(path,body)
+            local path=config.folder..'/performance_V89.json';local saved,message=config.writeSetting(path,body)
             ui.notify(saved and ('Report saved: '..path) or ('Could not save report: '..tostring(message)),6)
         end})
         local keybinds = ui.group('UI Settings', 'Keybinds', 'Left')
@@ -8954,7 +9207,7 @@ end
 children('hitboxenable',{'hitboxsize','hitboxcolor'})
 children('autoreceive',{'autoreceivetrigger','autoreceiverange','autoreceiveleadtime','autoreceivepower','autoreceivemove','autoreceiveturn','autoreceivetiming'})
 children('dataautospin',{'dataautosearch','dataautotargets','dataautostatus','dataautotimeout','dataautotimeoutseconds'},true)
-children('autocorner',{'autocornerreach','autocornersharpdepth','autocornersharpmargin','autocornersharpcone','autocornerpartial','autocornersharptargets','autocornerstatus'})
+children('autocorner',{'autocornerreach','autocorneralign','autocornersharpdepth','autocornersharpmargin','autocornersharpcone','autocornerpartial','autocornersharptargets','autocornerstatus'})
 children('maxchargeminimum',{'maxchargeminpercent'})
 children('autocounter',{'autocountermove','autocounternetrange','autocounterlateral','autocounterdelay','autocounterjump'})
 children('kisukidive',{'kisukicharge','kisukiaim'})

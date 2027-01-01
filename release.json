@@ -1,7 +1,7 @@
 {
-  "version": "V88_TESTE",
+  "version": "V89_TESTE",
   "channel": "test",
-  "previous_version": "V87_TESTE",
+  "previous_version": "V88_TESTE",
   "loader_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
   "entrypoint": "remix.lua",
   "modules": [
@@ -85,10 +85,11 @@
     "luau/ui/floating_action.luau",
     "luau/ui/control_spacing.luau",
     "luau/ui/menu_launcher.luau",
-    "luau/features/visual_selector.luau"
+    "luau/features/visual_selector.luau",
+    "luau/features/corner_body_align.luau"
   ],
-  "bundle_header": "-- sterling remix V88 TESTE | Current UI with balanced spacing, compact mobile symbol and searchable visual selectors.",
-  "sha256": "44b924913c805526944c75219d43b3c11f13e44686799873cd66e844486bcdaa",
+  "bundle_header": "-- sterling remix V89 TESTE | Grounded corner alignment, fixed airborne heading and fresh native Sharp contact checks.",
+  "sha256": "014b56b75dcc60024c5e69a38a253239adb9a116265e29231e9556516884ed21",
   "historical_luau_checks": 17304,
   "historical_validation": "validation/V56_original.json",
   "release_date": "2027-01-01",

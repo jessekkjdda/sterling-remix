@@ -58,7 +58,19 @@ return function(options)
         ctx.S.RunService.PostSimulation:Fire(delta)
     end
     f.jump={Client={Player=ctx.LP,Character=ctx.LP.Character,Humanoid=f.localHum,Root=f.localRoot,Joint=f.joint},State={LastTilt=v(0,1,0),HasLifted=true,HasLanded=false},Properties={}}
-    jump.moduleValue={_CachedContext=f.jump}
+    jump.moduleValue={_CachedContext=f.jump};f.nativeJumpModule=jump.moduleValue
+    f.nativeJumpEntries=0
+    f.nativeEntry=function(frame,tag)
+        f.nativeJumpEntries+=1
+        if f.nativeEntryError then error('native-jump-entry-error')end
+        if f.nativeEntryCallback then f.nativeEntryCallback(frame)end
+        f.flags.jumping=true;frame.Client.Humanoid.Jump=true
+        frame.Client.Humanoid:GetPropertyChangedSignal('Jump'):Fire()
+        frame.Client.Humanoid.AutoRotate=frame.Properties.IsRedirect==true or frame.State.IsStrafe==true
+        return 'native-entry',nil,tag,42
+    end
+    f.validation={enterJumpState=f.nativeEntry}
+    f.instance('Validation','ModuleScript',jump).moduleValue=f.validation
     f.localHum.FloorMaterial=r.Enum.Material.Air;f.localHum.AutoRotate=false
     f.controls={controlsEnabled=true,activeController={enabled=true},humanoid=f.localHum,inputMoveVector=v(0,0,0)}
     f.manualWorldInput=v(0,0,0);f.moveCalls={}
@@ -89,7 +101,23 @@ return function(options)
     end}
     f.nativeTiltOriginal=f.tiltPhysics._handleTilt
     physics.moduleValue=f.tiltPhysics
+    function f.ground()
+        f.jump.State.HasLanded=true;f.flags.jumping=false
+        f.localHum.FloorMaterial=r.Enum.Material.Ground;f.localHum.AutoRotate=true;f.localHum.Jump=false
+        f.frame(1/30)
+    end
+    function f.enterGroundJump(properties)
+        local old=f.jump
+        f.jump={Client=old.Client,State={LastTilt=v(0,1,0),HasLifted=false,HasLanded=false},Properties=properties or {}}
+        f.nativeJumpModule._CachedContext=f.jump
+        return f.validation.enterJumpState(f.jump,'entry-tag')
+    end
+    function f.lift()
+        f.jump.State.HasLifted=true;f.localHum.FloorMaterial=r.Enum.Material.Air;f.frame(1/30);f.frame(1/30)
+    end
     require('../../luau/features/autocorner')(r)(ctx)
+    -- Historical tests exercise the pre-alignment path. V89 tests opt in and create a fresh jump.
+    f.fire('autocorneralign',options and options.align==true or false)
     f.fire('autocorner',true)
     local function packet()
         return {Move='Spike',BallId='7',Charge=1,SpecialCharge=.98,LookVector=v(0,0,sign),

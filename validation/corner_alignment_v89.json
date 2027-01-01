@@ -1,0 +1,83 @@
+{
+  "version": "V89_TESTE",
+  "passed": true,
+  "bundle_sha256": "014b56b75dcc60024c5e69a38a253239adb9a116265e29231e9556516884ed21",
+  "behavior": {
+    "coordinator": "Sharp coordinates a selected corner, grounded initial heading, native continuous tilt and equivalent partial; camera is free.",
+    "body_turn": "One horizontal CFrame write after native jump validation and before launch, only on the ground with an unlifted context. Heartbeat never rotates.",
+    "target": "Lane/depth/margin reserved for this jump; changing them affects the next jump. Camera can reject the reserved point but cannot switch sides in flight.",
+    "native_entry": "Original validation executes once, preserving complete return tuple and propagating original errors. Read-only, late or missing capability preserves the native jump.",
+    "native_tilt": "PlayerModule original move callback and original game tilt routine produce the actual tilt. No joint write or outgoing TiltDirection rewrite.",
+    "airborne_turns_by_hub": 0,
+    "camera_writes": 0,
+    "extra_interact_calls": 0,
+    "contacts": "Fresh actual ball position and actual body-local contact at RPC. Cache invalidates on ball/body/camera/tilt/charge/context changes.",
+    "predicted_error_tolerance_studs": {
+      "aligned": 0.25,
+      "comparison_alignment_off": 0.6
+    },
+    "handoff": "Shared rotation ownership keeps delayed Auto Shift from replacing Sharp or replaying at landing. Native Redirection/Strafe/air control cancels this jump; no midair reacquisition.",
+    "settings": "Align body on jump defaults on in the existing Auto Corner card and persists on desktop/mobile; off retains the prior input-only path.",
+    "diagnostics": "Performance report includes serializable Sharp contact, body/aim angle, applied/skipped counters, predicted landing and error."
+  },
+  "package_checks": {
+    "compiled": 180,
+    "loader": 48,
+    "public_features": 15857
+  },
+  "focused_suites": [
+    {
+      "name": "test_corner_alignment_v89",
+      "checks": 210,
+      "mismatches": 0
+    },
+    {
+      "name": "test_sharp_accuracy_v89",
+      "checks": 729,
+      "mismatches": 0
+    }
+  ],
+  "focused_checks": 939,
+  "independent_prediction_test": {
+    "feasible_cases": 172,
+    "frames_per_second": [
+      30,
+      60,
+      144
+    ],
+    "both_teams_and_sides": true,
+    "max_error_studs_in_model": 0.00016371608172038028,
+    "reference": "Separate gravity-first discrete integration of the encoded native tilt using the existing empirical velocity model. Not observed server landings."
+  },
+  "protected_unchanged_files": [
+    "loader.lua",
+    "luau/ui/winds_original_vendor.luau",
+    "luau/ui/winds_original_menu.luau",
+    "luau/ui/control_spacing.luau",
+    "luau/ui/menu_launcher.luau",
+    "luau/features/ball_hitbox.luau",
+    "luau/features/akari_dash.luau",
+    "luau/features/hitbox.luau",
+    "luau/features/movement.luau",
+    "luau/features/autoreceive.luau",
+    "luau/features/receive_native.luau",
+    "luau/features/receive_range.luau",
+    "luau/features/autoshiftlock.luau",
+    "luau/features/corner_tsh_model.luau",
+    "luau/features/sharp_flight.luau",
+    "luau/features/tsh_bar_minimum.luau",
+    "luau/features/tsh_bar_lock.luau",
+    "luau/features/data_auto_spin.luau",
+    "luau/features/scoreeffect.luau"
+  ],
+  "model_coefficients_unchanged": true,
+  "live_roblox_execution": false,
+  "real_mobile_device_test": false,
+  "server_accuracy_percentage_measured": false,
+  "limitations": [
+    "Native instances, jump boundaries, input, UI, RPC and devices are simulated in local tests.",
+    "The empirical model remains limited to the measured TSH charge/power/gravity/contact domain. Grounded alignment reduces body/aim divergence but does not prove the launch formula.",
+    "No measured real-match accuracy percentage; 0.25 stud is predicted tolerance, not a server precision guarantee.",
+    "No hub turn after native lift. A missed/late ground entry waits for the next jump instead of correcting in the air."
+  ]
+}

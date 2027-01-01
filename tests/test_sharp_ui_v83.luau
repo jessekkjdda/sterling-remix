@@ -20,6 +20,7 @@ for _,platform in {'Windows','Android','IOS','WindowsTouch'}do
         check(ui.options[id].control.Card==corner,'sharp option stays in existing Auto Corner card: '..id)
     end
     check(ui.toggles.autocornersharptargets.control.Card==corner,'guide toggle stays in the same card')
+    check(ui.toggles.autocorneralign.Value and ui.toggles.autocorneralign.control.Card==corner,'grounded alignment defaults on inside the existing Auto Corner card')
     local diagnostic,statusIndex,depthIndex
     for index,control in ipairs(ui.window.LogicalControls)do
         if control.Id=='autocornerstatus'then diagnostic=control;statusIndex=index end
@@ -51,13 +52,16 @@ for _,platform in {'Windows','Android','IOS','WindowsTouch'}do
     check(active==1,'queued rapid mode changes cannot leave conflicting toggles')
     ui.options.autocornersharpdepth:SetValue(8.5);ui.options.autocornersharpmargin:SetValue(3)
     ui.options.autocornersharpcone:SetValue(18);ui.options.autocornerpartial:SetValue(45)
+    ui.toggles.autocorneralign:SetValue(false)
     ui.toggles.autocornersharptargets:SetValue(true);ui.toggles.maxchargeminimum:SetValue(true);percent:SetValue(87)
     for _=1,6 do f.drain()end
     check(c.tshMinimumStats.enabled and c.tshMinimumStats.threshold==87,'latest mode state and percentage agree with UI')
     local saved=c.config.serialize();check(saved.options.autocornersharpdepth==8.5 and saved.options.maxchargeminpercent==87,'sharp and minimum use ordinary config persistence')
+    check(saved.toggles.autocorneralign==false,'alignment can be disabled for comparison and saved normally')
     c.config.flush();c.unload();f.drain()
     local nextF,nextC=boot()
     check(nextC.ui.options.autocornersharpdepth.Value==8.5 and nextC.ui.options.autocornerpartial.Value==45,'fresh session restores precise sharp controls')
+    check(nextC.ui.toggles.autocorneralign.Value==false,'fresh session preserves the chosen alignment mode on desktop/mobile')
     check(nextC.ui.toggles.maxchargeminimum.Value and nextC.tshMinimumStats.enabled and nextC.tshMinimumStats.threshold==87,'threshold restores before Minimum enables')
     check(nextC.ui.options.autoreceivetrigger.Value=='Range'and nextC.ui.options.autoreceiveleadtime.Value==.3,'V82 receive defaults remain intact')
     nextC.ui.options.autocornerreach:SetValue('Back corners');nextF.drain()

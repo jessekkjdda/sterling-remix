@@ -1,8 +1,9 @@
--- V86: native PlayerModule movement drives the game tilt; the attack keeps that native TiltDirection.
+-- V89: select once at grounded native entry; Sharp owns tilt/partial for that body frame.
 local createTrajectory=require('./corner_trajectory')
 local createSharp=require('./sharp_cut')
 local createMarkers=require('./sharp_markers')
 local createPose=require('./sharp_pose')
+local createBody=require('./corner_body_align')
 return function(runtime)
     local vector=runtime.Vector3.new
     local trajectory=createTrajectory(runtime)
@@ -17,7 +18,10 @@ return function(runtime)
         local mode,depth,margin,cone,partialAssist,showTargets='Sharp cut',10,2,25,60,false
         local markers=createMarkers(runtime)(context)
         local pose=createPose(runtime)(context)
+        local body=createBody(runtime)(context)
+        local alignOnJump=true
         local prepared,prepare,sharpPlan
+        local startBody
         local cache=setmetatable({},{__mode='k'})
         local stats={enabled=false,mode=mode,attempts=0,aimed=0,skipped=0,errors=0,last='Sharp Cut ready'}
         context.autoCornerStats=stats
@@ -140,10 +144,13 @@ return function(runtime)
             pose.Step()
             if prepare then prepare()end
             stats.nativeTiltReady=pose.Ready();stats.nativeInputFrames=pose.applied;stats.nativeInputErrors=pose.errors;stats.nativeTiltActive=pose.Active()
+            stats.alignOnJump=alignOnJump;stats.bodyAligned=body.applied;stats.bodyErrors=body.errors;stats.bodyStatus=body.reason
             if mode=='Sharp cut'and showTargets then
                 local sign=data.index==1 and 1 or data.index==2 and -1 or root.Position.Z<data.netZ and 1 or -1
-                local targets=sharp.targets({center=center,half=half,floor=floor,radius=radius,netZ=data.netZ,net=data.net,sign=sign,depth=depth,margin=margin})
-                local camera=world.CurrentCamera;local selected=camera and sharp.select(camera.CFrame.Position,camera.CFrame.LookVector,targets,sign,cone)
+                local selection=alignOnJump and body.Selection()
+                local target=selection and selection.target
+                local targets=sharp.targets({center=center,half=half,floor=floor,radius=radius,netZ=data.netZ,net=data.net,sign=sign,depth=target and target.depth or depth,margin=target and target.margin or margin})
+                local camera=world.CurrentCamera;local selected=camera and sharp.select(camera.CFrame.Position,camera.CFrame.LookVector,targets,sign,cone,target and target.lane)
                 local sent=selected and stats.sentLane==selected.lane and stats.lastShotClock and runtime.os.clock()-stats.lastShotClock<1.5
                 pcall(markers.Show,targets,selected and selected.lane,sent)
             else markers.Hide()end
@@ -188,6 +195,11 @@ return function(runtime)
             if math.abs(look.X)>.0001 then side=look.X>0 and 1 or -1
             else side=dot(left.Unit,look)>dot(right.Unit,look) and -1 or 1 end
             local target=vector(data.center.X+side*data.half.X,data.floor+data.radius,z)
+            if alignOnJump then
+                local selection=body.Selection()
+                if not selection or selection.root~=data.root or selection.target.mode~=mode or look.Z*sign<=.025 then return nil end
+                target=selection.target.position
+            end
             local charge=finite(payload.Power) and payload.Power or finite(payload.Charge) and payload.Charge or 1
             local special=finite(payload.SpecialCharge) and payload.SpecialCharge or 0
             local key=string.format('%s:%.0f:%.0f',data.style,charge*20,special*10)
@@ -220,6 +232,9 @@ return function(runtime)
             if not pose.Ready()or not preview and not pose.Active()then return nil,pose.reason end
             local camera=world.CurrentCamera
             if not camera then return nil,'Camera unavailable'end
+            local selection=alignOnJump and body.Selection()
+            if alignOnJump and(not selection or selection.root~=data.root or selection.target.mode~=mode)then return nil,body.reason end
+            local locked=selection and selection.target
             local ball,distance=nil,math.huge
             for _,candidate in ipairs(data.balls)do
                 if candidate.part.Parent and(preview and payload.BallId==nil or tostring(candidate.id)==tostring(payload.BallId))then
@@ -240,7 +255,8 @@ return function(runtime)
             local sign=data.index==1 and 1 or data.index==2 and -1 or pivot.Position.Z<data.netZ and 1 or -1
             if payload.ClientCanRunSpecial==false and finite(payload.SpecialCharge)and payload.SpecialCharge>.03 then return nil,'TSH special not active'end
             return sharp.solve({origin=origin,contact=contact,center=data.center,half=data.half,floor=data.floor,radius=data.radius,
-                netZ=data.netZ,net=data.net,sign=sign,depth=depth,margin=margin,cone=cone,partialAssist=partialAssist,
+                netZ=data.netZ,net=data.net,sign=sign,depth=locked and locked.depth or depth,margin=locked and locked.margin or margin,cone=cone,partialAssist=partialAssist,
+                lockedLane=locked and locked.lane,maxError=alignOnJump and .25 or .6,
                 cameraPosition=camera.CFrame.Position,cameraLook=camera.CFrame.LookVector,bodyLook=pivot.LookVector,
                 tilt=payload.TiltDirection,style=data.style,spikePower=data.spikePower,gravity=data.gravity,step=data.step,
                 normalCharge=payload.Charge,charge=payload.SpecialCharge,fixedTilt=not preview})
@@ -260,8 +276,52 @@ return function(runtime)
         end
         local function startPose()
             pose.Start(function()
-                if prepared and snapshot and prepared.root==snapshot.root and runtime.os.clock()<=prepared.expires then return prepared.tilt end
+                if prepared and snapshot and prepared.root==snapshot.root and runtime.os.clock()<=prepared.expires
+                    and(not alignOnJump or body.Selection())then
+                    local look=prepared.root.CFrame.LookVector
+                    if dot(look,prepared.modelBodyLook)>.9999 then return prepared.tilt end
+                end
             end)
+        end
+        startBody=function()
+            body.Stop()
+            if not enabled or not alignOnJump then return end
+            body.Start(function()
+                collect(0)
+                local data=snapshot;local camera=world.CurrentCamera
+                if not data or data.serving or not data.root.Parent or runtime.os.clock()-data.clock>.2 or not camera then return end
+                local sign=data.index==1 and 1 or data.index==2 and -1 or data.root.Position.Z<data.netZ and 1 or -1
+                local target
+                if mode=='Sharp cut'then
+                    if not sharp.supports(data.style)then return end
+                    local targets=sharp.targets({center=data.center,half=data.half,floor=data.floor,radius=data.radius,netZ=data.netZ,net=data.net,sign=sign,depth=depth,margin=margin})
+                    target=sharp.select(camera.CFrame.Position,camera.CFrame.LookVector,targets,sign,cone)
+                else
+                    local look=camera.CFrame.LookVector
+                    if not valid(look)or look.Z*sign<=.025 then return end
+                    local side=look.X>=0 and 1 or -1
+                    target={position=vector(data.center.X+side*data.half.X,data.floor+data.radius,data.center.Z+sign*data.half.Z),lane=-side*sign>0 and 'Right'or 'Left'}
+                end
+                if not target then return end
+                return {position=target.position,lane=target.lane,mode=mode,depth=depth,margin=margin}
+            end,function()
+                prepared=nil;table.clear(cache);pose.Rebase()
+                collect(0)
+            end)
+        end
+        local function signature(payload)
+            local data=snapshot;local camera=world.CurrentCamera;local origin
+            if data then for _,candidate in ipairs(data.balls)do
+                if tostring(candidate.id)==tostring(payload.BallId)then origin=candidate.part.Parent and candidate.part.Position;break end
+            end end
+            return {snapshot=data,root=data and data.root.CFrame,camera=camera and camera.CFrame,origin=origin,tilt=payload.TiltDirection,
+                charge=payload.Charge,special=payload.SpecialCharge,canSpecial=payload.ClientCanRunSpecial,selection=body.Selection()}
+        end
+        local function sameSignature(a,b)
+            if not a then return false end
+            for key,value in pairs(b)do if a[key]~=value then return false end end
+            for key,value in pairs(a)do if b[key]~=value then return false end end
+            return true
         end
         local function intercept(payload)
             if not enabled or type(payload)~='table' or payload.Move~='Spike' then return false end
@@ -271,10 +331,11 @@ return function(runtime)
             local ok=pcall(function()
                 local entry=cache[payload]
                 local now=runtime.os.clock()
-                if not entry or now-entry.clock>.05 or entry.key~=payload.Key or entry.ball~=payload.BallId then
+                local current=signature(payload)
+                if not entry or now-entry.clock>.05 or entry.key~=payload.Key or entry.ball~=payload.BallId or not sameSignature(entry.signature,current)then
                     stats.attempts+=1
                     local result,reason=sharpPlan(payload)
-                    entry={result=result or false,clock=now,key=payload.Key,ball=payload.BallId};cache[payload]=entry
+                    entry={result=result or false,clock=now,key=payload.Key,ball=payload.BallId,signature=current};cache[payload]=entry
                     if not result then stats.skipped+=1;stats.sentLane=nil;stats.lastShotClock=now;stats.last=reason or 'Native spike'end
                 end
                 if entry.result and snapshot and snapshot.root.Parent and not snapshot.serving then
@@ -282,6 +343,8 @@ return function(runtime)
                     payload.LookVector=result.direction;payload.Direction=result.direction;applied=true
                     if not entry.applied then
                         entry.applied=true;stats.aimed+=1;stats.lane=result.lane;stats.partialDelta=result.partialDelta;stats.tiltName=result.tiltName;stats.bodyTiltZ=result.tiltZ;stats.predictedError=result.error
+                        stats.contactX=result.modelContact.X;stats.contactY=result.modelContact.Y;stats.contactZ=result.modelContact.Z
+                        stats.bodyAimDegrees=result.bodyAimDegrees;stats.predictedX=result.position.X;stats.predictedZ=result.position.Z
                         stats.sentLane=result.lane;stats.lastShotClock=now
                         stats.last=string.format('Applied %s | native tilt retained',result.lane)
                     end
@@ -298,7 +361,7 @@ return function(runtime)
             value=value==true
             if value==enabled then return end
             if not value then
-                enabled=false;prepared=nil;pose.Stop();snapshot=nil;pendingShot=nil;stats.enabled=false;table.clear(cache);markers.Hide()
+                enabled=false;prepared=nil;body.Stop();pose.Stop();snapshot=nil;pendingShot=nil;stats.enabled=false;table.clear(cache);markers.Hide()
                 if render then render:Disconnect();render=nil end
                 if removeHook then removeHook();removeHook=nil end
                 if context.autoCornerAim==intercept then context.autoCornerAim=nil end
@@ -312,20 +375,24 @@ return function(runtime)
                 local toggle=ui.toggles.autocorner;if toggle then toggle:SetValue(false,true) end
                 return
             end
-            enabled=true;stats.enabled=true;frameElapsed=0;if mode=='Sharp cut'then startPose()end;sample();render=world and context.S.RunService.RenderStepped:Connect(sample)
+            enabled=true;stats.enabled=true;frameElapsed=0;if mode=='Sharp cut'then startPose()end;sample();startBody();render=world and context.S.RunService.RenderStepped:Connect(sample)
             context.autoCornerAim=intercept
             context.autoSharpAim=mode=='Sharp cut'and sharpFirst or nil
         end
         for _,name in {'Context_IsServing','Context_IsHitting'} do context.maid:Give(player:GetAttributeChangedSignal(name):Connect(function() if enabled then sample() end end)) end
         context.maid:Give(function() setEnabled(false) end)
         local group=context.spikeGroup or ui.group('Main','Auto Corner','Right')
-        group:AddToggle('autocorner',{text='Auto Corner',tip='TSH Sharp Cut uses native movement input for tilt; camera remains under your control',callback=setEnabled})
+        group:AddToggle('autocorner',{text='Auto Corner',tip='Sharp coordinates the grounded jump heading, native tilt and partial; camera stays free',callback=setEnabled})
+        group:AddToggle('autocorneralign',{text='Align body on jump',tip='Choose a corner before jumping. Turns once before launch and holds the heading in flight; Redirection keeps priority.',default=true,callback=function(value)
+            alignOnJump=value==true;prepared=nil;table.clear(cache);pose.Rebase();startBody();if enabled then sample()end
+        end})
         local targetOption
         targetOption=group:AddDropdown('autocornerreach',{text='Corner target',values={'Sharp cut','Back corners'},default='Sharp cut',callback=function(value)
             -- Migrate old All/Nearest profiles without changing their saved option ID.
             if value~='Back corners'and value~='Sharp cut'then value='Back corners';if targetOption then targetOption:SetValue(value,true)end end
             mode=value;stats.mode=value;stats.last=value=='Sharp cut'and 'Sharp Cut ready'or 'Back corners active';table.clear(cache);pendingShot=nil;prepared=nil;frameElapsed=0
             if enabled and mode=='Sharp cut'then pose.Stop();startPose()else pose.Stop()end
+            startBody()
             context.autoSharpAim=enabled and mode=='Sharp cut'and sharpFirst or nil
             if enabled then sample()end
         end})

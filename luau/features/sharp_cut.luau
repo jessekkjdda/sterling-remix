@@ -33,7 +33,7 @@ return function(runtime)
         end
         return out
     end
-    function api.select(cameraPosition,cameraLook,targets,sign,cone)
+    function api.select(cameraPosition,cameraLook,targets,sign,cone,lockedLane)
         local look=flat(cameraLook)
         if not valid(cameraPosition)or not look or look.Z*sign<=.025 or type(targets)~='table'then return nil end
         cone=finite(cone)and math.clamp(cone,5,35)or 25
@@ -41,7 +41,7 @@ return function(runtime)
         for _,target in ipairs(targets)do
             local direction=flat(target.position-cameraPosition)
             local alignment=direction and dot(look,direction)
-            if alignment and alignment>=threshold then
+            if(not lockedLane or target.lane==lockedLane)and alignment and alignment>=threshold then
                 if not score or alignment>score then second=score;score=alignment;best=target
                 elseif not second or alignment>second then second=alignment end
             end
@@ -53,10 +53,11 @@ return function(runtime)
     local function wrapped(angle)return (angle+math.pi)%(2*math.pi)-math.pi end
     local presets={{name='A',angle=-math.pi/2},{name='S+A',angle=-math.pi/4},
         {name='S+D',angle=math.pi/4},{name='D',angle=math.pi/2}}
+    function api.supports(style)return model.isTsh(style)end
     function api.solve(spec)
         local targets=api.targets(spec)
         if not targets then return nil,'Court targets unavailable'end
-        local selected=api.select(spec.cameraPosition,spec.cameraLook,targets,spec.sign,spec.cone)
+        local selected=api.select(spec.cameraPosition,spec.cameraLook,targets,spec.sign,spec.cone,spec.lockedLane)
         if not selected then return nil,'Aim toward a sharp target'end
         if not model.isTsh(spec.style)then return nil,'Sharp model: TSH only'end
         if not finite(spec.normalCharge)or spec.normalCharge<.95 or spec.normalCharge>1.05 then return nil,'Use full normal charge'end
@@ -79,6 +80,7 @@ return function(runtime)
         local managed=spec.autoTilt~=false
         local distance=v(selected.position.X-spec.origin.X,0,selected.position.Z-spec.origin.Z).Magnitude
         local netDistance=math.abs((spec.netZ-spec.origin.Z)/heading.Z)
+        local maxError=finite(spec.maxError)and math.clamp(spec.maxError,.001,.6)or .6
         local fixed=spec.fixedTilt==true
         local best,evaluations
         evaluations=0
@@ -118,7 +120,7 @@ return function(runtime)
                 and math.abs(p.Z-spec.center.Z)<=spec.half.Z-selected.margin
                 and(p.Z-spec.netZ)*spec.sign>spec.radius+.5
                 and(p.Z-spec.netZ)*spec.sign<=selected.maxDepth
-            if not result.blocked and inside and math.abs(error)<=.6 then
+            if not result.blocked and inside and math.abs(error)<=maxError then
                 local candidate=control(z,magnitude)
                 if candidate then
                     local score=math.abs(error)+math.abs(candidate.partial)*.02
@@ -126,6 +128,7 @@ return function(runtime)
                         result.direction=heading;result.tilt=candidate.tilt;result.error=math.abs(error);result.score=score
                         result.lane=selected.lane;result.target=selected.position;result.partialDelta=math.deg(candidate.partial)
                         result.tiltName=candidate.name;result.tiltZ=z;result.modelContact=contact;result.modelBodyLook=body
+                        result.bodyAimDegrees=math.deg(math.acos(math.clamp(dot(body,heading),-1,1)))
                         result.horizontal=horizontal;result.vertical=vertical;result.gravity=gravity;best=result
                     end
                 end

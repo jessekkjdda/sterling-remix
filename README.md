@@ -2,7 +2,35 @@
 
 Hub em Luau com código organizado por módulo e um carregador fixo pelo GitHub.
 
-Esta pasta contém **V88_TESTE**, preparada sobre a V87 do loader normal.
+Esta pasta contém **V89_TESTE**, preparada sobre a V88 do loader normal.
+
+O Sharp coordena a direção inicial, o tilt nativo contínuo e o partial equivalente.
+Com **Align body on jump** ligado (padrão), mire um dos dois pontos antes de pular.
+A rotina de entrada do pulo nativo é chamada uma vez; depois da validação e antes
+do lançamento, o corpo alinha a direção horizontal ao alvo. O alvo fica reservado
+para esse pulo. A câmera permanece livre e o hub não gira o corpo durante o voo.
+Ligar no ar, pulo duplo, validação atrasada ou perder o controle do corpo espera o
+próximo pulo no chão. Alterar profundidade/margem durante o voo vale no próximo pulo.
+Desligar esse ajuste conserva o caminho anterior para comparação.
+
+O Sharp usa a posição atual da bola e o referencial real do corpo na cortada.
+Mudanças de contato, orientação, câmera, carga e tilt invalidam o cálculo guardado
+da mesma tentativa; nenhum cálculo de um pulo anterior orienta o próximo.
+Com o alinhamento ligado, só aplica soluções com erro **previsto** até0,25stud,
+em vez da tolerância anterior de0,6stud. Isso é tolerância matemática do modelo,
+não uma medida de precisão no servidor. Os coeficientes das medições TSH continuam
+os mesmos e o envio conserva o tilt que o jogo realmente produziu.
+
+Auto Shift mantém seu funcionamento original quando o Auto Corner está desligado.
+Durante um pulo alinhado, ambos compartilham a posse da rotação: a virada atrasada
+do Auto Shift não sobrescreve o canto nem é repetida ao aterrissar. Redirectional
+Jump/Strafe e habilidades de controle aéreo têm prioridade e cancelam a assistência
+desse pulo. O Sharp não tenta recuperá-la girando o corpo no ar.
+
+O relatório em **UI Settings > Performance report** salva também o estado do Sharp,
+contato, orientação corpo/mira e ponto/erro previstos, em performance_V89.json.
+Validação e limites: validation/corner_alignment_v89.json. Falta playtest real
+no Roblox/executor para medir o ganho nas cortadas.
 
 A atualização mantém a **UI Winds atual**: mesmas abas, fontes, cores, controles e
 estrutura. Os conceitos de redesenho apresentados anteriormente não foram usados
@@ -28,7 +56,8 @@ selecionados e salvos continuam sendo os IDs originais. Busca também por ID, ig
 maiúsculas/acentos comuns e mantém escolhas que ficam fora do filtro. A linha No
 matches não apaga uma seleção. O texto temporário da busca não vai para o perfil.
 
-As rotinas de hitbox, dash Akari, Auto Receive, Auto Shift, Sharp e TSH são as daV87.
+As rotinas de hitbox, dash Akari, Auto Receive, Auto Shift e TSH foram preservadas.
+O Sharp recebe os ajustes de alinhamento e cálculo descritos acima.
 Os corpos que aplicam os visuais também foram preservados; mudam seus seletores.
 Testes e limites desta atualização: validation/ui_refinement_v88.json. Engine,
 renderização, arquivos e eventos de toque foram simulados; falta playtest no Roblox.
@@ -71,8 +100,10 @@ O Sharp usa agora a entrada NATIVA de movimento: o adaptador passa uma direção
 callback original de `PlayerModule:GetControls().moveFunction`, o mesmo caminho de
 WASD/analógico. O jogo recebe `MoveDirection` e sua rotina original de pulo calcula
 pose, C0, `Values.TiltDirection` e as chamadas normais de `UpdateTilt`.
-A camada artificial em Transform da V85 foi retirada. O hub não substitui a função
-de tilt/pulo, não escreve juntas/valores de tilt e não envia teclas sintéticas.
+A camada artificial em Transform da V85 foi retirada. O hub não substitui a física
+de pulo nem a rotina de tilt, não escreve juntas/valores de tilt e não envia teclas
+sintéticas. O alinhamento opcional envolve apenas a entrada nativa de validação,
+preserva seus argumentos/retornos/erros e é restaurado ao desligar a função.
 
 A direção é contínua, equivalente ao analógico do jogo, para permitir o ajuste de
 partial sem girar a câmera do usuário. O planejador escolhe A/D/S+A/S+D/neutro e o
