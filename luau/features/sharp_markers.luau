@@ -6,8 +6,9 @@ return function(runtime)
             if folder then folder:Destroy();folder=nil end
             table.clear(entries)
         end
-        function api.Show(targets,selected,sent)
+        function api.Show(targets,selected,sent,prefix)
             if not targets then api.Hide();return end
+            prefix=prefix or 'Sharp'
             if not folder or not folder.Parent then
                 api.Hide();folder=runtime.Instance.new('Folder');folder.Name=context.tag..'_SharpTargets';folder.Parent=context.S.Workspace
             end
@@ -27,7 +28,7 @@ return function(runtime)
                 entry.part.Position=target.position
                 local chosen=target.lane==selected
                 local color=chosen and(sent and runtime.Color3.fromRGB(98,232,156)or runtime.Color3.fromRGB(255,201,105))or runtime.Color3.fromRGB(119,177,255)
-                entry.text.Text='Sharp '..target.lane..(chosen and(sent and ' | assisted'or ' | selected')or '')
+                entry.text.Text=prefix..' '..target.lane..(chosen and(sent and ' | assisted'or ' | selected')or '')
                 entry.part.Color=color;entry.part.Transparency=chosen and .1 or .35;entry.text.TextColor3=color
             end
         end

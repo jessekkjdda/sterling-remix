@@ -20,6 +20,7 @@ for _,platform in {'Windows','Android','IOS','WindowsTouch'}do
         check(ui.options[id].control.Card==corner,'sharp option stays in existing Auto Corner card: '..id)
     end
     check(ui.toggles.autocornersharptargets.control.Card==corner,'guide toggle stays in the same card')
+    check(ui.options.autocornersharpdepth.control.Name=='Target depth'and ui.toggles.autocornersharptargets.control.Name=='Show targets','shared placement controls have mode-neutral names and keep their existing IDs')
     check(ui.toggles.autocorneralign.Value and ui.toggles.autocorneralign.control.Card==corner,'grounded alignment defaults on inside the existing Auto Corner card')
     local diagnostic,statusIndex,depthIndex
     for index,control in ipairs(ui.window.LogicalControls)do
@@ -66,6 +67,9 @@ for _,platform in {'Windows','Android','IOS','WindowsTouch'}do
     check(nextC.ui.options.autoreceivetrigger.Value=='Range'and nextC.ui.options.autoreceiveleadtime.Value==.3,'V82 receive defaults remain intact')
     nextC.ui.options.autocornerreach:SetValue('Back corners');nextF.drain()
     check(nextC.autoCornerStats.mode=='Back corners','legacy back-corner mode remains selectable')
+    check(nextC.ui.options.autocornersharpdepth.Value==8.5 and nextC.ui.options.autocornersharpmargin.Value==3,'Back uses the same persisted placement settings')
+    nextC.ui.options.autocornerreach:SetValue('Sharp cut');nextF.drain()
+    check(nextC.ui.options.autocornersharpdepth.Value==8.5 and nextC.ui.options.autocornersharpmargin.Value==3,'returning to Sharp preserves the shared positions')
     nextC.unload();nextF.drain();print('SHARP_MINIMUM_UI_PLATFORM',platform)
 end
 print('SHARP_UI_V83_CHECKS',checks,'MISMATCH',0)

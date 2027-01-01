@@ -1,4 +1,4 @@
--- V89: select once at grounded native entry; Sharp owns tilt/partial for that body frame.
+-- V90: both modes share target placement; Back retains its existing trajectory and native tilt.
 local createTrajectory=require('./corner_trajectory')
 local createSharp=require('./sharp_cut')
 local createMarkers=require('./sharp_markers')
@@ -106,6 +106,21 @@ return function(runtime)
                 end
             end
         end
+        local function targetPoints(data,locked)
+            local sign=data.index==1 and 1 or data.index==2 and -1 or data.root.Position.Z<data.netZ and 1 or -1
+            return sharp.targets({center=data.center,half=data.half,floor=data.floor,radius=data.radius,netZ=data.netZ,net=data.net,sign=sign,
+                depth=locked and locked.depth or depth,margin=locked and locked.margin or margin}),sign
+        end
+        local function backTarget(origin,look,targets)
+            if not targets then return end
+            local left=vector(targets[1].position.X-origin.X,0,targets[1].position.Z-origin.Z)
+            local right=vector(targets[2].position.X-origin.X,0,targets[2].position.Z-origin.Z)
+            if left.Magnitude<.001 or right.Magnitude<.001 then return end
+            local side
+            if math.abs(look.X)>.0001 then side=look.X>0 and 1 or -1
+            else side=dot(left.Unit,look)>dot(right.Unit,look)and -1 or 1 end
+            return targets[side>0 and 2 or 1]
+        end
         local function collect(delta)
             dependencies()
             if finite(delta) and delta>0 then
@@ -145,14 +160,19 @@ return function(runtime)
             if prepare then prepare()end
             stats.nativeTiltReady=pose.Ready();stats.nativeInputFrames=pose.applied;stats.nativeInputErrors=pose.errors;stats.nativeTiltActive=pose.Active()
             stats.alignOnJump=alignOnJump;stats.bodyAligned=body.applied;stats.bodyErrors=body.errors;stats.bodyStatus=body.reason
-            if mode=='Sharp cut'and showTargets then
-                local sign=data.index==1 and 1 or data.index==2 and -1 or root.Position.Z<data.netZ and 1 or -1
+            if showTargets then
                 local selection=alignOnJump and body.Selection()
                 local target=selection and selection.target
-                local targets=sharp.targets({center=center,half=half,floor=floor,radius=radius,netZ=data.netZ,net=data.net,sign=sign,depth=target and target.depth or depth,margin=target and target.margin or margin})
-                local camera=world.CurrentCamera;local selected=camera and sharp.select(camera.CFrame.Position,camera.CFrame.LookVector,targets,sign,cone,target and target.lane)
-                local sent=selected and stats.sentLane==selected.lane and stats.lastShotClock and runtime.os.clock()-stats.lastShotClock<1.5
-                pcall(markers.Show,targets,selected and selected.lane,sent)
+                local targets,sign=targetPoints(data,target)
+                local camera=world.CurrentCamera;local selected
+                if camera then
+                    if mode=='Sharp cut'then selected=sharp.select(camera.CFrame.Position,camera.CFrame.LookVector,targets,sign,cone,target and target.lane)
+                    elseif not alignOnJump or camera.CFrame.LookVector.Z*sign>.025 then
+                        if target then selected=target else selected=backTarget(root.Position,camera.CFrame.LookVector,targets)end
+                    end
+                end
+                local sent=mode=='Sharp cut'and selected and stats.sentLane==selected.lane and stats.lastShotClock and runtime.os.clock()-stats.lastShotClock<1.5
+                pcall(markers.Show,targets,selected and selected.lane,sent,mode=='Sharp cut'and 'Sharp'or 'Back')
             else markers.Hide()end
         end
         local function sample(delta)
@@ -187,19 +207,14 @@ return function(runtime)
             local look=camera and camera.CFrame.LookVector or data.root.CFrame.LookVector
             if not valid(look) then return nil end
             local sign=data.index==1 and 1 or data.index==2 and -1 or data.root.Position.Z<data.netZ and 1 or -1
-            local z=data.center.Z+sign*data.half.Z
-            local left=vector(data.center.X-data.half.X-origin.X,0,z-origin.Z)
-            local right=vector(data.center.X+data.half.X-origin.X,0,z-origin.Z)
-            if left.Magnitude<.001 or right.Magnitude<.001 then return nil end
-            local side
-            if math.abs(look.X)>.0001 then side=look.X>0 and 1 or -1
-            else side=dot(left.Unit,look)>dot(right.Unit,look) and -1 or 1 end
-            local target=vector(data.center.X+side*data.half.X,data.floor+data.radius,z)
+            local selection=alignOnJump and body.Selection()
             if alignOnJump then
-                local selection=body.Selection()
                 if not selection or selection.root~=data.root or selection.target.mode~=mode or look.Z*sign<=.025 then return nil end
-                target=selection.target.position
             end
+            local targets=targetPoints(data,selection and selection.target)
+            local selected=backTarget(origin,look,targets)
+            if not selected then return nil end
+            local target=selection and selection.target.position or selected.position
             local charge=finite(payload.Power) and payload.Power or finite(payload.Charge) and payload.Charge or 1
             local special=finite(payload.SpecialCharge) and payload.SpecialCharge or 0
             local key=string.format('%s:%.0f:%.0f',data.style,charge*20,special*10)
@@ -299,8 +314,8 @@ return function(runtime)
                 else
                     local look=camera.CFrame.LookVector
                     if not valid(look)or look.Z*sign<=.025 then return end
-                    local side=look.X>=0 and 1 or -1
-                    target={position=vector(data.center.X+side*data.half.X,data.floor+data.radius,data.center.Z+sign*data.half.Z),lane=-side*sign>0 and 'Right'or 'Left'}
+                    local targets=targetPoints(data)
+                    target=targets and targets[look.X>=0 and 2 or 1]
                 end
                 if not target then return end
                 return {position=target.position,lane=target.lane,mode=mode,depth=depth,margin=margin}
@@ -403,11 +418,11 @@ return function(runtime)
             if name=='depth'then depth=value elseif name=='margin'then margin=value elseif name=='cone'then cone=value else partialAssist=value end
             table.clear(cache);if enabled then sample()end
         end
-        group:AddSlider('autocornersharpdepth',{text='Sharp depth',tip='Studs beyond the net; targets always stay before the first attack line',default=10,min=3,max=12,step=.5,callback=function(value)setting('depth',value,3,12)end})
-        group:AddSlider('autocornersharpmargin',{text='Line margin',tip='Inset from the sidelines; ball size is also respected',default=2,min=1,max=6,step=.5,callback=function(value)setting('margin',value,1,6)end})
-        group:AddSlider('autocornersharpcone',{text='Aim cone',tip='Maximum horizontal camera correction toward a sharp target, in degrees',default=25,min=5,max=35,step=1,callback=function(value)setting('cone',value,5,35)end})
-        group:AddSlider('autocornerpartial',{text='Partial assist',tip='Maximum partial adjustment around automatic A/D/S+A/S+D tilt; keeps your camera free',default=60,min=0,max=90,step=1,callback=function(value)setting('partial',value,0,90)end})
-        group:AddToggle('autocornersharptargets',{text='Show sharp targets',tip='Two local, non-collidable guides',default=false,callback=function(value)showTargets=value==true;if enabled then sample()else markers.Hide()end end})
+        group:AddSlider('autocornersharpdepth',{text='Target depth',tip='Both modes: studs beyond the net; targets stay before the first attack line',default=10,min=3,max=12,step=.5,callback=function(value)setting('depth',value,3,12)end})
+        group:AddSlider('autocornersharpmargin',{text='Line margin',tip='Both modes: inset from the sidelines; ball size is also respected',default=2,min=1,max=6,step=.5,callback=function(value)setting('margin',value,1,6)end})
+        group:AddSlider('autocornersharpcone',{text='Aim cone',tip='Sharp mode: maximum horizontal camera correction toward a target, in degrees',default=25,min=5,max=35,step=1,callback=function(value)setting('cone',value,5,35)end})
+        group:AddSlider('autocornerpartial',{text='Partial assist',tip='Sharp mode: maximum partial adjustment around automatic A/D/S+A/S+D tilt; keeps your camera free',default=60,min=0,max=90,step=1,callback=function(value)setting('partial',value,0,90)end})
+        group:AddToggle('autocornersharptargets',{text='Show targets',tip='Shared target positions for Sharp and Back; two local, non-collidable guides',default=false,callback=function(value)showTargets=value==true;if enabled then sample()else markers.Hide()end end})
         group:AddKeybind('autocornerbind',{text='Auto Corner bind',default='C',callback=function()
             local toggle=ui.toggles.autocorner;if toggle then toggle:SetValue(not toggle.Value) end
         end})

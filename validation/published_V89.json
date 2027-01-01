@@ -1,0 +1,409 @@
+{
+  "version": "V89_TESTE",
+  "status": "published_verified",
+  "repository": "jessekkjdda/sterling-remix",
+  "branch": "main",
+  "source_commit": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+  "source_tree": "39cfc7ca8a0dd0bdfa9e70f8fa37c7527977479e",
+  "previous_published_version": "V88_TESTE",
+  "loader_address_preserved": true,
+  "bundle_sha256": "014b56b75dcc60024c5e69a38a253239adb9a116265e29231e9556516884ed21",
+  "checks": {
+    "compiled": 180,
+    "loader": 48,
+    "public_features": 15857,
+    "focused_corner_checks": 939,
+    "native_ui_vendor_unchanged": true,
+    "protected_unchanged_files_verified": true
+  },
+  "user_authorized_publication": true,
+  "live_roblox_execution": false,
+  "user_playtest_pending": true,
+  "public_urls": [
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "loader.lua",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/loader.lua",
+      "bytes": 1251,
+      "sha256": "f175925dee874c371d1dc2ec3c5427f1233c0d283acae46b57f1925a32bfc0d6",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "remix.lua",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/remix.lua",
+      "bytes": 671849,
+      "sha256": "014b56b75dcc60024c5e69a38a253239adb9a116265e29231e9556516884ed21",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "release.json",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/release.json",
+      "bytes": 3657,
+      "sha256": "d641babe36a5b8bbd3694a4f2cec9edec50edae4573137fd60a0b6ad57a38f4b",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "source_manifest.json",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/source_manifest.json",
+      "bytes": 8378,
+      "sha256": "6fe3e8362e2c438966cf001b752e8693d05b2a4c564a568190062da41febff6b",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "README.md",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/README.md",
+      "bytes": 26994,
+      "sha256": "9ab7782dbd2142ac51edd9fa419cc63c3c724f43a9fae4fb20a7be0085b61938",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "luau/core/rotation.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/luau/core/rotation.luau",
+      "bytes": 2200,
+      "sha256": "f3ade52b5061f68161103a4bff0d90287736ca4da24059e71e49c524f8f78c42",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "luau/features/autocorner.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/luau/features/autocorner.luau",
+      "bytes": 29193,
+      "sha256": "973ac92c658904461cf5d777715ebd0b7d7418317cfd2d7633732c1042e2c52c",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "luau/features/corner_body_align.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/luau/features/corner_body_align.luau",
+      "bytes": 11445,
+      "sha256": "2df465aaaffe760b9300be94977bfb57548cd563619e30fb186bc614dcf25a43",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "luau/features/sharp_cut.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/luau/features/sharp_cut.luau",
+      "bytes": 10120,
+      "sha256": "b251206a127c3e1faed2febe573c231e8f5542ddaae4335753f2004ef21b0877",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "luau/features/sharp_pose.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/luau/features/sharp_pose.luau",
+      "bytes": 11388,
+      "sha256": "638bb31e9a22bdea86fc6359198c2a8883b97c4a71925c8c27ceb884ed4afeba",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "luau/features/uisettings.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/luau/features/uisettings.luau",
+      "bytes": 5566,
+      "sha256": "52aec9cce5999a4a05c24611c77fe54ac0f408fb300d7839f35919a81227f6b6",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "luau/ui/winds_control_layout.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/luau/ui/winds_control_layout.luau",
+      "bytes": 5285,
+      "sha256": "f3169d670001cdf9a02163eeed4844a2f7e375f5cc42ea03cf4c200d45df533a",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "luau/features/ball_hitbox.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/luau/features/ball_hitbox.luau",
+      "bytes": 8308,
+      "sha256": "48373249148977e30b6aa5098aa23d736cafd1e9c1c263045a660d6b0d7b2f6a",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "luau/features/akari_dash.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/luau/features/akari_dash.luau",
+      "bytes": 5935,
+      "sha256": "2a0983f09100ad94ffcd77581a4cb7373f710c15807c0f59abb6c99b27bbd90e",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "luau/features/autoreceive.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/luau/features/autoreceive.luau",
+      "bytes": 19621,
+      "sha256": "0ed4d4719495ab29b22a77d953f85dd23dddd9f6214ea5dabe384d704a6a1eaa",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "luau/features/autoshiftlock.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/luau/features/autoshiftlock.luau",
+      "bytes": 7673,
+      "sha256": "14d366d91ca42de9a20b7594782aaf56a532979806160dbce05062498b39b19c",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "luau/features/corner_tsh_model.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/luau/features/corner_tsh_model.luau",
+      "bytes": 2432,
+      "sha256": "6d7cf5b47110d2a4632cb48e3574840f68278383e1bf6e48af3abbe5510d6b66",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "luau/features/sharp_flight.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/luau/features/sharp_flight.luau",
+      "bytes": 3385,
+      "sha256": "632e257cb1c229d6bc3a6f15d8cd349d4db798a6019ec7594a42ef2e87a1138e",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "luau/ui/winds_original_vendor.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/luau/ui/winds_original_vendor.luau",
+      "bytes": 112516,
+      "sha256": "ca746f2c2f2a3f85b1870c8ceeb72feb6ec759f66b356af22e35a7e42ecea6d4",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "tests/test_corner_alignment_v89.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/tests/test_corner_alignment_v89.luau",
+      "bytes": 10406,
+      "sha256": "caf3070f65991775457d5480b0cb43e4f432e9b62d46c932cad223e7355b824c",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "tests/test_sharp_accuracy_v89.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/tests/test_sharp_accuracy_v89.luau",
+      "bytes": 5986,
+      "sha256": "1f7788d6edbf7343fd9be39e8bfe26b1766cc6a5a149b4ab37fcc0de28a69c9a",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "validation/corner_alignment_v89.json",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/validation/corner_alignment_v89.json",
+      "bytes": 4023,
+      "sha256": "6c14352696b237daf8ec100c399e0c8a27cd7e1b6168c0ba4f3d55eb17c48f57",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "validation/update_v89_scope.json",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/validation/update_v89_scope.json",
+      "bytes": 3437,
+      "sha256": "d70557aaea4082b63f5fad1ccc16ce025548b61981909b71c8e99aa6a85f0876",
+      "verified": true
+    },
+    {
+      "ref": "29112aea7803c6b7dadf2e9e775a5200b38071e5",
+      "file": "tools/verify.py",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/29112aea7803c6b7dadf2e9e775a5200b38071e5/tools/verify.py",
+      "bytes": 5480,
+      "sha256": "9bdc574494d455dc3d0e0bc76f7a78cbaf58ef732ba7f1cb598267bf8a9bd2c6",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "loader.lua",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
+      "bytes": 1251,
+      "sha256": "f175925dee874c371d1dc2ec3c5427f1233c0d283acae46b57f1925a32bfc0d6",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "remix.lua",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/remix.lua",
+      "bytes": 671849,
+      "sha256": "014b56b75dcc60024c5e69a38a253239adb9a116265e29231e9556516884ed21",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "release.json",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/release.json",
+      "bytes": 3657,
+      "sha256": "d641babe36a5b8bbd3694a4f2cec9edec50edae4573137fd60a0b6ad57a38f4b",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "source_manifest.json",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/source_manifest.json",
+      "bytes": 8378,
+      "sha256": "6fe3e8362e2c438966cf001b752e8693d05b2a4c564a568190062da41febff6b",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "README.md",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/README.md",
+      "bytes": 26994,
+      "sha256": "9ab7782dbd2142ac51edd9fa419cc63c3c724f43a9fae4fb20a7be0085b61938",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "luau/core/rotation.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/luau/core/rotation.luau",
+      "bytes": 2200,
+      "sha256": "f3ade52b5061f68161103a4bff0d90287736ca4da24059e71e49c524f8f78c42",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "luau/features/autocorner.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/luau/features/autocorner.luau",
+      "bytes": 29193,
+      "sha256": "973ac92c658904461cf5d777715ebd0b7d7418317cfd2d7633732c1042e2c52c",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "luau/features/corner_body_align.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/luau/features/corner_body_align.luau",
+      "bytes": 11445,
+      "sha256": "2df465aaaffe760b9300be94977bfb57548cd563619e30fb186bc614dcf25a43",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "luau/features/sharp_cut.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/luau/features/sharp_cut.luau",
+      "bytes": 10120,
+      "sha256": "b251206a127c3e1faed2febe573c231e8f5542ddaae4335753f2004ef21b0877",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "luau/features/sharp_pose.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/luau/features/sharp_pose.luau",
+      "bytes": 11388,
+      "sha256": "638bb31e9a22bdea86fc6359198c2a8883b97c4a71925c8c27ceb884ed4afeba",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "luau/features/uisettings.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/luau/features/uisettings.luau",
+      "bytes": 5566,
+      "sha256": "52aec9cce5999a4a05c24611c77fe54ac0f408fb300d7839f35919a81227f6b6",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "luau/ui/winds_control_layout.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/luau/ui/winds_control_layout.luau",
+      "bytes": 5285,
+      "sha256": "f3169d670001cdf9a02163eeed4844a2f7e375f5cc42ea03cf4c200d45df533a",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "luau/features/ball_hitbox.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/luau/features/ball_hitbox.luau",
+      "bytes": 8308,
+      "sha256": "48373249148977e30b6aa5098aa23d736cafd1e9c1c263045a660d6b0d7b2f6a",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "luau/features/akari_dash.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/luau/features/akari_dash.luau",
+      "bytes": 5935,
+      "sha256": "2a0983f09100ad94ffcd77581a4cb7373f710c15807c0f59abb6c99b27bbd90e",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "luau/features/autoreceive.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/luau/features/autoreceive.luau",
+      "bytes": 19621,
+      "sha256": "0ed4d4719495ab29b22a77d953f85dd23dddd9f6214ea5dabe384d704a6a1eaa",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "luau/features/autoshiftlock.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/luau/features/autoshiftlock.luau",
+      "bytes": 7673,
+      "sha256": "14d366d91ca42de9a20b7594782aaf56a532979806160dbce05062498b39b19c",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "luau/features/corner_tsh_model.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/luau/features/corner_tsh_model.luau",
+      "bytes": 2432,
+      "sha256": "6d7cf5b47110d2a4632cb48e3574840f68278383e1bf6e48af3abbe5510d6b66",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "luau/features/sharp_flight.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/luau/features/sharp_flight.luau",
+      "bytes": 3385,
+      "sha256": "632e257cb1c229d6bc3a6f15d8cd349d4db798a6019ec7594a42ef2e87a1138e",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "luau/ui/winds_original_vendor.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/luau/ui/winds_original_vendor.luau",
+      "bytes": 112516,
+      "sha256": "ca746f2c2f2a3f85b1870c8ceeb72feb6ec759f66b356af22e35a7e42ecea6d4",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "tests/test_corner_alignment_v89.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/tests/test_corner_alignment_v89.luau",
+      "bytes": 10406,
+      "sha256": "caf3070f65991775457d5480b0cb43e4f432e9b62d46c932cad223e7355b824c",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "tests/test_sharp_accuracy_v89.luau",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/tests/test_sharp_accuracy_v89.luau",
+      "bytes": 5986,
+      "sha256": "1f7788d6edbf7343fd9be39e8bfe26b1766cc6a5a149b4ab37fcc0de28a69c9a",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "validation/corner_alignment_v89.json",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/validation/corner_alignment_v89.json",
+      "bytes": 4023,
+      "sha256": "6c14352696b237daf8ec100c399e0c8a27cd7e1b6168c0ba4f3d55eb17c48f57",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "validation/update_v89_scope.json",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/validation/update_v89_scope.json",
+      "bytes": 3437,
+      "sha256": "d70557aaea4082b63f5fad1ccc16ce025548b61981909b71c8e99aa6a85f0876",
+      "verified": true
+    },
+    {
+      "ref": "main",
+      "file": "tools/verify.py",
+      "url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/tools/verify.py",
+      "bytes": 5480,
+      "sha256": "9bdc574494d455dc3d0e0bc76f7a78cbaf58ef732ba7f1cb598267bf8a9bd2c6",
+      "verified": true
+    }
+  ],
+  "verified_at": "2027-01-01T11:41:24.854418+00:00"
+}

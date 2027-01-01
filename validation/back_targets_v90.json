@@ -1,0 +1,91 @@
+{
+  "version": "V90_TESTE",
+  "passed": true,
+  "bundle_sha256": "f689665b508e25518b0a0fffee96e5bd4fa73e4c616b7b6c39fb9fa7aedef55d",
+  "scope": "Share the existing Sharp target position controls and guides with Back. Do not change Back firing, tilt, velocity calibration or trajectory logic.",
+  "shared_controls": {
+    "depth": "Target depth; existing ID autocornersharpdepth, 3..12, default10; measured beyond net and clamped before first attack line",
+    "margin": "Line margin; existing ID autocornersharpmargin, 1..6, default2; same ball-radius clearance",
+    "preview": "Show targets; existing ID autocornersharptargets. Both side points, mode label, local/non-collidable.",
+    "persistence": "Same IDs and saved values across mode changes on desktop/mobile. Reserved jump positions stay fixed until next jump."
+  },
+  "unchanged_back_behavior": [
+    "Camera-side choice",
+    "Original free-flight solver",
+    "Speed bootstrap and charge/style calibration",
+    "Gravity and native trajectory guards",
+    "Manual game tilt",
+    "Original native attack and return/error forwarding",
+    "Ground-only body alignment and no airborne turns"
+  ],
+  "sharp_only_controls": [
+    "Aim cone",
+    "Partial assist"
+  ],
+  "unchanged_source_boundaries": {
+    "back_physics_and_packet_application": true,
+    "back_calibration": true,
+    "sharp_firing_and_input_plan": true
+  },
+  "package_checks": {
+    "compiled": 181,
+    "loader": 48,
+    "public_features": 17488
+  },
+  "focused_suites": [
+    {
+      "name": "test_back_targets_v90",
+      "checks": 1619,
+      "mismatches": 0
+    }
+  ],
+  "focused_checks": 1619,
+  "placement_matrix": {
+    "cases": 72,
+    "solver_solutions": 48,
+    "native_fallbacks": 24,
+    "teams": 2,
+    "lanes": 2,
+    "simulated_desktop_mobile": true,
+    "depths": [
+      3,
+      8.5,
+      12
+    ],
+    "margins": [
+      1,
+      2,
+      5
+    ],
+    "meaning": "Simulated comparisons with the unchanged Back solver, not real server success rates. Invalid short trajectories keep the original native shot."
+  },
+  "protected_unchanged_files": [
+    "loader.lua",
+    "luau/features/corner_trajectory.luau",
+    "luau/features/sharp_cut.luau",
+    "luau/features/sharp_pose.luau",
+    "luau/features/sharp_flight.luau",
+    "luau/features/corner_tsh_model.luau",
+    "luau/features/corner_body_align.luau",
+    "luau/core/rotation.luau",
+    "luau/features/autoshiftlock.luau",
+    "luau/features/ball_hitbox.luau",
+    "luau/features/akari_dash.luau",
+    "luau/features/hitbox.luau",
+    "luau/features/autoreceive.luau",
+    "luau/features/receive_native.luau",
+    "luau/features/receive_range.luau",
+    "luau/features/tsh_bar_minimum.luau",
+    "luau/features/data_auto_spin.luau",
+    "luau/ui/winds_original_vendor.luau",
+    "luau/ui/winds_original_menu.luau",
+    "luau/ui/control_spacing.luau",
+    "luau/ui/menu_launcher.luau"
+  ],
+  "live_roblox_execution": false,
+  "real_mobile_device_test": false,
+  "limitations": [
+    "The Back trajectory model remains estimated/calibrated and can reject some near-net points; no new forced contact or trajectory fallback was added.",
+    "Engine, input, UI, native RPC and mobile are mocked. Real executor/game playtest is pending."
+  ]
+}

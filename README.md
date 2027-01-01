@@ -2,7 +2,25 @@
 
 Hub em Luau com código organizado por módulo e um carregador fixo pelo GitHub.
 
-Esta pasta contém **V89_TESTE**, preparada sobre a V88 do loader normal.
+Esta pasta contém **V90_TESTE**, preparada sobre a V89 do loader normal.
+
+**Sharp cut e Back corners compartilham os mesmos dois pontos de posição.**
+`Target depth` (o antigo Sharp depth), `Line margin` e `Show targets` funcionam nos
+dois modos, com os mesmos IDs e valores salvos. A profundidade é medida da rede
+até antes da primeira linha de ataque, com margem lateral e tamanho da bola
+respeitados. O nome Back corners foi mantido para reconhecer o modo anterior;
+seus alvos agora seguem esses controles, em vez de ficarem fixos na última linha.
+
+O Back conserva seu cálculo de trajetória, velocidade estimada/calibrada,
+gravidade, escolha de lado e envio original da cortada. Seu tilt continua manual;
+`Aim cone` e `Partial assist` continuam específicos do Sharp. A posição reservada
+na saída do chão também usa os pontos compartilhados; edições durante o voo valem
+no próximo pulo. Sem alinhamento, os controles de posição valem na próxima batida.
+Se o cálculo antigo do Back não encontrar trajetória válida para um ponto curto,
+ele preserva a batida nativa. Nenhum novo ângulo ou contato é forçado.
+
+Validação: validation/back_targets_v90.json. Engine, controle e servidor simulados;
+falta playtest real. O relatório passa a usar performance_V90.json.
 
 O Sharp coordena a direção inicial, o tilt nativo contínuo e o partial equivalente.
 Com **Align body on jump** ligado (padrão), mire um dos dois pontos antes de pular.
@@ -28,7 +46,7 @@ Jump/Strafe e habilidades de controle aéreo têm prioridade e cancelam a assist
 desse pulo. O Sharp não tenta recuperá-la girando o corpo no ar.
 
 O relatório em **UI Settings > Performance report** salva também o estado do Sharp,
-contato, orientação corpo/mira e ponto/erro previstos, em performance_V89.json.
+contato, orientação corpo/mira e ponto/erro previstos, em performance_V90.json.
 Validação e limites: validation/corner_alignment_v89.json. Falta playtest real
 no Roblox/executor para medir o ganho nas cortadas.
 
@@ -93,8 +111,8 @@ real em Roblox/executor, especialmente para confirmar o suporte no mobile.
 
 Em `Main > Auto Corner`, **Corner target = Sharp cut** mantém dois pontos laterais
 entre a rede e a primeira linha de ataque. A câmera escolhe o ponto mais alinhado;
-`Aim cone`, `Sharp depth`, `Line margin` e `Show sharp targets` mantêm seus controles.
-`Back corners` conserva o modo anterior.
+`Aim cone`, `Target depth`, `Line margin` e `Show targets` mantêm seus controles.
+`Back corners` usa os mesmos pontos de posição com seu cálculo anterior de batida.
 
 O Sharp usa agora a entrada NATIVA de movimento: o adaptador passa uma direção ao
 callback original de `PlayerModule:GetControls().moveFunction`, o mesmo caminho de

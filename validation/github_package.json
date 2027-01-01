@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V89_TESTE",
+  "version": "V90_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -131,6 +131,7 @@
     "tests/test_akari_dash_v87.luau",
     "tests/test_auto_spin_v68.luau",
     "tests/test_autoreceive_v60.luau",
+    "tests/test_back_targets_v90.luau",
     "tests/test_ball_hitbox_v87.luau",
     "tests/test_corner_alignment_v89.luau",
     "tests/test_data_layout_v72.luau",
@@ -183,9 +184,14 @@
     "tests/test_visual_search_v88.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 180,
+  "compiled_count": 181,
   "loader_checks": 48,
   "feature_suites": [
+    {
+      "name": "test_back_targets_v90",
+      "checks": 1619,
+      "mismatches": 0
+    },
     {
       "name": "test_corner_alignment_v89",
       "checks": 210,
@@ -258,7 +264,7 @@
     },
     {
       "name": "test_sharp_ui_v83",
-      "checks": 104,
+      "checks": 116,
       "mismatches": 0
     },
     {
@@ -452,10 +458,10 @@
       "mismatches": 0
     }
   ],
-  "feature_checks": 15857,
+  "feature_checks": 17488,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "014b56b75dcc60024c5e69a38a253239adb9a116265e29231e9556516884ed21",
+  "bundle_sha256": "f689665b508e25518b0a0fffee96e5bd4fa73e4c616b7b6c39fb9fa7aedef55d",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

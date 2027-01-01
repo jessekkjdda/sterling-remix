@@ -1,7 +1,7 @@
 {
-  "version": "V89_TESTE",
+  "version": "V90_TESTE",
   "channel": "test",
-  "previous_version": "V88_TESTE",
+  "previous_version": "V89_TESTE",
   "loader_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
   "entrypoint": "remix.lua",
   "modules": [
@@ -88,8 +88,8 @@
     "luau/features/visual_selector.luau",
     "luau/features/corner_body_align.luau"
   ],
-  "bundle_header": "-- sterling remix V89 TESTE | Grounded corner alignment, fixed airborne heading and fresh native Sharp contact checks.",
-  "sha256": "014b56b75dcc60024c5e69a38a253239adb9a116265e29231e9556516884ed21",
+  "bundle_header": "-- sterling remix V90 TESTE | Shared Sharp/Back target placement; original Back trajectory and native tilt retained.",
+  "sha256": "f689665b508e25518b0a0fffee96e5bd4fa73e4c616b7b6c39fb9fa7aedef55d",
   "historical_luau_checks": 17304,
   "historical_validation": "validation/V56_original.json",
   "release_date": "2027-01-01",
