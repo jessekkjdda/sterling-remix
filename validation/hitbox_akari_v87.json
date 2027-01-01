@@ -1,0 +1,55 @@
+{
+  "version": "V87_TESTE",
+  "passed": true,
+  "bundle_sha256": "d4ac16ac7ec27ad1e2ed1ea04cde347f6edbf5df7c6ec5ceab1aacb588c289c6",
+  "changes": {
+    "ball_hitbox": "Current native PrimaryPart is the center; detached decoration is ignored; retry/rebind on missing or replaced center; shared temporary ownership with Silent Spike",
+    "akari_native_aim": "Only a copied per-activation BuildContext.Values.TiltDirection is adjusted toward the nearest native ball center on XZ. The original dash movement/animation/normal callback run unchanged.",
+    "floating_button": "40px visible face, 48px target; only toggles AIM ON/OFF. It does not dispatch gameplay input. Original game button controls dash activation and charge.",
+    "touch": "One owned pointer; 8px touch/6px mouse drag threshold; drag never toggles; unrelated fingers ignored; focus/hide/cancel/resize/destroy cancel; bounds clamping; transient global listeners only while dragging.",
+    "legacy": "Old custom dash saved ID/bind retained as Legacy; mutually exclusive with native aim mode"
+  },
+  "package_checks": {
+    "compiled": 170,
+    "loader": 48,
+    "public_features": 14631
+  },
+  "focused_suites": [
+    {
+      "name": "test_ball_hitbox_v87",
+      "checks": 39,
+      "mismatches": 0
+    },
+    {
+      "name": "test_akari_dash_v87",
+      "checks": 43,
+      "mismatches": 0
+    },
+    {
+      "name": "test_floating_action_v87",
+      "checks": 38,
+      "mismatches": 0
+    }
+  ],
+  "focused_checks": 120,
+  "private_original_native_dash_checks": 102,
+  "private_original_modules_executed": 5,
+  "private_source_bodies_published": false,
+  "preserves": [
+    "Native dash charge/speed/duration/collision/cooldown and input timing",
+    "Camera and global game tilt values",
+    "Hitbox size/color saved IDs",
+    "Auto Receive algorithms, Auto Shift, Sharp tilt and TSH bar modes"
+  ],
+  "capabilities": "Requires a supported native function hook API returning a callable original (or supported clone fallback). Missing API/native module or rejected hook disables the option with notification.",
+  "hook_cleanup": "Dormant pass-through on disable/unload; never overwrites a later function-hook owner.",
+  "live_roblox_execution": false,
+  "live_executor_test": false,
+  "actual_touch_device_test": false,
+  "real_success_rate_measured": false,
+  "limitations": [
+    "Engine/executor boundaries are mocked in local tests. Original module bodies are executed with injected mocked dependencies.",
+    "Native dash remains horizontal with a fixed initial direction, not homing; reaching a ball is not guaranteed.",
+    "Actual mobile executor hook support and touch rendering require user playtest."
+  ]
+}

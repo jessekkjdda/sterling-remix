@@ -2,7 +2,35 @@
 
 Hub em Luau com código organizado por módulo e um carregador fixo pelo GitHub.
 
-Esta pasta contém **V86_TESTE**, preparada sobre a V85 do loader normal.
+Esta pasta contém **V87_TESTE**, preparada sobre a V86 do loader normal.
+
+Em `Main > Hitbox Settings`, a hitbox acompanha a peça central nativa da bola,
+independentemente de cascas, enfeites e partes que se soltam. Se o centro for
+substituído ou demorar a aparecer, o acompanhamento se recupera automaticamente.
+Tamanho, cor e IDs das configurações continuam os mesmos. O uso temporário pelo
+Silent Spike compartilha o mesmo acompanhamento e restaura a configuração atual.
+
+Em `Main > Movement`, **Akari Dash Aim** cria um botão flutuante compacto **AIM ON/OFF**.
+Tocar nele apenas liga/desliga a mira automática; o dash continua no botão original
+do jogo, com o controle de carga e o tempo de ativação nas mãos do jogador.
+O botão tem face de40px e área de toque de48px, arrasto separado do toque, controle
+de um dedo por vez, cancelamento ao perder foco e limites para permanecer na tela.
+Arrastar ou cancelar o gesto não troca o estado.
+
+Com AIM ON, a direção inicial do dash especial nativo da Akari é apontada à bola
+mais próxima, utilizando seu centro real. O ajuste usa uma cópia do contexto daquela
+ativação, antes do movimento original; não gira a câmera nem altera a inclinação
+global do personagem. O jogo mantém velocidade, carga, duração, colisões e cooldown.
+O dash continua horizontal e mantém sua direção inicial. Não há garantia de alcançar
+bolas altas, distantes ou que mudem de trajetória durante o movimento.
+
+A opção depende de suporte do executor à interceptação da função nativa. Sem esse
+suporte ou sem encontrar a rotina esperada, a hub avisa e desativa o toggle.
+**Akari Dash (Legacy)** conserva o deslocamento antigo com seu ID e bind existentes;
+os dois modos são exclusivos para evitar sobrepor o movimento antigo ao dash nativo.
+Testes locais e limites estão em `validation/hitbox_akari_v87.json`. Falta playtest
+real em Roblox/executor, especialmente para confirmar o suporte no mobile.
+
 
 Em `Main > Auto Corner`, **Corner target = Sharp cut** mantém dois pontos laterais
 entre a rede e a primeira linha de ataque. A câmera escolhe o ponto mais alinhado;

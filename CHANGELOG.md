@@ -1,5 +1,15 @@
 # Atualizações
 
+## V87_TESTE — 2027-01-01
+
+- Centraliza a hitbox na PrimaryPart nativa e recupera o acompanhamento quando o centro é substituído, desaparece ou aparece depois do modelo. Partes decorativas que caem deixam de ser usadas como referência.
+- Unifica a propriedade do helper com Silent Spike, preservando tamanho/cor atuais ao encerrar um uso temporário e restaurando helpers externos adotados.
+- Adiciona Akari Dash Aim: ajusta somente a direção do contexto de cada dash nativo. O botão flutuante AIM ON/OFF apenas alterna a assistência; o botão do jogo continua responsável por executar/carregar a habilidade.
+- Botão compacto com área de toque maior, arrasto com um dedo, estado visível, limites de tela e cancelamento sem acionamento. Nenhum input de gameplay é gerado pelo botão.
+- Mantém o dash customizado anterior como Legacy, com os mesmos IDs/bind, e impede os dois modos ao mesmo tempo.
+- Verificações locais públicas e execução privada de cinco módulos originais com engine/executor simulados. Não houve execução real em Roblox/executor; não há taxa de acerto garantida.
+
+
 ## V86_TESTE — 2026-12-31
 
 - Substitui a pose artificial do Sharp pela entrada nativa de movimento de PlayerModule, equivalente a WASD/analógico. O próprio jogo produz pose, tilt e replicação.

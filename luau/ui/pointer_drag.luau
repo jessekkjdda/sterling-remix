@@ -45,7 +45,7 @@ return function(runtime,visible)
             if not shownControl(control)then cancel('hidden');return end
             if kind==runtime.Enum.UserInputType.MouseButton1 and type(input.IsMouseButtonPressed)=='function'then
                 local ok,held=pcall(input.IsMouseButtonPressed,input,kind)
-                if ok and not held then cancel('released');return end
+                if ok and not held then cancel('lost_release');return end
             end
             local ok,message=pcall(move,value)
             if not ok then cancel('error');runtime.warn('[Sterling UI] drag: '..tostring(message))end

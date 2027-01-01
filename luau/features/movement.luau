@@ -1,5 +1,6 @@
 -- Initializer 646; helpers 1466-1481 and 5809-5816.
 local createDesyncGuard=require('./desync_rotation_guard')
+local createAkariDash=require('./akari_dash')
 return function(runtime)
     local vector=runtime.Vector3.new
     return function(context)
@@ -10,6 +11,7 @@ return function(runtime)
         local first=runtime.game:GetService('ReplicatedFirst')
         ui.registerNotify('movement','Movement')
         local desyncGuard=createDesyncGuard(runtime)(context)
+        local akariDash=createAkariDash(runtime)(context)
         local desyncGeneration=0
         local assets={};local desyncConnection
         local diveState={charge=1,aim=false};local diveController,originalDive,installedDive,metadata
@@ -156,10 +158,19 @@ return function(runtime)
         group:AddToggle('kisukidive',{text='Kisuki Dive',tip='Kisuki super dive',callback=setDive})
         group:AddSlider('kisukicharge',{text='Dive Charge',tip="Lerps Kimiro's real 19.5-45 power range, past 0.5 the FX go strong",default=1,min=0,max=1,rounding=2,callback=function(value) diveState.charge=value end})
         group:AddToggle('kisukiaim',{text='Auto Aim Dive',tip='Aims the Kisuki dive at the nearest ball (needs Kisuki Dive on)',callback=function(value) diveState.aim=value end})
-        group:AddToggle('akaridash',{text='Akari Dash',tip='Dash into the ball',callback=function(value)
+        group:AddToggle('akaridash',{text='Akari Dash (Legacy)',tip='Legacy custom dash movement',callback=function(value)
+            local own=ui.toggles.akaridash;if own and own.Value~=value then return end
+            if value then local other=ui.toggles.akarinativedash;if other and other.Value then other:SetValue(false)end end
             dashState.on=value;dashFloat=float(dashFloat,{name='AkariDash',text='Dash',color=runtime.Color3.fromRGB(255,200,0),pos=runtime.UDim2.new(.15,-25,.8,-25),onClick=dash},value)
         end})
         group:AddKeybind('akaridashbind',{text='Akari Dash key',default='F',callback=dash})
+        group:AddToggle('akarinativedash',{text='Akari Dash Aim',tip='Show a small draggable AIM button to switch automatic dash aiming ON/OFF; use the normal game ability button to dash',default=false,callback=function(value)
+            local own=ui.toggles.akarinativedash;if own and own.Value~=value then return end
+            if value then
+                local other=ui.toggles.akaridash;if other and other.Value then other:SetValue(false)end
+            end
+            if not akariDash.SetEnabled(value) and own then own:SetValue(false)end
+        end})
         group:AddToggle('leadfeet',{text='Lead Feet',tip="Slams you down at the ability's own -10000 acceleration",callback=function(value)
             lead.on=value;if not value then stopLead() end
             leadFloat=float(leadFloat,{name='LeadFeet',text='LF',color=runtime.Color3.fromRGB(0,255,200),pos=runtime.UDim2.new(.25,-25,.8,-25),onClick=leadFeet},value)

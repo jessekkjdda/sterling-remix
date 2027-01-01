@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V86_TESTE",
+  "version": "V87_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -19,6 +19,7 @@
     "luau/factories.luau",
     "luau/feature_order.luau",
     "luau/features/airmovement.luau",
+    "luau/features/akari_dash.luau",
     "luau/features/animations.luau",
     "luau/features/attributes.luau",
     "luau/features/autocorner.luau",
@@ -26,6 +27,7 @@
     "luau/features/autoshiftlock.luau",
     "luau/features/avatar.luau",
     "luau/features/ball.luau",
+    "luau/features/ball_hitbox.luau",
     "luau/features/ballesp.luau",
     "luau/features/ballprediction.luau",
     "luau/features/characterlines.luau",
@@ -70,6 +72,7 @@
     "luau/module_loader.luau",
     "luau/runtime_bindings.luau",
     "luau/sterling_main.luau",
+    "luau/ui/floating_action.luau",
     "luau/ui/mobile_device.luau",
     "luau/ui/pointer_drag.luau",
     "luau/ui/sterling_bindings.luau",
@@ -97,6 +100,7 @@
     "versions/V70_TESTE.lua",
     "versions/V71_TESTE.lua",
     "versions/V72_TESTE.lua",
+    "tests/support/akari_fixture.luau",
     "tests/support/auto_spin_fixture.luau",
     "tests/support/native_shift_fixture.luau",
     "tests/support/pointer_fixture.luau",
@@ -119,10 +123,13 @@
     "tests/support/test_winds_original_fixture.luau",
     "tests/support/tsh_loss_fixture.luau",
     "tests/support/tsh_visual_fixture.luau",
+    "tests/test_akari_dash_v87.luau",
     "tests/test_auto_spin_v68.luau",
     "tests/test_autoreceive_v60.luau",
+    "tests/test_ball_hitbox_v87.luau",
     "tests/test_data_layout_v72.luau",
     "tests/test_data_rollback_v68.luau",
+    "tests/test_floating_action_v87.luau",
     "tests/test_mouse_ui_v81.luau",
     "tests/test_native_tilt_v86.luau",
     "tests/test_original_shift_v66.luau",
@@ -166,9 +173,24 @@
     "tests/test_ui_clicks_v57.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 163,
+  "compiled_count": 170,
   "loader_checks": 48,
   "feature_suites": [
+    {
+      "name": "test_ball_hitbox_v87",
+      "checks": 39,
+      "mismatches": 0
+    },
+    {
+      "name": "test_akari_dash_v87",
+      "checks": 43,
+      "mismatches": 0
+    },
+    {
+      "name": "test_floating_action_v87",
+      "checks": 38,
+      "mismatches": 0
+    },
     {
       "name": "test_native_tilt_v86",
       "checks": 84,
@@ -386,7 +408,7 @@
     },
     {
       "name": "test_ui_clicks_v57",
-      "checks": 2164,
+      "checks": 2192,
       "mismatches": 0
     },
     {
@@ -395,10 +417,10 @@
       "mismatches": 0
     }
   ],
-  "feature_checks": 14483,
+  "feature_checks": 14631,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "3c4aa00219b6000b93fbd0e44a060506d2750ef25657770c9077759c3501d538",
+  "bundle_sha256": "d4ac16ac7ec27ad1e2ed1ea04cde347f6edbf5df7c6ec5ceab1aacb588c289c6",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

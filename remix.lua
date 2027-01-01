@@ -1,5 +1,5 @@
 local hub=(function()
--- sterling remix V86 TESTE | Native movement input drives Sharp tilt; native attack TiltDirection is preserved.
+-- sterling remix V87 TESTE | Stable ball hitboxes and native Akari dash aim with compact touch controls.
 local modules,cache,loading={},{},{}
 local function requireBundled(name)
  if cache[name]~=nil then return cache[name] end
@@ -1634,6 +1634,122 @@ end
 
 end
 
+-- Module: features/akari_dash
+modules["features/akari_dash"]=function(__bundleRequire)
+-- Aim only Akari's per-activation native context. Never write movement or camera state.
+local createFloatingAction=__bundleRequire("ui/floating_action")
+return function(runtime)
+    return function(context)
+        local player,workspace=context.LP,context.S.Workspace
+        local enabled,aiming,dead=false,true,false
+        local bridge,float
+        local api={}
+        local function finite(value)return type(value)=='number' and value==value and math.abs(value)<math.huge end
+        local function vector(value)
+            return runtime.typeof(value)=='Vector3' and finite(value.X) and finite(value.Y) and finite(value.Z)
+        end
+        local function moduleAt(parent,path)
+            for _,name in ipairs(path)do parent=parent and parent:FindFirstChild(name)end
+            if parent then return runtime.require(parent)end
+        end
+        local function localRoot(character)
+            local root=character and character:FindFirstChild('HumanoidRootPart')
+            if root and root:IsA('BasePart') and root:IsDescendantOf(character) and vector(root.Position)then return root end
+        end
+        local function aim(data)
+            if not enabled or not aiming or dead or context.unloaded or type(data)~='table' then return data end
+            local user,values=data.User,data.Values
+            if type(user)~='table' or type(values)~='table' or user.Player~=player
+                or user.Character~=player.Character or not user.Special or user.Special.Id~='Kurai'
+                or type(data.Input)~='table' or data.Input.InputBegan~=true then return data end
+            local root=localRoot(user.Character);if not root then return data end
+            local direction,distance=nil,math.huge
+            for _,ball in ipairs(workspace:GetChildren())do
+                if ball:IsA('Model') and ball.Name:match('^CLIENT_BALL_%d+$')then
+                    local part=ball.PrimaryPart
+                    if part and part:IsA('BasePart') and part.Name~='HITBOX.BALL' and part:IsDescendantOf(ball) and vector(part.Position)then
+                        local delta=part.Position-root.Position
+                        local flat=runtime.Vector3.new(delta.X,0,delta.Z)
+                        if flat.Magnitude>.01 and delta.Magnitude<distance then distance=delta.Magnitude;direction=flat.Unit end
+                    end
+                end
+            end
+            if not direction then return data end
+            local adjusted=table.clone(data);adjusted.Values=table.clone(values)
+            adjusted.Values.TiltDirection=direction
+            return adjusted
+        end
+        local function install()
+            if bridge then bridge.adjust=aim;return true end
+            local hook=context.env.fn('hookfunction') or context.env.fn('replaceclosure')
+            if type(hook)~='function' then return false,'this executor does not support native function hooks' end
+            local ok,target=pcall(moduleAt,context.S.ReplicatedStorage,{'Content','Special','Kurai','Callback','ClientPlugin','Perform','BuildContext'})
+            if not ok or type(target)~='function'then return false,'the native Akari dash context was not found' end
+            local own={adjust=aim}
+            local clone=context.env.fn('clonefunction') or context.env.fn('clonefunc')
+            if clone then local worked,value=pcall(clone,target);if worked and type(value)=='function'then own.original=value end end
+            local wrapped=function(...)
+                local result=table.pack(own.original(...))
+                if own.adjust then
+                    local worked,value=pcall(own.adjust,result[1])
+                    if worked then result[1]=value end
+                end
+                return table.unpack(result,1,result.n)
+            end
+            local worked,original=pcall(hook,target,wrapped)
+            if not worked then return false,'the executor refused the native Akari hook' end
+            if type(original)=='function'then own.original=original end
+            if not own.original then
+                local restore=context.env.fn('restorefunction')
+                if restore then pcall(restore,target)end
+                own.adjust=nil
+                return false,'the executor did not return a callable original function'
+            end
+            bridge=own
+            return true
+        end
+        local function showState()
+            if float then float:SetText(aiming and 'AIM\nON' or 'AIM\nOFF');float:SetActive(aiming)end
+        end
+        function api.IsAiming()return enabled and aiming and not dead end
+        function api.ToggleAim()
+            if not enabled or dead or context.unloaded then return false end
+            aiming=not aiming;showState()
+            return aiming
+        end
+        function api.SetEnabled(value)
+            if dead then return false end
+            if value~=true then
+                enabled=false;if bridge then bridge.adjust=nil end
+                if float then float:SetVisible(false)end
+                return true
+            end
+            local ok,message=install()
+            if not ok then
+                context.ui.notify('Akari Dash Aim: '..message,nil,'movement');return false
+            end
+            if not enabled then aiming=true end
+            enabled=true
+            if not float then
+                float=createFloatingAction(runtime)(context,{name='AkariNativeDash',text='AIM\nON',onClick=api.ToggleAim})
+            else float:SetVisible(true)end
+            showState()
+            return true
+        end
+        function api.Destroy()
+            if dead then return end
+            enabled=false;dead=true
+            -- Dormant pass-through protects a later hook owner that retained this wrapper.
+            if bridge then bridge.adjust=nil end
+            if float then float:Destroy();float=nil end
+        end
+        context.maid:Give(api.Destroy)
+        return api
+    end
+end
+
+end
+
 -- Module: features/animations
 modules["features/animations"]=function(__bundleRequire)
 -- Initializer 644; helpers 1453-1465 and 5807-5808.
@@ -2916,6 +3032,168 @@ end
 
 end
 
+-- Module: features/ball_hitbox
+modules["features/ball_hitbox"]=function(__bundleRequire)
+-- One stable helper per native ball; normal sizing and temporary overrides share ownership.
+return function(runtime)
+    return function(context)
+        if context.ballHitbox then return context.ballHitbox end
+        local workspace,run=context.S.Workspace,context.S.RunService
+        local name,pattern='HITBOX.BALL','^CLIENT_BALL_%d+$'
+        local entries,watchers={},{}
+        local enabled,dead=false,false
+        local style={radius=5,color=runtime.Color3.fromRGB(0,0,255),transparency=.3}
+        local maid=context.Maid.new()
+        local api={}
+        local function isBall(model)
+            return model and model.Parent==workspace and model:IsA('Model') and model.Name:match(pattern)~=nil
+        end
+        local function rootOf(model)
+            local root=model.PrimaryPart
+            if root and root:IsA('BasePart') and root.Name~=name and root:IsDescendantOf(model) then return root end
+        end
+        local function releaseBox(entry)
+            local box,original=entry.box,entry.original
+            entry.box=nil;entry.original=nil;entry.root=nil
+            if not box then return end
+            if not original then box:Destroy();return end
+            if not box.Parent then return end
+            pcall(function()
+                local root=rootOf(entry.model)
+                if box:IsDescendantOf(entry.model) and root then box.CFrame=root.CFrame*original.offset end
+                for field,value in pairs(original.properties)do box[field]=value end
+            end)
+        end
+        local function remove(model)
+            local entry=entries[model];entries[model]=nil
+            if entry then releaseBox(entry) end
+            if watchers[model] then watchers[model]:Disconnect();watchers[model]=nil end
+        end
+        local function applyStyle(entry)
+            local box=entry.box;if not box or not box.Parent then return end
+            local original=entry.original and entry.original.properties
+            local radius=enabled and style.radius or original and original.Size.X*.5 or 5
+            local color=enabled and style.color or original and original.Color or style.color
+            local transparency=enabled and style.transparency or original and original.Transparency or 1
+            local query=enabled or original and original.CanQuery==true or false
+            for _,override in ipairs(entry.overrides)do
+                if override.radius~=nil then radius=override.radius end
+                if override.color~=nil then color=override.color end
+                if override.transparency~=nil then transparency=override.transparency end
+            end
+            box.Shape=runtime.Enum.PartType.Ball
+            box.Size=runtime.Vector3.new(2,2,2)*radius;box.Color=color;box.Transparency=transparency
+            box.Anchored=true;box.CanCollide=false;box.CanTouch=false;box.CanQuery=query
+        end
+        local function update(entry)
+            local model=entry.model
+            if not isBall(model) then remove(model);return end
+            local root=rootOf(model)
+            if not root then releaseBox(entry);return end
+            local box=entry.box
+            if box and box.Parent~=model then releaseBox(entry);box=nil end
+            if not box then
+                local existing=model:FindFirstChild(name)
+                if existing and existing~=root and existing:IsA('Part') then
+                    local saved={}
+                    for _,field in ipairs({'Size','Color','Transparency','Shape','Anchored','CanCollide','CanTouch','CanQuery'})do
+                        saved[field]=existing[field]
+                    end
+                    entry.original={properties=saved,offset=root.CFrame:ToObjectSpace(existing.CFrame)}
+                    box=existing
+                else
+                    box=runtime.Instance.new('Part');box.Name=name;box.CastShadow=false;box.Massless=true
+                    box.Material=runtime.Enum.Material.ForceField;box.Anchored=true;box.CanCollide=false;box.CanTouch=false
+                    box.CFrame=root.CFrame;box.Parent=model
+                end
+                entry.box=box;entry.root=root;applyStyle(entry)
+            end
+            entry.root=root
+            if box.CFrame~=root.CFrame then box.CFrame=root.CFrame end
+            if not box.Anchored then box.Anchored=true end
+        end
+        local function track(model)
+            local entry=entries[model]
+            if not entry then entry={model=model,overrides={}};entries[model]=entry end
+            return entry
+        end
+        local function consider(model)
+            if not enabled or not model:IsA('Model') then return end
+            if isBall(model) then
+                if watchers[model] then watchers[model]:Disconnect();watchers[model]=nil end
+                update(track(model))
+            elseif model.Parent==workspace and not watchers[model] then
+                -- Native creation can parent a model before assigning CLIENT_BALL_<id>.
+                watchers[model]=model:GetPropertyChangedSignal('Name'):Connect(function()
+                    if enabled and isBall(model) then
+                        local connection=watchers[model]
+                        if connection then connection:Disconnect();watchers[model]=nil end
+                        update(track(model))
+                    end
+                end)
+            end
+        end
+        local running=false
+        local function stopIfIdle()
+            if enabled or next(entries)~=nil then return end
+            maid:Clean();running=false
+            for model,connection in pairs(watchers)do connection:Disconnect();watchers[model]=nil end
+        end
+        local function start()
+            if running then return end;running=true
+            maid:Give(workspace.ChildAdded:Connect(consider))
+            maid:Give(workspace.ChildRemoved:Connect(function(model)remove(model);stopIfIdle()end))
+            maid:Give(run.RenderStepped:Connect(function()
+                for _,entry in pairs(entries)do update(entry)end
+                stopIfIdle()
+            end))
+        end
+        function api.SetEnabled(value)
+            if dead then return end
+            enabled=value==true
+            if enabled then
+                start();for _,model in ipairs(workspace:GetChildren())do consider(model)end
+                for _,entry in pairs(entries)do applyStyle(entry)end
+            else
+                for model,connection in pairs(watchers)do connection:Disconnect();watchers[model]=nil end
+                for model,entry in pairs(entries)do
+                    if #entry.overrides==0 then remove(model)else applyStyle(entry)end
+                end
+                stopIfIdle()
+            end
+        end
+        function api.SetStyle(radius,color,transparency)
+            if dead then return end
+            if type(radius)=='number' and radius==radius then style.radius=math.clamp(radius,0,20)end
+            if color~=nil then style.color=color end
+            if type(transparency)=='number' then style.transparency=math.clamp(transparency,0,1)end
+            if enabled then for _,entry in pairs(entries)do applyStyle(entry)end end
+        end
+        function api.Push(model,override)
+            if dead or not isBall(model) then return function()end end
+            local entry=track(model);local lease=table.clone(override or {});local released=false
+            entry.overrides[#entry.overrides+1]=lease;start();update(entry);applyStyle(entry)
+            return function()
+                if released then return end;released=true
+                if entries[model]~=entry then return end
+                local index=table.find(entry.overrides,lease);if index then table.remove(entry.overrides,index)end
+                if not enabled and #entry.overrides==0 then remove(model)else update(entry);applyStyle(entry)end
+                stopIfIdle()
+            end
+        end
+        function api.Destroy()
+            if dead then return end;dead=true;enabled=false
+            maid:Clean();running=false
+            for model in pairs(entries)do remove(model)end
+            for model,connection in pairs(watchers)do connection:Disconnect();watchers[model]=nil end
+        end
+        context.ballHitbox=api;context.maid:Give(api.Destroy)
+        return api
+    end
+end
+
+end
+
 -- Module: features/ballesp
 modules["features/ballesp"]=function(__bundleRequire)
 -- Initializer 600; helpers 1249-1256 and 5652-5653.
@@ -3990,89 +4268,28 @@ end
 
 -- Module: features/hitbox
 modules["features/hitbox"]=function(__bundleRequire)
--- Initializer 662; helpers 1560-1571 and 5840-5844.
+local createBallHitbox=__bundleRequire("features/ball_hitbox")
 return function(runtime)
     return function(context)
-        local ui,workspace,run=context.ui,context.S.Workspace,context.S.RunService
-        local pattern,boxName='^CLIENT_BALL_%d+$','HITBOX.BALL'
+        local ui=context.ui
+        local controller=createBallHitbox(runtime)(context)
         local palette={}
         for _,entry in {{'Invisible',255,255,255,1},{'White',255,255,255,.3},{'Green',0,255,0,.3},{'Blue',0,0,255,.3},
-            {'Red',255,0,0,.3},{'Yellow',255,255,0,.3},{'Purple',128,0,128,.3},{'Orange',255,165,0,.3},{'Pink',255,105,180,.3}} do
+            {'Red',255,0,0,.3},{'Yellow',255,255,0,.3},{'Purple',128,0,128,.3},{'Orange',255,165,0,.3},{'Pink',255,105,180,.3}}do
             palette[entry[1]]={runtime.Color3.fromRGB(entry[2],entry[3],entry[4]),entry[5]}
         end
-        local state={enabled=false,size=5,color='Blue'};local entries={};local maid=context.Maid.new()
-        local function style(box)
-            local value=palette[state.color] or palette.Blue
-            box.Color=value[1];box.Transparency=value[2];box.Size=runtime.Vector3.new(2,2,2)*state.size
-        end
-        local function remove(model)
-            local entry=entries[model]
-            if not entry then return end
-            entries[model]=nil
-            if entry.box and entry.box.Parent then
-                if entry.adopted then pcall(function()
-                    entry.box.Size=entry.orig.Size;entry.box.Color=entry.orig.Color;entry.box.Transparency=entry.orig.Transparency
-                end) else entry.box:Destroy() end
-            end
-        end
-        local function firstPart(model)
-            for _,object in ipairs(model:GetDescendants()) do if object:IsA('BasePart') and object.Name~=boxName then return object end end
-            return nil
-        end
-        local function attach(model)
-            if entries[model] or not model.Parent then return end
-            local existing=model:FindFirstChild(boxName)
-            if existing then
-                entries[model]={box=existing,adopted=true,orig={Size=existing.Size,Color=existing.Color,Transparency=existing.Transparency}}
-                style(existing);return
-            end
-            local part=firstPart(model)
-            if not part then return end
-            local box=runtime.Instance.new('Part');box.Name=boxName;box.Shape=runtime.Enum.PartType.Ball
-            box.Anchored=true;box.CanCollide=false;box.Material=runtime.Enum.Material.ForceField;box.CFrame=part.CFrame
-            style(box);box.Parent=model;entries[model]={box=box,part=part}
-        end
-        local function retry(model)
-            runtime.task.spawn(function()
-                for _=1,20 do
-                    if not model.Parent or not state.enabled then break end
-                    attach(model)
-                    if entries[model] then break end
-                    runtime.task.wait(.05)
-                end
-            end)
-        end
+        local radius,color=5,'Blue'
         local function restyle()
-            for _,entry in pairs(entries) do if entry.box and entry.box.Parent then style(entry.box) end end
+            local value=palette[color] or palette.Blue;controller.SetStyle(radius,value[1],value[2])
         end
-        local function stop()
-            state.enabled=false;maid:Clean();for model in pairs(entries) do remove(model) end
-        end
-        local function start()
-            if state.enabled then return end
-            state.enabled=true
-            for _,model in ipairs(workspace:GetChildren()) do if model:IsA('Model') and model.Name:match(pattern) then retry(model) end end
-            maid:Give(workspace.ChildAdded:Connect(function(model) if model:IsA('Model') and model.Name:match(pattern) then retry(model) end end))
-            maid:Give(workspace.ChildRemoved:Connect(function(model) if entries[model] then remove(model) end end))
-            maid:Give(run.RenderStepped:Connect(function()
-                if next(entries)==nil then return end
-                for model,entry in pairs(entries) do
-                    local part,box=entry.part,entry.box
-                    if part and box then
-                        if part.Parent and box.Parent then if box.CFrame~=part.CFrame then box.CFrame=part.CFrame end else remove(model) end
-                    end
-                end
-            end))
-        end
-        context.maid:Give(stop)
         local group=ui.group('Main','Hitbox Settings','Right')
-        local toggle=group:AddToggle('hitboxenable',{text='Enable Hitbox',tip='Turn Hitbox ON/OFF',default=false,
-            callback=function(value) if value then start() else stop() end end})
+        local toggle=group:AddToggle('hitboxenable',{text='Enable Hitbox',tip='Keep the helper centered on the native ball',default=false,
+            callback=function(value)controller.SetEnabled(value)end})
         group:AddSlider('hitboxsize',{text='Hitbox Size',tip='Reach in studs, the server refuses anything past 20',default=5,min=0,max=20,step=.1,
-            callback=function(value) state.size=value;restyle() end})
+            callback=function(value)radius=value;restyle()end})
         group:AddDropdown('hitboxcolor',{text='Hitbox Color',values={'Invisible','White','Green','Blue','Red','Yellow','Purple','Orange','Pink'},default='Blue',
-            callback=function(value) state.color=value;restyle() end})
-        group:AddButton({text='Remove Hitboxes',label='Remove Hitboxes',callback=function() toggle:SetValue(false) end})
+            callback=function(value)color=value;restyle()end})
+        group:AddButton({text='Remove Hitboxes',label='Remove Hitboxes',callback=function()toggle:SetValue(false)end})
     end
 end
 
@@ -4363,6 +4580,7 @@ end
 modules["features/movement"]=function(__bundleRequire)
 -- Initializer 646; helpers 1466-1481 and 5809-5816.
 local createDesyncGuard=__bundleRequire("features/desync_rotation_guard")
+local createAkariDash=__bundleRequire("features/akari_dash")
 return function(runtime)
     local vector=runtime.Vector3.new
     return function(context)
@@ -4373,6 +4591,7 @@ return function(runtime)
         local first=runtime.game:GetService('ReplicatedFirst')
         ui.registerNotify('movement','Movement')
         local desyncGuard=createDesyncGuard(runtime)(context)
+        local akariDash=createAkariDash(runtime)(context)
         local desyncGeneration=0
         local assets={};local desyncConnection
         local diveState={charge=1,aim=false};local diveController,originalDive,installedDive,metadata
@@ -4519,10 +4738,19 @@ return function(runtime)
         group:AddToggle('kisukidive',{text='Kisuki Dive',tip='Kisuki super dive',callback=setDive})
         group:AddSlider('kisukicharge',{text='Dive Charge',tip="Lerps Kimiro's real 19.5-45 power range, past 0.5 the FX go strong",default=1,min=0,max=1,rounding=2,callback=function(value) diveState.charge=value end})
         group:AddToggle('kisukiaim',{text='Auto Aim Dive',tip='Aims the Kisuki dive at the nearest ball (needs Kisuki Dive on)',callback=function(value) diveState.aim=value end})
-        group:AddToggle('akaridash',{text='Akari Dash',tip='Dash into the ball',callback=function(value)
+        group:AddToggle('akaridash',{text='Akari Dash (Legacy)',tip='Legacy custom dash movement',callback=function(value)
+            local own=ui.toggles.akaridash;if own and own.Value~=value then return end
+            if value then local other=ui.toggles.akarinativedash;if other and other.Value then other:SetValue(false)end end
             dashState.on=value;dashFloat=float(dashFloat,{name='AkariDash',text='Dash',color=runtime.Color3.fromRGB(255,200,0),pos=runtime.UDim2.new(.15,-25,.8,-25),onClick=dash},value)
         end})
         group:AddKeybind('akaridashbind',{text='Akari Dash key',default='F',callback=dash})
+        group:AddToggle('akarinativedash',{text='Akari Dash Aim',tip='Show a small draggable AIM button to switch automatic dash aiming ON/OFF; use the normal game ability button to dash',default=false,callback=function(value)
+            local own=ui.toggles.akarinativedash;if own and own.Value~=value then return end
+            if value then
+                local other=ui.toggles.akaridash;if other and other.Value then other:SetValue(false)end
+            end
+            if not akariDash.SetEnabled(value) and own then own:SetValue(false)end
+        end})
         group:AddToggle('leadfeet',{text='Lead Feet',tip="Slams you down at the ability's own -10000 acceleration",callback=function(value)
             lead.on=value;if not value then stopLead() end
             leadFloat=float(leadFloat,{name='LeadFeet',text='LF',color=runtime.Color3.fromRGB(0,255,200),pos=runtime.UDim2.new(.25,-25,.8,-25),onClick=leadFeet},value)
@@ -6532,6 +6760,7 @@ local createTshBarLock=__bundleRequire("features/tsh_bar_lock")
 local createTshBarVisual=__bundleRequire("features/tsh_bar_visual")
 local createTshBarLegit=__bundleRequire("features/tsh_bar_lock_legit")
 local createTshMinimum=__bundleRequire("features/tsh_bar_minimum")
+local createBallHitbox=__bundleRequire("features/ball_hitbox")
 return function(runtime)
     return function(context)
         local ui,player,services=context.ui,context.LP,context.S
@@ -6542,6 +6771,7 @@ return function(runtime)
         local tshBarVisual=createTshBarVisual(runtime)(context)
         local tshBarLegit=createTshBarLegit(runtime)(context)
         local tshMinimum=createTshMinimum(runtime)(context)
+        local ballHitbox=createBallHitbox(runtime)(context)
         local target,targetUntil,removeHook,float=nil,0,nil,nil
         local physics;local ballList={};local busy=false
         local muteMaid=context.Maid.new();local connections,sounds,boxes={},{},{}
@@ -6587,10 +6817,7 @@ return function(runtime)
             for _,connection in ipairs(connections) do pcall(function() connection:Enable() end) end
             for _,saved in ipairs(sounds) do if saved.inst.Parent then pcall(function() saved.inst.Volume=saved.level end) end end
             for _,saved in ipairs(boxes) do
-                if saved.box.Parent then
-                    if saved.made then saved.box:Destroy()
-                    else pcall(function() saved.box.Size=saved.size;saved.box.Transparency=saved.trans end) end
-                end
+                saved()
             end
             table.clear(connections);table.clear(sounds);table.clear(boxes);busy=false
         end
@@ -6613,23 +6840,9 @@ return function(runtime)
             muteConnections(context.knit.remote('BallService','RE','Effects'))
             muteConnections(context.knit.remote('GameService','RE','Effect'))
             for _,parent in ipairs({workspace,services.SoundService,character}) do muteMaid:Give(parent.DescendantAdded:Connect(muteSound)) end
-            local made=false
             for _,ball in ipairs(allBalls()) do
-                local box=ball:FindFirstChild('HITBOX.BALL')
-                if box then
-                    boxes[#boxes+1]={box=box,size=box.Size,trans=box.Transparency};box.Size=runtime.Vector3.new(2,2,2)*300
-                else
-                    local part=ballPart(ball)
-                    if part then
-                        box=runtime.Instance.new('Part');box.Name='HITBOX.BALL';box.Shape=runtime.Enum.PartType.Ball
-                        box.Size=runtime.Vector3.new(2,2,2)*300;box.CFrame=part.CFrame;box.Anchored=true;box.CanCollide=false;box.CanQuery=false;box.Transparency=1;box.Parent=ball
-                        boxes[#boxes+1]={box=box,part=part,made=true};made=true
-                    end
-                end
+                boxes[#boxes+1]=ballHitbox.Push(ball,{radius=300})
             end
-            if made then muteMaid:Give(services.RunService.Heartbeat:Connect(function()
-                for _,saved in ipairs(boxes) do if saved.made and saved.box.Parent and saved.part.Parent then saved.box.CFrame=saved.part.CFrame end end
-            end)) end
         end
         context.maid:Give(restoreMute)
         local function intercept(payload)
@@ -7963,14 +8176,14 @@ return function(runtime)
         menu:AddKeybind('MenuKeybind', {text = 'Menu bind', default = 'RightShift', menuKey = true})
         menu:AddButton({label = 'Unload', text = 'Unload', tip = 'Remove the hub and undo all changes', callback = function() context.unload() end})
         menu:AddButton({label='Performance report',text='Save',tip='Save current FPS, ping and Auto Receive counters for this test build',callback=function()
-            local report={version='V86_TESTE',environment=createPerformance(runtime).snapshot(),
+            local report={version='V87_TESTE',environment=createPerformance(runtime).snapshot(),
                 receive=type(context.receivePerformance)=='function' and context.receivePerformance() or nil,
                 live_server_acceptance_verified=false,time=runtime.os.time()}
             local ok,body=pcall(http.JSONEncode,http,report)
             if not ok then ui.notify('Could not encode performance report.',5);return end
             local config=context.config
             if not config or type(config.writeSetting)~='function' then ui.notify('File saving is unavailable in this executor.',5);return end
-            local path=config.folder..'/performance_V86.json';local saved,message=config.writeSetting(path,body)
+            local path=config.folder..'/performance_V87.json';local saved,message=config.writeSetting(path,body)
             ui.notify(saved and ('Report saved: '..path) or ('Could not save report: '..tostring(message)),6)
         end})
         local keybinds = ui.group('UI Settings', 'Keybinds', 'Left')
@@ -8395,6 +8608,112 @@ end
 
 end
 
+-- Module: ui/floating_action
+modules["ui/floating_action"]=function(__bundleRequire)
+-- Compact action button. Only the owning finger can drag/release; a drag never taps.
+local createPointer=__bundleRequire("ui/pointer_drag")
+return function(runtime)
+    return function(context,config)
+        local maid=context.Maid.new()
+        local gui=runtime.Instance.new('ScreenGui')
+        gui.Name=context.tag..'_'..(config.name or 'Action');gui.ResetOnSpawn=false;gui.DisplayOrder=55
+        gui.IgnoreGuiInset=false;gui.ZIndexBehavior=runtime.Enum.ZIndexBehavior.Sibling
+        local root=runtime.Instance.new('Frame',gui)
+        root.Name='Bounds';root.Size=runtime.UDim2.new(1,0,1,0);root.BackgroundTransparency=1
+        root.Active=false;root.Selectable=false
+        local button=runtime.Instance.new('TextButton',root)
+        local hitSize=48
+        button.Name='TouchTarget';button.Size=runtime.UDim2.new(0,hitSize,0,hitSize)
+        button.Position=config.pos or runtime.UDim2.new(.72,-24,.7,-24)
+        button.BackgroundTransparency=1;button.BorderSizePixel=0;button.Text=''
+        button.AutoButtonColor=false;button.Selectable=false;button.Active=true
+        local face=runtime.Instance.new('Frame',button)
+        face.Name='Face';face.Size=runtime.UDim2.new(0,40,0,40);face.AnchorPoint=runtime.Vector2.new(.5,.5)
+        face.Position=runtime.UDim2.new(.5,0,.5,0);face.BackgroundColor3=runtime.Color3.fromRGB(22,23,28)
+        face.BackgroundTransparency=.08;face.BorderSizePixel=0;face.Active=false
+        local corner=runtime.Instance.new('UICorner',face);corner.CornerRadius=runtime.UDim.new(1,0)
+        local stroke=runtime.Instance.new('UIStroke',face)
+        stroke.Color=config.color or runtime.Color3.fromRGB(255,202,80);stroke.Thickness=1.5;stroke.Transparency=.12
+        local text=runtime.Instance.new('TextLabel',face)
+        text.Name='Caption';text.Size=runtime.UDim2.new(1,0,1,0);text.BackgroundTransparency=1
+        text.Text=config.text or 'Dash';text.TextColor3=runtime.Color3.fromRGB(249,244,226)
+        text.TextSize=11;text.Font=runtime.Enum.Font.GothamBold;text.Active=false;text.Selectable=false
+        local visible,dead,active,isPressed=true,false,true,false
+        local pointer=createPointer(runtime,function()return visible and not dead end)
+        maid:Give(function()pointer:Destroy()end)
+        local function dimensions()
+            local size=root.AbsoluteSize
+            if size and size.X>0 and size.Y>0 then return size.X,size.Y end
+            local camera=context.S.Workspace.CurrentCamera
+            size=camera and camera.ViewportSize
+            return size and size.X or 800,size and size.Y or 600
+        end
+        local function coordinates()
+            local width,height=dimensions();local position=button.Position
+            return width*position.X.Scale+position.X.Offset,height*position.Y.Scale+position.Y.Offset
+        end
+        local function place(x,y)
+            local width,height=dimensions()
+            button.Position=runtime.UDim2.new(0,math.clamp(x,0,math.max(0,width-hitSize)),0,math.clamp(y,0,math.max(0,height-hitSize)))
+        end
+        local function pressed(value)
+            isPressed=value
+            face.BackgroundColor3=value and runtime.Color3.fromRGB(54,47,29) or runtime.Color3.fromRGB(22,23,28)
+            stroke.Transparency=value and 0 or .12
+        end
+        maid:Give(button.InputBegan:Connect(function(input)
+            if dead or not visible or pointer.active then return end
+            local start=input.Position;if not start then return end
+            local x,y=coordinates();local moved=false
+            local threshold=input.UserInputType==runtime.Enum.UserInputType.Touch and 8 or 6
+            local accepted=pointer:Begin(button,input,function(changed)
+                local delta=changed.Position-start
+                if not moved and delta.X*delta.X+delta.Y*delta.Y>=threshold*threshold then moved=true end
+                if moved then place(x+delta.X,y+delta.Y)end
+            end,function(reason)
+                if dead then return end
+                pressed(false)
+                if not visible or reason~='released' then return end
+                if moved then
+                    if config.onMoved then pcall(config.onMoved,button.Position)end
+                elseif config.onClick then runtime.task.spawn(config.onClick,input)end
+            end)
+            if accepted then pressed(true)end
+        end))
+        maid:Give(root:GetPropertyChangedSignal('AbsoluteSize'):Connect(function()
+            pointer:Cancel('resize');place(coordinates())
+        end))
+        local function parent()
+            if context.env.gethui then
+                local ok=pcall(function()gui.Parent=context.env.gethui()end)
+                if ok and gui.Parent then return end
+            end
+            local ok=pcall(function()gui.Parent=context.S.CoreGui end)
+            if not ok or not gui.Parent then gui.Parent=context.LP:WaitForChild('PlayerGui')end
+        end
+        parent();place(coordinates());maid:Give(gui)
+        local api={gui=gui,button=button,face=face}
+        function api:SetVisible(value)
+            if dead then return end
+            visible=value==true;pointer:SetVisible(visible);gui.Enabled=visible
+        end
+        function api:SetText(value)if not dead then text.Text=value end end
+        function api:SetActive(value)
+            if dead then return end;active=value==true
+            stroke.Color=active and(config.color or runtime.Color3.fromRGB(255,202,80))or runtime.Color3.fromRGB(112,116,128)
+            text.TextColor3=active and runtime.Color3.fromRGB(249,244,226)or runtime.Color3.fromRGB(173,177,188)
+            pressed(isPressed)
+        end
+        function api:Destroy()
+            if dead then return end;dead=true;visible=false;maid:Clean()
+        end
+        context.maid:Give(function()api:Destroy()end)
+        return api
+    end
+end
+
+end
+
 -- Module: ui/mobile_device
 modules["ui/mobile_device"]=function(__bundleRequire)
 return function(runtime)
@@ -8457,7 +8776,7 @@ return function(runtime,visible)
             if not shownControl(control)then cancel('hidden');return end
             if kind==runtime.Enum.UserInputType.MouseButton1 and type(input.IsMouseButtonPressed)=='function'then
                 local ok,held=pcall(input.IsMouseButtonPressed,input,kind)
-                if ok and not held then cancel('released');return end
+                if ok and not held then cancel('lost_release');return end
             end
             local ok,message=pcall(move,value)
             if not ok then cancel('error');runtime.warn('[Sterling UI] drag: '..tostring(message))end

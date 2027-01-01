@@ -3,6 +3,7 @@ local createTshBarLock=require('./tsh_bar_lock')
 local createTshBarVisual=require('./tsh_bar_visual')
 local createTshBarLegit=require('./tsh_bar_lock_legit')
 local createTshMinimum=require('./tsh_bar_minimum')
+local createBallHitbox=require('./ball_hitbox')
 return function(runtime)
     return function(context)
         local ui,player,services=context.ui,context.LP,context.S
@@ -13,6 +14,7 @@ return function(runtime)
         local tshBarVisual=createTshBarVisual(runtime)(context)
         local tshBarLegit=createTshBarLegit(runtime)(context)
         local tshMinimum=createTshMinimum(runtime)(context)
+        local ballHitbox=createBallHitbox(runtime)(context)
         local target,targetUntil,removeHook,float=nil,0,nil,nil
         local physics;local ballList={};local busy=false
         local muteMaid=context.Maid.new();local connections,sounds,boxes={},{},{}
@@ -58,10 +60,7 @@ return function(runtime)
             for _,connection in ipairs(connections) do pcall(function() connection:Enable() end) end
             for _,saved in ipairs(sounds) do if saved.inst.Parent then pcall(function() saved.inst.Volume=saved.level end) end end
             for _,saved in ipairs(boxes) do
-                if saved.box.Parent then
-                    if saved.made then saved.box:Destroy()
-                    else pcall(function() saved.box.Size=saved.size;saved.box.Transparency=saved.trans end) end
-                end
+                saved()
             end
             table.clear(connections);table.clear(sounds);table.clear(boxes);busy=false
         end
@@ -84,23 +83,9 @@ return function(runtime)
             muteConnections(context.knit.remote('BallService','RE','Effects'))
             muteConnections(context.knit.remote('GameService','RE','Effect'))
             for _,parent in ipairs({workspace,services.SoundService,character}) do muteMaid:Give(parent.DescendantAdded:Connect(muteSound)) end
-            local made=false
             for _,ball in ipairs(allBalls()) do
-                local box=ball:FindFirstChild('HITBOX.BALL')
-                if box then
-                    boxes[#boxes+1]={box=box,size=box.Size,trans=box.Transparency};box.Size=runtime.Vector3.new(2,2,2)*300
-                else
-                    local part=ballPart(ball)
-                    if part then
-                        box=runtime.Instance.new('Part');box.Name='HITBOX.BALL';box.Shape=runtime.Enum.PartType.Ball
-                        box.Size=runtime.Vector3.new(2,2,2)*300;box.CFrame=part.CFrame;box.Anchored=true;box.CanCollide=false;box.CanQuery=false;box.Transparency=1;box.Parent=ball
-                        boxes[#boxes+1]={box=box,part=part,made=true};made=true
-                    end
-                end
+                boxes[#boxes+1]=ballHitbox.Push(ball,{radius=300})
             end
-            if made then muteMaid:Give(services.RunService.Heartbeat:Connect(function()
-                for _,saved in ipairs(boxes) do if saved.made and saved.box.Parent and saved.part.Parent then saved.box.CFrame=saved.part.CFrame end end
-            end)) end
         end
         context.maid:Give(restoreMute)
         local function intercept(payload)
