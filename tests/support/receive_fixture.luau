@@ -121,7 +121,7 @@ return function()
     function f.frame(dt)
         f.time+=dt or 1/60;ctx.S.RunService.Heartbeat:Fire(dt or 1/60);ctx.S.RunService.RenderStepped:Fire(dt or 1/60)
     end
-    function f.fire(id,value)local option=ctx.ui.options[id] or ctx.ui.toggles[id];assert(option,id);option:fire(value)end
+    function f.fire(id,value)local option=ctx.ui.options[id] or ctx.ui.toggles[id];assert(option,id);if option.fire then option:fire(value)else option:SetValue(value)end end
     function f.drain()
         local n=0
         while #f.pending>0 do

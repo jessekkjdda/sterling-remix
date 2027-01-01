@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V90_TESTE",
+  "version": "V91_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -134,6 +134,7 @@
     "tests/test_back_targets_v90.luau",
     "tests/test_ball_hitbox_v87.luau",
     "tests/test_corner_alignment_v89.luau",
+    "tests/test_corner_native_v91.luau",
     "tests/test_data_layout_v72.luau",
     "tests/test_data_rollback_v68.luau",
     "tests/test_floating_action_v87.luau",
@@ -184,9 +185,14 @@
     "tests/test_visual_search_v88.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 181,
+  "compiled_count": 182,
   "loader_checks": 48,
   "feature_suites": [
+    {
+      "name": "test_corner_native_v91",
+      "checks": 11535,
+      "mismatches": 0
+    },
     {
       "name": "test_back_targets_v90",
       "checks": 1619,
@@ -195,11 +201,6 @@
     {
       "name": "test_corner_alignment_v89",
       "checks": 210,
-      "mismatches": 0
-    },
-    {
-      "name": "test_sharp_accuracy_v89",
-      "checks": 729,
       "mismatches": 0
     },
     {
@@ -243,28 +244,13 @@
       "mismatches": 0
     },
     {
-      "name": "test_sharp_control_v84",
-      "checks": 185,
-      "mismatches": 0
-    },
-    {
-      "name": "test_sharp_math_v83",
-      "checks": 573,
-      "mismatches": 0
-    },
-    {
-      "name": "test_sharp_send_v83",
-      "checks": 1013,
-      "mismatches": 0
-    },
-    {
       "name": "test_tsh_minimum_v83",
       "checks": 225,
       "mismatches": 0
     },
     {
       "name": "test_sharp_ui_v83",
-      "checks": 116,
+      "checks": 124,
       "mismatches": 0
     },
     {
@@ -458,10 +444,28 @@
       "mismatches": 0
     }
   ],
-  "feature_checks": 17488,
+  "feature_checks": 26531,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "f689665b508e25518b0a0fffee96e5bd4fa73e4c616b7b6c39fb9fa7aedef55d",
+  "bundle_sha256": "311100218a615d00814b0efd8cf7045b5e39b70daa7d77e244688ce4a911a4dc",
+  "retired_feature_suites": [
+    {
+      "name": "test_sharp_accuracy_v89",
+      "reason": "Old automatic Sharp movement/empirical firing integration replaced in V91; historical file retained, not rerun as a current contract."
+    },
+    {
+      "name": "test_sharp_control_v84",
+      "reason": "Old automatic Sharp movement/empirical firing integration replaced in V91; historical file retained, not rerun as a current contract."
+    },
+    {
+      "name": "test_sharp_math_v83",
+      "reason": "Old automatic Sharp movement/empirical firing integration replaced in V91; historical file retained, not rerun as a current contract."
+    },
+    {
+      "name": "test_sharp_send_v83",
+      "reason": "Old automatic Sharp movement/empirical firing integration replaced in V91; historical file retained, not rerun as a current contract."
+    }
+  ],
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

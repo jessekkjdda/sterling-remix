@@ -2,53 +2,31 @@
 
 Hub em Luau com código organizado por módulo e um carregador fixo pelo GitHub.
 
-Esta pasta contém **V90_TESTE**, preparada sobre a V89 do loader normal.
+Esta pasta contém **V91_TESTE**, preparada sobre a V90 do loader normal.
 
-**Sharp cut e Back corners compartilham os mesmos dois pontos de posição.**
-`Target depth` (o antigo Sharp depth), `Line margin` e `Show targets` funcionam nos
-dois modos, com os mesmos IDs e valores salvos. A profundidade é medida da rede
-até antes da primeira linha de ataque, com margem lateral e tamanho da bola
-respeitados. O nome Back corners foi mantido para reconhecer o modo anterior;
-seus alvos agora seguem esses controles, em vez de ficarem fixos na última linha.
+**Sharp e Back usam agora o mesmo caminho de batida e tilt nativo do Back.**
+O Sharp deixa de substituir o callback de movimento do PlayerModule ou de escolher
+um tilt contínuo durante o pulo. WASD/analógico e a rotina original do jogo geram
+o tilt; a câmera fica livre. O alinhamento opcional do corpo continua uma única
+vez na saída do chão. O modelo empírico antigo deixa de orientar a batida ao vivo.
 
-O Back conserva seu cálculo de trajetória, velocidade estimada/calibrada,
-gravidade, escolha de lado e envio original da cortada. Seu tilt continua manual;
-`Aim cone` e `Partial assist` continuam específicos do Sharp. A posição reservada
-na saída do chão também usa os pontos compartilhados; edições durante o voo valem
-no próximo pulo. Sem alinhamento, os controles de posição valem na próxima batida.
-Se o cálculo antigo do Back não encontrar trajetória válida para um ponto curto,
-ele preserva a batida nativa. Nenhum novo ângulo ou contato é forçado.
+Os destinos voltam a ser diferentes: **Sharp perto da rede; Back no fundo**.
+`Sharp depth` conserva o ID e o valor antigo de profundidade medidos a partir da
+rede. **Back inset** é um ajuste próprio, padrão2studs, medido para dentro a partir
+da última linha. Ele respeita a folga da bola e mantém os alvos no terço do fundo.
+`Line margin` e `Show targets` funcionam nos dois modos. Um ajuste não puxa os pontos
+do outro modo. A posição reservada no pulo fica fixa até o próximo salto.
 
-Validação: validation/back_targets_v90.json. Engine, controle e servidor simulados;
-falta playtest real. O relatório passa a usar performance_V90.json.
+Os valores antigos de Partial assist são preservados nos perfis, sem mostrar um
+slider inativo nem reativar o controle anterior. Aim cone continua selecionando o
+ponto do Sharp; não manipula o tilt. Formato de configuração e demais IDs mantidos.
+O relatório de diagnóstico passa a performance_V91.json.
 
-O Sharp coordena a direção inicial, o tilt nativo contínuo e o partial equivalente.
-Com **Align body on jump** ligado (padrão), mire um dos dois pontos antes de pular.
-A rotina de entrada do pulo nativo é chamada uma vez; depois da validação e antes
-do lançamento, o corpo alinha a direção horizontal ao alvo. O alvo fica reservado
-para esse pulo. A câmera permanece livre e o hub não gira o corpo durante o voo.
-Ligar no ar, pulo duplo, validação atrasada ou perder o controle do corpo espera o
-próximo pulo no chão. Alterar profundidade/margem durante o voo vale no próximo pulo.
-Desligar esse ajuste conserva o caminho anterior para comparação.
-
-O Sharp usa a posição atual da bola e o referencial real do corpo na cortada.
-Mudanças de contato, orientação, câmera, carga e tilt invalidam o cálculo guardado
-da mesma tentativa; nenhum cálculo de um pulo anterior orienta o próximo.
-Com o alinhamento ligado, só aplica soluções com erro **previsto** até0,25stud,
-em vez da tolerância anterior de0,6stud. Isso é tolerância matemática do modelo,
-não uma medida de precisão no servidor. Os coeficientes das medições TSH continuam
-os mesmos e o envio conserva o tilt que o jogo realmente produziu.
-
-Auto Shift mantém seu funcionamento original quando o Auto Corner está desligado.
-Durante um pulo alinhado, ambos compartilham a posse da rotação: a virada atrasada
-do Auto Shift não sobrescreve o canto nem é repetida ao aterrissar. Redirectional
-Jump/Strafe e habilidades de controle aéreo têm prioridade e cancelam a assistência
-desse pulo. O Sharp não tenta recuperá-la girando o corpo no ar.
-
-O relatório em **UI Settings > Performance report** salva também o estado do Sharp,
-contato, orientação corpo/mira e ponto/erro previstos, em performance_V90.json.
-Validação e limites: validation/corner_alignment_v89.json. Falta playtest real
-no Roblox/executor para medir o ganho nas cortadas.
+Verificações e limites: validation/corner_native_v91.json. Casos de jogo, engine,
+entrada, UI e rede são simulados; falta playtest real. Os testes das integrações
+antigas de Sharp automático foram retirados da lista corrente e estão identificados
+em validation/github_package.json; seus arquivos/registros históricos continuam no
+projeto. Os testes atuais cobrem o novo caminho, contatos nativos e região dos alvos.
 
 A atualização mantém a **UI Winds atual**: mesmas abas, fontes, cores, controles e
 estrutura. Os conceitos de redesenho apresentados anteriormente não foram usados
@@ -109,55 +87,34 @@ Testes locais e limites estão em `validation/hitbox_akari_v87.json`. Falta play
 real em Roblox/executor, especialmente para confirmar o suporte no mobile.
 
 
-Em `Main > Auto Corner`, **Corner target = Sharp cut** mantém dois pontos laterais
-entre a rede e a primeira linha de ataque. A câmera escolhe o ponto mais alinhado;
-`Aim cone`, `Target depth`, `Line margin` e `Show targets` mantêm seus controles.
-`Back corners` usa os mesmos pontos de posição com seu cálculo anterior de batida.
+Em `Main > Auto Corner`, selecione **Sharp cut** para os dois pontos laterais
+entre a rede e a primeira linha de ataque, ou **Back corners** para os cantos no
+fundo. Sharp depth ajusta somente os pontos curtos. Back inset ajusta somente o
+recuo a partir da última linha. Margem lateral e guias valem para ambos. Os limites
+da quadra e o tamanho da bola são considerados na posição dos pontos.
 
-O Sharp usa agora a entrada NATIVA de movimento: o adaptador passa uma direção ao
-callback original de `PlayerModule:GetControls().moveFunction`, o mesmo caminho de
-WASD/analógico. O jogo recebe `MoveDirection` e sua rotina original de pulo calcula
-pose, C0, `Values.TiltDirection` e as chamadas normais de `UpdateTilt`.
-A camada artificial em Transform da V85 foi retirada. O hub não substitui a física
-de pulo nem a rotina de tilt, não escreve juntas/valores de tilt e não envia teclas
-sintéticas. O alinhamento opcional envolve apenas a entrada nativa de validação,
-preserva seus argumentos/retornos/erros e é restaurado ao desligar a função.
+Com **Align body on jump** ligado, mire o canto antes de pular. A entrada de
+validação do pulo original executa uma vez e o corpo alinha a direção horizontal
+ainda no chão, antes do lançamento. A câmera continua livre. O hub não gira o corpo
+em Heartbeat ou durante o voo. Redirection/Strafe e habilidades de controle aéreo
+cancelam a assistência daquele pulo; não há tentativa de recuperá-la no ar.
+Auto Shift conserva seu algoritmo e compartilha a posse de rotação, sem sobrescrever
+o canto com uma virada atrasada ou repeti-la na aterrissagem.
 
-A direção é contínua, equivalente ao analógico do jogo, para permitir o ajuste de
-partial sem girar a câmera do usuário. O planejador escolhe A/D/S+A/S+D/neutro e o
-ajuste dentro de `Partial assist`, utilizando tilt/contato relativos ao corpo nativo.
-Isso não representa pressionar teclas físicas do sistema operacional.
+Na cortada, ambos os modos usam a posição atual da bola, a estimativa de velocidade
+ou sua calibração por estilo/carga, a gravidade nativa e o solver de trajetória do
+Back. Só LookVector/Direction recebem a direção calculada; os demais campos nativos
+continuam com o jogo. Não há callback de movimento automático, escrita de juntas,
+UpdateTilt artificial, contato forçado, chave inventada ou chamada Interact extra.
+As funções independentes Sanju/Redirect/Silent conservam a interação que tinham com
+o Back, sem a prioridade especial do controlador antigo do Sharp.
 
-A preparação acontece em um pulo nativo já levantado, no ar, com corpo e contexto
-válidos. Quando a cortada começa, mantém a última direção automática que já havia
-sido aplicada. Não troca de tilt no meio do golpe nem injeta uma inclinação nova
-ao ligar a opção durante um golpe já iniciado. A interpolação da pose continua
-sendo a nativa do jogo.
-
-Na cortada, o hub mantém o `TiltDirection` que o jogo de fato produziu. A previsão
-avalia esse vetor fixo e altera apenas LookVector/Direction se encontrar uma solução
-segura para o ponto selecionado. Sem entrada nativa disponível, sem preparação ou
-sem trajetória prevista segura, o envio original é preservado. Não há fallback de
-pose artificial, chave inventada, contato forçado ou Interact adicional.
-Enquanto Sharp estiver ligado, sua prioridade de tilt nativo também impede que o
-fallback de Sanju/Redirect substitua o tilt em uma tentativa sem solução.
-
-O adaptador deixa a entrada manual passar ao aterrar, morrer, sentar, servir,
-receber/usar outra ação, digitar, perder foco ou desativar controles. Redirection
-Jump, Air Movement, AutoRotate e modos que usam a direção para controle aéreo têm
-prioridade; nesses casos o Sharp suspende sua entrada automática. Desligar/trocar
-modo/descarregar restaura a função anterior e a entrada manual mais recente, sem
-deixar teclas presas nem sobrescrever um dono de movimento instalado depois.
-
-O diagnóstico no início do card conserva a última tentativa e mostra a previsão
-atual. Amarelo significa ponto selecionado; verde indica assistência aplicada a
-uma tentativa recente. `Applied` indica mudança de mira no pacote, não confirmação
-do servidor ou impacto no alvo.
-
-O modelo continua empírico, de153contatos TSH: carga normal cheia, especial próximo
-de zero ou>=95%, potência1.3, gravidade17 e contato no domínio medido. A escolha de
-entrada nativa corrige o mecanismo de tilt; não comprova uma taxa real de acerto.
-Condições não medidas, como levantamentos em movimento, ainda exigem playtest.
+Sem solução válida, a batida original segue normalmente. O cálculo continua o mesmo
+do Back que o usuário testou; não há promessa de 100% de acerto ou uma precisão
+medida no servidor. A previsão e as guias indicam intenção/aplicação no pacote,
+não confirmação do servidor. O cache se invalida quando bola, câmera, corpo,
+charges/tilt, gravidade ou contexto mudam. O relatório inclui a fonte nativa do tilt,
+contato e ponto previstos, tentativas aplicadas e puladas.
 
 Em `Main > TSH Barlock Minimum`, **Minimum charge (%)** mantém a regra da V84/V85:
 carga e perda nativas, leitura/HUD em100% enquanto a fonte nativa alcança o limite,

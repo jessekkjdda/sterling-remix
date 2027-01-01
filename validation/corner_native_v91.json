@@ -1,0 +1,124 @@
+{
+  "version": "V91_TESTE",
+  "passed": true,
+  "bundle_sha256": "311100218a615d00814b0efd8cf7045b5e39b70daa7d77e244688ce4a911a4dc",
+  "scope": "User requested Sharp use the successful Back tilt/shot mechanism and Back targets return to the far end, with independent inset from the last line.",
+  "live_mechanism": {
+    "both_modes": "Same original Back free-flight solver, style/charge key, bootstrap/calibrated speed and native gravity guards.",
+    "tilt": "Game-owned WASD/analogue tilt. Auto Corner does not replace PlayerModule movement, pin input during a swing, write joints or substitute outgoing TiltDirection.",
+    "body": "Same ground-only one-shot alignment and shared ownership as V89/V90. Camera free; no hub turn in flight. Redirection/Strafe/air control retain priority.",
+    "sharp_targets": "Near net before first attack line, existing depth ID and value retained.",
+    "back_targets": "In the far third, own Back inset default2studs from last line; ball-radius clearance and court bounds respected.",
+    "position_freeze": "Reserved targets keep per-mode depth/inset/margin during the current jump. Edits apply to next grounded jump.",
+    "spike_settings": "Original Back interaction with explicitly enabled Sanju/Redirect/Silent preserved; former Sharp-specific priority wrapper removed.",
+    "native_send": "Only LookVector/Direction changed by corner. Native contact, remaining fields, return tuples and server errors preserved; no extra Interact calls.",
+    "cache": "Invalidated by current ball/model, body/camera, native context, charges/power/tilt, gravity and native curvature fields."
+  },
+  "profile_compatibility": {
+    "format_unchanged": true,
+    "existing_ids_and_values_retained": true,
+    "new_id": "autocornerbackinset",
+    "legacy_partial": "Old value kept for round-trip profile compatibility without a dead UI slider or live automatic partial controller."
+  },
+  "old_empirical_sharp_live_controller_retired": true,
+  "original_back_calculation_and_calibration_source_boundaries_identical": true,
+  "package_checks": {
+    "compiled": 182,
+    "loader": 48,
+    "public_features": 26531
+  },
+  "focused_suites": [
+    {
+      "name": "test_corner_native_v91",
+      "checks": 11535,
+      "mismatches": 0
+    },
+    {
+      "name": "test_back_targets_v90",
+      "checks": 1619,
+      "mismatches": 0
+    },
+    {
+      "name": "test_corner_alignment_v89",
+      "checks": 210,
+      "mismatches": 0
+    }
+  ],
+  "focused_checks": 13364,
+  "current_native_matrix": {
+    "simulated_shots": 720,
+    "native_contact_comparisons_with_overlap": 92,
+    "both_teams_and_lanes": true,
+    "simulated_desktop_mobile": true,
+    "frames_per_second": [
+      30,
+      60,
+      144
+    ],
+    "native_inputs": [
+      "Neutral",
+      "Left",
+      "Right",
+      "Backward",
+      "Diagonal"
+    ],
+    "special_charge_values": [
+      0,
+      0.5,
+      0.98
+    ],
+    "meaning": "Functional equality with the existing Back calculation and native input/contact boundary, not real server accuracy."
+  },
+  "retired_integration_suites": [
+    {
+      "name": "test_sharp_accuracy_v89",
+      "reason": "Old automatic Sharp movement/empirical firing integration replaced in V91; historical file retained, not rerun as a current contract."
+    },
+    {
+      "name": "test_sharp_control_v84",
+      "reason": "Old automatic Sharp movement/empirical firing integration replaced in V91; historical file retained, not rerun as a current contract."
+    },
+    {
+      "name": "test_sharp_math_v83",
+      "reason": "Old automatic Sharp movement/empirical firing integration replaced in V91; historical file retained, not rerun as a current contract."
+    },
+    {
+      "name": "test_sharp_send_v83",
+      "reason": "Old automatic Sharp movement/empirical firing integration replaced in V91; historical file retained, not rerun as a current contract."
+    }
+  ],
+  "protected_unchanged_files": [
+    "loader.lua",
+    "luau/features/corner_trajectory.luau",
+    "luau/features/sharp_cut.luau",
+    "luau/features/sharp_pose.luau",
+    "luau/features/sharp_flight.luau",
+    "luau/features/corner_tsh_model.luau",
+    "luau/features/corner_body_align.luau",
+    "luau/core/rotation.luau",
+    "luau/features/autoshiftlock.luau",
+    "luau/features/spikesettings.luau",
+    "luau/features/ball_hitbox.luau",
+    "luau/features/akari_dash.luau",
+    "luau/features/hitbox.luau",
+    "luau/features/autoreceive.luau",
+    "luau/features/receive_native.luau",
+    "luau/features/receive_range.luau",
+    "luau/features/tsh_bar_minimum.luau",
+    "luau/features/data_auto_spin.luau",
+    "luau/ui/winds_original_vendor.luau",
+    "luau/ui/winds_original_menu.luau",
+    "luau/ui/control_spacing.luau",
+    "luau/ui/menu_launcher.luau",
+    "luau/core/ui.luau",
+    "luau/core/config.luau"
+  ],
+  "live_roblox_execution": false,
+  "real_mobile_device_test": false,
+  "server_accuracy_percentage_measured": false,
+  "limitations": [
+    "The Back calculation remains estimated/calibrated. An unavailable trajectory keeps the native spike; no claimed 100% accuracy.",
+    "Engine, UI, input, native RPC, contacts and mobile are simulated. Real executor/game playtest is pending.",
+    "Historical source tests for the retired automatic Sharp behavior are retained but intentionally not reported as current passing integration contracts."
+  ]
+}

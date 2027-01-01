@@ -1,5 +1,5 @@
 local hub=(function()
--- sterling remix V90 TESTE | Shared Sharp/Back target placement; original Back trajectory and native tilt retained.
+-- sterling remix V91 TESTE | Sharp uses the Back shot/native-tilt path; independent near-net and far-end targets.
 local modules,cache,loading={},{},{}
 local function requireBundled(name)
  if cache[name]~=nil then return cache[name] end
@@ -1887,11 +1887,10 @@ end
 
 -- Module: features/autocorner
 modules["features/autocorner"]=function(__bundleRequire)
--- V90: both modes share target placement; Back retains its existing trajectory and native tilt.
+-- V91: Sharp and Back use the proven Back shot path; tilt stays game-owned and destinations differ.
 local createTrajectory=__bundleRequire("features/corner_trajectory")
 local createSharp=__bundleRequire("features/sharp_cut")
 local createMarkers=__bundleRequire("features/sharp_markers")
-local createPose=__bundleRequire("features/sharp_pose")
 local createBody=__bundleRequire("features/corner_body_align")
 return function(runtime)
     local vector=runtime.Vector3.new
@@ -1904,18 +1903,15 @@ return function(runtime)
         local player,ui=context.LP,context.ui
         local world,storage=context.S.Workspace,context.S.ReplicatedStorage
         local enabled,removeHook,render=false,nil,nil
-        local mode,depth,margin,cone,partialAssist,showTargets='Sharp cut',10,2,25,60,false
+        local mode,depth,backInset,margin,cone,showTargets='Sharp cut',10,2,2,25,false
         local markers=createMarkers(runtime)(context)
-        local pose=createPose(runtime)(context)
         local body=createBody(runtime)(context)
         local alignOnJump=true
-        local prepared,prepare,sharpPlan
         local startBody
         local cache=setmetatable({},{__mode='k'})
         local stats={enabled=false,mode=mode,attempts=0,aimed=0,skipped=0,errors=0,last='Sharp Cut ready'}
         context.autoCornerStats=stats
         local status,lastStatus
-        local sharpFirst
         local frameElapsed=0
         local snapshot,physics,state,gameConfig,ballClass
         local step=1/60
@@ -1997,8 +1993,23 @@ return function(runtime)
         end
         local function targetPoints(data,locked)
             local sign=data.index==1 and 1 or data.index==2 and -1 or data.root.Position.Z<data.netZ and 1 or -1
-            return sharp.targets({center=data.center,half=data.half,floor=data.floor,radius=data.radius,netZ=data.netZ,net=data.net,sign=sign,
-                depth=locked and locked.depth or depth,margin=locked and locked.margin or margin}),sign
+            local inset=locked and locked.backInset or backInset
+            local edge=locked and locked.margin or margin
+            if mode=='Sharp cut'then
+                return sharp.targets({center=data.center,half=data.half,floor=data.floor,radius=data.radius,netZ=data.netZ,net=data.net,sign=sign,
+                    depth=locked and locked.depth or depth,margin=edge}),sign
+            end
+            edge=math.max(edge,data.radius+.5)
+            local endZ=data.center.Z+sign*data.half.Z
+            local available=(endZ-data.netZ)*sign/3-data.radius-.25
+            if data.half.X<=edge+1 or available<data.radius+.5 then return nil,sign end
+            inset=math.clamp(inset,data.radius+.5,available)
+            local targets={}
+            for _,side in {-1,1}do
+                targets[#targets+1]={lane=-side*sign>0 and 'Right'or 'Left',
+                    position=vector(data.center.X+side*(data.half.X-edge),data.floor+data.radius,endZ-sign*inset)}
+            end
+            return targets,sign
         end
         local function backTarget(origin,look,targets)
             if not targets then return end
@@ -2019,7 +2030,7 @@ return function(runtime)
             local character=player.Character
             local root=character and (character.PrimaryPart or character:FindFirstChild('HumanoidRootPart'))
             local center,half,floor,map=geometry()
-            if not root or not center then snapshot=nil;prepared=nil;stats.last='Court or character unavailable';markers.Hide();return end
+            if not root or not center then snapshot=nil;stats.last='Court or character unavailable';markers.Hide();return end
             local serving=player:GetAttribute('Context_IsServing')==true or player:GetAttribute('Context_IsHitting')==true
             local controller=context.knit.controller('GameController')
             local cell=controller and (controller.IsServing or controller.States and controller.States.IsServing)
@@ -2045,9 +2056,8 @@ return function(runtime)
                 style=tostring(player:GetAttribute('Game_Style')or player:GetAttribute('Gameplay_Style')or ''),spikePower=player:GetAttribute('Multiplier_SpikePower'),serverTime=serverTime,
                 lastHit=storage:GetAttribute('LastHitTimestamp'),lastHitter=storage:GetAttribute('LastHitter'),lastType=storage:GetAttribute('LastHitType')}
             snapshot=data;calibrate(data)
-            pose.Step()
-            if prepare then prepare()end
-            stats.nativeTiltReady=pose.Ready();stats.nativeInputFrames=pose.applied;stats.nativeInputErrors=pose.errors;stats.nativeTiltActive=pose.Active()
+            stats.nativeTiltReady=false;stats.nativeInputFrames=0;stats.nativeInputErrors=0;stats.nativeTiltActive=false
+            stats.tiltSource='Game native (Back path)';stats.automaticTiltControl=false
             stats.alignOnJump=alignOnJump;stats.bodyAligned=body.applied;stats.bodyErrors=body.errors;stats.bodyStatus=body.reason
             if showTargets then
                 local selection=alignOnJump and body.Selection()
@@ -2060,7 +2070,7 @@ return function(runtime)
                         if target then selected=target else selected=backTarget(root.Position,camera.CFrame.LookVector,targets)end
                     end
                 end
-                local sent=mode=='Sharp cut'and selected and stats.sentLane==selected.lane and stats.lastShotClock and runtime.os.clock()-stats.lastShotClock<1.5
+                local sent=selected and stats.sentLane==selected.lane and stats.lastShotClock and runtime.os.clock()-stats.lastShotClock<1.5
                 pcall(markers.Show,targets,selected and selected.lane,sent,mode=='Sharp cut'and 'Sharp'or 'Back')
             else markers.Hide()end
         end
@@ -2071,9 +2081,8 @@ return function(runtime)
                 frameElapsed=0
             end
             local ok,message=pcall(collect,delta)
-            if not ok then snapshot=nil;prepared=nil;stats.last='Sharp data unavailable';stats.lastError=tostring(message);pcall(markers.Hide)end
+            if not ok then snapshot=nil;stats.last='Sharp data unavailable';stats.lastError=tostring(message);pcall(markers.Hide)end
             local message=stats.last
-            if mode=='Sharp cut'and stats.lastShotClock and stats.preview and stats.preview~=message then message..='\n'..stats.preview end
             if status and message~=lastStatus then
                 local shown=pcall(status.Set,status,message)
                 if shown then lastStatus=message end
@@ -2081,10 +2090,10 @@ return function(runtime)
         end
         local function plan(payload)
             local data=snapshot
-            if not data or data.serving or not data.root.Parent then return nil end
+            if not data or data.serving or not data.root.Parent or runtime.os.clock()-data.clock>.2 then return nil,'Court snapshot unavailable'end
             local ball,distance=nil,math.huge
             for _,candidate in ipairs(data.balls) do
-                if candidate.part.Parent and (payload.BallId==nil or candidate.id==payload.BallId) then
+                if candidate.part.Parent and (payload.BallId==nil or tostring(candidate.id)==tostring(payload.BallId)) then
                     local d=(candidate.part.Position-data.root.Position).Magnitude
                     if d<distance then ball,distance=candidate,d end
                 end
@@ -2101,8 +2110,12 @@ return function(runtime)
                 if not selection or selection.root~=data.root or selection.target.mode~=mode or look.Z*sign<=.025 then return nil end
             end
             local targets=targetPoints(data,selection and selection.target)
-            local selected=backTarget(origin,look,targets)
-            if not selected then return nil end
+            local selected
+            if mode=='Sharp cut'then
+                if not camera then return nil,'Camera unavailable'end
+                selected=sharp.select(camera.CFrame.Position,look,targets,sign,cone,selection and selection.target.lane)
+            else selected=backTarget(origin,look,targets)end
+            if not selected then return nil,'Aim toward a target'end
             local target=selection and selection.target.position or selected.position
             local charge=finite(payload.Power) and payload.Power or finite(payload.Charge) and payload.Charge or 1
             local special=finite(payload.SpecialCharge) and payload.SpecialCharge or 0
@@ -2118,74 +2131,20 @@ return function(runtime)
             end
             if learned then gravity=data.gravity*learned.gravityMultiplier end
             local result=trajectory.solve(origin,target,speed,gravity,data.step,data.net)
-            if not result then return nil end
-            result.key=key;result.ball=ball;result.lastHit=data.lastHit
-            return result
-        end
-        local function apply(payload)
-            local result=plan(payload)
-            if not result then return end
-            payload.LookVector=result.direction;payload.Direction=result.direction
-            pendingShot={clock=runtime.os.clock(),model=result.ball.model,key=result.key,lastHit=result.lastHit,
-                flat=vector(result.direction.X,0,result.direction.Z).Unit}
-        end
-        sharpPlan=function(payload,preview)
-            local data=snapshot
-            if not data or data.serving or not data.root.Parent or runtime.os.clock()-data.clock>.2 then return nil,'Court snapshot unavailable'end
-            if not preview and(payload.BallId==nil or payload.Key==nil)then return nil,'Waiting for a native Spike contact'end
-            if not pose.Ready()or not preview and not pose.Active()then return nil,pose.reason end
-            local camera=world.CurrentCamera
-            if not camera then return nil,'Camera unavailable'end
-            local selection=alignOnJump and body.Selection()
-            if alignOnJump and(not selection or selection.root~=data.root or selection.target.mode~=mode)then return nil,body.reason end
-            local locked=selection and selection.target
-            local ball,distance=nil,math.huge
-            for _,candidate in ipairs(data.balls)do
-                if candidate.part.Parent and(preview and payload.BallId==nil or tostring(candidate.id)==tostring(payload.BallId))then
-                    local d=(candidate.part.Position-data.root.Position).Magnitude
-                    if d<distance then ball=candidate;distance=d end
-                end
-            end
-            if not ball then return nil,'Contact ball unavailable'end
-            local native=ball.native
-            if native and(native.Target or valid(native.Acceleration)and native.Acceleration.Magnitude>.001
-                or valid(native.Jerk)and native.Jerk.Magnitude>.001)then return nil,'Native special trajectory'end
+            if not result then return nil,'No safe trajectory: native spike'end
+            result.key=key;result.ball=ball;result.lastHit=data.lastHit;result.lane=selection and selection.target.lane or selected.lane
+            result.error=(result.position-target).Magnitude
             local pivot=data.root.CFrame*(data.root.PivotOffset or runtime.CFrame.identity)
-            if not valid(pivot.UpVector)or pivot.UpVector.Y<.95 then return nil,'Unsupported character orientation'end
-            local origin=ball.part.Position
-            if not valid(origin)then return nil,'Contact position unavailable'end
             local relative=origin-pivot.Position
-            local contact=vector(dot(relative,pivot.RightVector),dot(relative,pivot.UpVector),-dot(relative,pivot.LookVector))
-            local sign=data.index==1 and 1 or data.index==2 and -1 or pivot.Position.Z<data.netZ and 1 or -1
-            if payload.ClientCanRunSpecial==false and finite(payload.SpecialCharge)and payload.SpecialCharge>.03 then return nil,'TSH special not active'end
-            return sharp.solve({origin=origin,contact=contact,center=data.center,half=data.half,floor=data.floor,radius=data.radius,
-                netZ=data.netZ,net=data.net,sign=sign,depth=locked and locked.depth or depth,margin=locked and locked.margin or margin,cone=cone,partialAssist=partialAssist,
-                lockedLane=locked and locked.lane,maxError=alignOnJump and .25 or .6,
-                cameraPosition=camera.CFrame.Position,cameraLook=camera.CFrame.LookVector,bodyLook=pivot.LookVector,
-                tilt=payload.TiltDirection,style=data.style,spikePower=data.spikePower,gravity=data.gravity,step=data.step,
-                normalCharge=payload.Charge,charge=payload.SpecialCharge,fixedTilt=not preview})
-        end
-        prepare=function()
-            prepared=nil
-            if not enabled or mode~='Sharp cut'then return end
-            local preview,reason=pose.Preview()
-            local result
-            if preview then result,reason=sharpPlan(preview,true)end
-            if result then
-                result.root=snapshot.root;result.expires=runtime.os.clock()+.12;prepared=result
+            result.modelContact=vector(dot(relative,pivot.RightVector),dot(relative,pivot.UpVector),-dot(relative,pivot.LookVector))
+            local bodyLook=vector(pivot.LookVector.X,0,pivot.LookVector.Z)
+            if bodyLook.Magnitude>.001 then
+                bodyLook=bodyLook.Unit
+                local flat=vector(result.direction.X,0,result.direction.Z).Unit
+                result.bodyAimDegrees=math.deg(math.acos(math.clamp(dot(bodyLook,flat),-1,1)))
+                if valid(payload.TiltDirection)then result.tiltZ=-dot(payload.TiltDirection,bodyLook)end
             end
-            if result then stats.preview=string.format('Ready %s | %s | partial %.1f deg',result.lane,result.tiltName,result.partialDelta)
-            else stats.preview=reason or 'Jump and aim at a sharp target'end
-            if not stats.lastShotClock then stats.last=stats.preview end
-        end
-        local function startPose()
-            pose.Start(function()
-                if prepared and snapshot and prepared.root==snapshot.root and runtime.os.clock()<=prepared.expires
-                    and(not alignOnJump or body.Selection())then
-                    local look=prepared.root.CFrame.LookVector
-                    if dot(look,prepared.modelBodyLook)>.9999 then return prepared.tilt end
-                end
-            end)
+            return result
         end
         startBody=function()
             body.Stop()
@@ -2197,8 +2156,7 @@ return function(runtime)
                 local sign=data.index==1 and 1 or data.index==2 and -1 or data.root.Position.Z<data.netZ and 1 or -1
                 local target
                 if mode=='Sharp cut'then
-                    if not sharp.supports(data.style)then return end
-                    local targets=sharp.targets({center=data.center,half=data.half,floor=data.floor,radius=data.radius,netZ=data.netZ,net=data.net,sign=sign,depth=depth,margin=margin})
+                    local targets=targetPoints(data)
                     target=sharp.select(camera.CFrame.Position,camera.CFrame.LookVector,targets,sign,cone)
                 else
                     local look=camera.CFrame.LookVector
@@ -2207,19 +2165,23 @@ return function(runtime)
                     target=targets and targets[look.X>=0 and 2 or 1]
                 end
                 if not target then return end
-                return {position=target.position,lane=target.lane,mode=mode,depth=depth,margin=margin}
+                return {position=target.position,lane=target.lane,mode=mode,depth=depth,backInset=backInset,margin=margin}
             end,function()
-                prepared=nil;table.clear(cache);pose.Rebase()
+                table.clear(cache)
                 collect(0)
             end)
         end
         local function signature(payload)
-            local data=snapshot;local camera=world.CurrentCamera;local origin
+            local data=snapshot;local camera=world.CurrentCamera;local origin,native,model;local distance=math.huge
             if data then for _,candidate in ipairs(data.balls)do
-                if tostring(candidate.id)==tostring(payload.BallId)then origin=candidate.part.Parent and candidate.part.Position;break end
+                if candidate.part.Parent and(payload.BallId==nil or tostring(candidate.id)==tostring(payload.BallId))then
+                    local position=candidate.part.Position;local current=(position-data.root.Position).Magnitude
+                    if current<distance then distance=current;origin=position;native=candidate.native;model=candidate.model end
+                end
             end end
-            return {snapshot=data,root=data and data.root.CFrame,camera=camera and camera.CFrame,origin=origin,tilt=payload.TiltDirection,
-                charge=payload.Charge,special=payload.SpecialCharge,canSpecial=payload.ClientCanRunSpecial,selection=body.Selection()}
+            return {snapshot=data,root=data and data.root.CFrame,camera=camera and camera.CFrame,origin=origin,model=model,tilt=payload.TiltDirection,
+                charge=payload.Charge,power=payload.Power,special=payload.SpecialCharge,canSpecial=payload.ClientCanRunSpecial,selection=body.Selection(),mode=mode,
+                nativeTarget=native and native.Target,acceleration=native and native.Acceleration,jerk=native and native.Jerk,multiplier=native and native.GravityMultiplier}
         end
         local function sameSignature(a,b)
             if not a then return false end
@@ -2229,7 +2191,6 @@ return function(runtime)
         end
         local function intercept(payload)
             if not enabled or type(payload)~='table' or payload.Move~='Spike' then return false end
-            if mode~='Sharp cut'then pcall(apply,payload);return false end
             local originalLook,originalDirection,originalTilt=payload.LookVector,payload.Direction,payload.TiltDirection
             local applied=false
             local ok=pcall(function()
@@ -2238,7 +2199,7 @@ return function(runtime)
                 local current=signature(payload)
                 if not entry or now-entry.clock>.05 or entry.key~=payload.Key or entry.ball~=payload.BallId or not sameSignature(entry.signature,current)then
                     stats.attempts+=1
-                    local result,reason=sharpPlan(payload)
+                    local result,reason=plan(payload)
                     entry={result=result or false,clock=now,key=payload.Key,ball=payload.BallId,signature=current};cache[payload]=entry
                     if not result then stats.skipped+=1;stats.sentLane=nil;stats.lastShotClock=now;stats.last=reason or 'Native spike'end
                 end
@@ -2246,30 +2207,30 @@ return function(runtime)
                     local result=entry.result
                     payload.LookVector=result.direction;payload.Direction=result.direction;applied=true
                     if not entry.applied then
-                        entry.applied=true;stats.aimed+=1;stats.lane=result.lane;stats.partialDelta=result.partialDelta;stats.tiltName=result.tiltName;stats.bodyTiltZ=result.tiltZ;stats.predictedError=result.error
+                        entry.applied=true;stats.aimed+=1;stats.lane=result.lane;stats.partialDelta=nil;stats.tiltName='Game native';stats.bodyTiltZ=result.tiltZ;stats.predictedError=result.error
                         stats.contactX=result.modelContact.X;stats.contactY=result.modelContact.Y;stats.contactZ=result.modelContact.Z
                         stats.bodyAimDegrees=result.bodyAimDegrees;stats.predictedX=result.position.X;stats.predictedZ=result.position.Z
                         stats.sentLane=result.lane;stats.lastShotClock=now
                         stats.last=string.format('Applied %s | native tilt retained',result.lane)
+                        pendingShot={clock=now,model=result.ball.model,key=result.key,lastHit=result.lastHit,
+                            flat=vector(result.direction.X,0,result.direction.Z).Unit}
                     end
                 end
             end)
             if not ok then
                 pcall(function()payload.LookVector=originalLook;payload.Direction=originalDirection;payload.TiltDirection=originalTilt end)
-                stats.errors+=1;stats.sentLane=nil;stats.lastShotClock=runtime.os.clock();stats.last='Native spike: sharp calculation unavailable'
+                stats.errors+=1;stats.sentLane=nil;stats.lastShotClock=runtime.os.clock();stats.last='Native spike: corner calculation unavailable'
             end
             return false,applied
         end
-        sharpFirst=function(payload)intercept(payload);return enabled and mode=='Sharp cut'and type(payload)=='table'and payload.Move=='Spike'end
         local function setEnabled(value)
             value=value==true
             if value==enabled then return end
             if not value then
-                enabled=false;prepared=nil;body.Stop();pose.Stop();snapshot=nil;pendingShot=nil;stats.enabled=false;table.clear(cache);markers.Hide()
+                enabled=false;body.Stop();snapshot=nil;pendingShot=nil;stats.enabled=false;table.clear(cache);markers.Hide()
                 if render then render:Disconnect();render=nil end
                 if removeHook then removeHook();removeHook=nil end
                 if context.autoCornerAim==intercept then context.autoCornerAim=nil end
-                if context.autoSharpAim==sharpFirst then context.autoSharpAim=nil end
                 return
             end
             local remote=context.knit.remote('BallService','RF','Interact')
@@ -2279,39 +2240,46 @@ return function(runtime)
                 local toggle=ui.toggles.autocorner;if toggle then toggle:SetValue(false,true) end
                 return
             end
-            enabled=true;stats.enabled=true;frameElapsed=0;if mode=='Sharp cut'then startPose()end;sample();startBody();render=world and context.S.RunService.RenderStepped:Connect(sample)
+            enabled=true;stats.enabled=true;frameElapsed=0;sample();startBody();render=world and context.S.RunService.RenderStepped:Connect(sample)
             context.autoCornerAim=intercept
-            context.autoSharpAim=mode=='Sharp cut'and sharpFirst or nil
         end
         for _,name in {'Context_IsServing','Context_IsHitting'} do context.maid:Give(player:GetAttributeChangedSignal(name):Connect(function() if enabled then sample() end end)) end
         context.maid:Give(function() setEnabled(false) end)
         local group=context.spikeGroup or ui.group('Main','Auto Corner','Right')
-        group:AddToggle('autocorner',{text='Auto Corner',tip='Sharp coordinates the grounded jump heading, native tilt and partial; camera stays free',callback=setEnabled})
+        group:AddToggle('autocorner',{text='Auto Corner',tip='Both modes use the Back shot path with game-native tilt and a free camera',callback=setEnabled})
         group:AddToggle('autocorneralign',{text='Align body on jump',tip='Choose a corner before jumping. Turns once before launch and holds the heading in flight; Redirection keeps priority.',default=true,callback=function(value)
-            alignOnJump=value==true;prepared=nil;table.clear(cache);pose.Rebase();startBody();if enabled then sample()end
+            alignOnJump=value==true;table.clear(cache);startBody();if enabled then sample()end
         end})
         local targetOption
         targetOption=group:AddDropdown('autocornerreach',{text='Corner target',values={'Sharp cut','Back corners'},default='Sharp cut',callback=function(value)
             -- Migrate old All/Nearest profiles without changing their saved option ID.
             if value~='Back corners'and value~='Sharp cut'then value='Back corners';if targetOption then targetOption:SetValue(value,true)end end
-            mode=value;stats.mode=value;stats.last=value=='Sharp cut'and 'Sharp Cut ready'or 'Back corners active';table.clear(cache);pendingShot=nil;prepared=nil;frameElapsed=0
-            if enabled and mode=='Sharp cut'then pose.Stop();startPose()else pose.Stop()end
+            mode=value;stats.mode=value;stats.last=value=='Sharp cut'and 'Sharp Cut ready'or 'Back corners active';table.clear(cache);pendingShot=nil;stats.lastShotClock=nil;frameElapsed=0
             startBody()
-            context.autoSharpAim=enabled and mode=='Sharp cut'and sharpFirst or nil
             if enabled then sample()end
         end})
         status=group:AddLabel('Sharp Cut ready',{id='autocornerstatus',compact=true})
         local function setting(name,value,lo,hi)
             if not finite(value)then return end
             value=math.clamp(value,lo,hi)
-            if name=='depth'then depth=value elseif name=='margin'then margin=value elseif name=='cone'then cone=value else partialAssist=value end
+            if name=='depth'then depth=value elseif name=='margin'then margin=value elseif name=='cone'then cone=value elseif name=='backInset'then backInset=value end
             table.clear(cache);if enabled then sample()end
         end
-        group:AddSlider('autocornersharpdepth',{text='Target depth',tip='Both modes: studs beyond the net; targets stay before the first attack line',default=10,min=3,max=12,step=.5,callback=function(value)setting('depth',value,3,12)end})
+        group:AddSlider('autocornersharpdepth',{text='Sharp depth',tip='Sharp only: studs beyond the net, before the first attack line; Back has its own inset',default=10,min=3,max=12,step=.5,callback=function(value)setting('depth',value,3,12)end})
+        group:AddSlider('autocornerbackinset',{text='Back inset',tip='Back only: distance inward from the last line; ball-size clearance is always respected',default=2,min=0,max=12,step=.5,callback=function(value)setting('backInset',value,0,12)end})
         group:AddSlider('autocornersharpmargin',{text='Line margin',tip='Both modes: inset from the sidelines; ball size is also respected',default=2,min=1,max=6,step=.5,callback=function(value)setting('margin',value,1,6)end})
-        group:AddSlider('autocornersharpcone',{text='Aim cone',tip='Sharp mode: maximum horizontal camera correction toward a target, in degrees',default=25,min=5,max=35,step=1,callback=function(value)setting('cone',value,5,35)end})
-        group:AddSlider('autocornerpartial',{text='Partial assist',tip='Sharp mode: maximum partial adjustment around automatic A/D/S+A/S+D tilt; keeps your camera free',default=60,min=0,max=90,step=1,callback=function(value)setting('partial',value,0,90)end})
-        group:AddToggle('autocornersharptargets',{text='Show targets',tip='Shared target positions for Sharp and Back; two local, non-collidable guides',default=false,callback=function(value)showTargets=value==true;if enabled then sample()else markers.Hide()end end})
+        group:AddSlider('autocornersharpcone',{text='Aim cone',tip='Sharp target selection cone in degrees; does not replace native tilt',default=25,min=5,max=35,step=1,callback=function(value)setting('cone',value,5,35)end})
+        -- Preserve the old partial setting in saved profiles without exposing an inactive slider.
+        local legacy={Id='autocornerpartial',Value=60,kind='Slider',_listeners={}}
+        function legacy:OnChanged(callback)self._listeners[#self._listeners+1]=callback;return self end
+        function legacy:GetValue()return self.Value end
+        function legacy:SetValue(value,silent)
+            if not finite(value)then return end
+            self.Value=math.clamp(value,0,90)
+            if not silent then for _,callback in ipairs(self._listeners)do runtime.task.spawn(callback,self.Value)end end
+        end
+        ui.options.autocornerpartial=legacy
+        group:AddToggle('autocornersharptargets',{text='Show targets',tip='Sharp near the net; Back near the last line; two local, non-collidable guides',default=false,callback=function(value)showTargets=value==true;if enabled then sample()else markers.Hide()end end})
         group:AddKeybind('autocornerbind',{text='Auto Corner bind',default='C',callback=function()
             local toggle=ui.toggles.autocorner;if toggle then toggle:SetValue(not toggle.Value) end
         end})
@@ -8369,14 +8337,14 @@ return function(runtime)
         menu:AddKeybind('MenuKeybind', {text = 'Menu bind', default = 'RightShift', menuKey = true})
         menu:AddButton({label = 'Unload', text = 'Unload', tip = 'Remove the hub and undo all changes', callback = function() context.unload() end})
         menu:AddButton({label='Performance report',text='Save',tip='Save current FPS, ping, Auto Receive and Sharp diagnostics for this test build',callback=function()
-            local report={version='V90_TESTE',environment=createPerformance(runtime).snapshot(),corner=context.autoCornerStats,
+            local report={version='V91_TESTE',environment=createPerformance(runtime).snapshot(),corner=context.autoCornerStats,
                 receive=type(context.receivePerformance)=='function' and context.receivePerformance() or nil,
                 live_server_acceptance_verified=false,time=runtime.os.time()}
             local ok,body=pcall(http.JSONEncode,http,report)
             if not ok then ui.notify('Could not encode performance report.',5);return end
             local config=context.config
             if not config or type(config.writeSetting)~='function' then ui.notify('File saving is unavailable in this executor.',5);return end
-            local path=config.folder..'/performance_V90.json';local saved,message=config.writeSetting(path,body)
+            local path=config.folder..'/performance_V91.json';local saved,message=config.writeSetting(path,body)
             ui.notify(saved and ('Report saved: '..path) or ('Could not save report: '..tostring(message)),6)
         end})
         local keybinds = ui.group('UI Settings', 'Keybinds', 'Left')
@@ -9223,7 +9191,7 @@ end
 children('hitboxenable',{'hitboxsize','hitboxcolor'})
 children('autoreceive',{'autoreceivetrigger','autoreceiverange','autoreceiveleadtime','autoreceivepower','autoreceivemove','autoreceiveturn','autoreceivetiming'})
 children('dataautospin',{'dataautosearch','dataautotargets','dataautostatus','dataautotimeout','dataautotimeoutseconds'},true)
-children('autocorner',{'autocornerreach','autocorneralign','autocornersharpdepth','autocornersharpmargin','autocornersharpcone','autocornerpartial','autocornersharptargets','autocornerstatus'})
+children('autocorner',{'autocornerreach','autocorneralign','autocornersharpdepth','autocornerbackinset','autocornersharpmargin','autocornersharpcone','autocornerpartial','autocornersharptargets','autocornerstatus'})
 children('maxchargeminimum',{'maxchargeminpercent'})
 children('autocounter',{'autocountermove','autocounternetrange','autocounterlateral','autocounterdelay','autocounterjump'})
 children('kisukidive',{'kisukicharge','kisukiaim'})

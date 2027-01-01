@@ -16,11 +16,12 @@ for _,platform in {'Windows','Android','IOS','WindowsTouch'}do
     end
     local f,c,input=boot();local ui=c.ui;local corner=ui.toggles.autocorner.control.Card
     check(ui.options.autocornerreach.Value=='Sharp cut','new installs show the Sharp Cut mode on '..platform)
-    for _,id in {'autocornerreach','autocornersharpdepth','autocornersharpmargin','autocornersharpcone','autocornerpartial'}do
+    for _,id in {'autocornerreach','autocornersharpdepth','autocornerbackinset','autocornersharpmargin','autocornersharpcone'}do
         check(ui.options[id].control.Card==corner,'sharp option stays in existing Auto Corner card: '..id)
     end
     check(ui.toggles.autocornersharptargets.control.Card==corner,'guide toggle stays in the same card')
-    check(ui.options.autocornersharpdepth.control.Name=='Target depth'and ui.toggles.autocornersharptargets.control.Name=='Show targets','shared placement controls have mode-neutral names and keep their existing IDs')
+    check(ui.options.autocornersharpdepth.control.Name=='Sharp depth'and ui.options.autocornerbackinset.control.Name=='Back inset','mode-specific depth controls are clearly named in the same card')
+    check(ui.options.autocornerpartial.control==nil,'retired automatic partial slider is not exposed as an inactive control')
     check(ui.toggles.autocorneralign.Value and ui.toggles.autocorneralign.control.Card==corner,'grounded alignment defaults on inside the existing Auto Corner card')
     local diagnostic,statusIndex,depthIndex
     for index,control in ipairs(ui.window.LogicalControls)do
@@ -28,10 +29,10 @@ for _,platform in {'Windows','Android','IOS','WindowsTouch'}do
         if control.Id=='autocornersharpdepth'then depthIndex=index end
     end
     check(diagnostic and diagnostic.Card==corner and statusIndex<depthIndex,'diagnostic is plain visible text above sharp sliders')
-    diagnostic:Set('Ready Right | S+D | partial 20 deg')
-    check(diagnostic.Label.Text:find('Ready Right',1,true)~=nil and diagnostic.Height>=20,'actual UI renders the automatic tilt/partial status')
-    diagnostic:Set('No safe sharp: tilt/partial or contact limit')
-    check(diagnostic.Label.Text:find('No safe sharp',1,true)~=nil and diagnostic.Label.TextWrapped,'actual UI wraps a failure reason inside the same card')
+    diagnostic:Set('Ready Right | game-native tilt')
+    check(diagnostic.Label.Text:find('Ready Right',1,true)~=nil and diagnostic.Height>=20,'actual UI renders the current native tilt status')
+    diagnostic:Set('No safe trajectory: native spike')
+    check(diagnostic.Label.Text:find('No safe trajectory',1,true)~=nil and diagnostic.Label.TextWrapped,'actual UI wraps a failure reason inside the same card')
 
     local minimum=ui.toggles.maxchargeminimum.control.Card;local percent=ui.options.maxchargeminpercent
     check(percent.control.Card==minimum and percent.Value==95,'minimum percentage belongs to the normal Minimum card')
@@ -53,6 +54,7 @@ for _,platform in {'Windows','Android','IOS','WindowsTouch'}do
     check(active==1,'queued rapid mode changes cannot leave conflicting toggles')
     ui.options.autocornersharpdepth:SetValue(8.5);ui.options.autocornersharpmargin:SetValue(3)
     ui.options.autocornersharpcone:SetValue(18);ui.options.autocornerpartial:SetValue(45)
+    ui.options.autocornerbackinset:SetValue(4.5)
     ui.toggles.autocorneralign:SetValue(false)
     ui.toggles.autocornersharptargets:SetValue(true);ui.toggles.maxchargeminimum:SetValue(true);percent:SetValue(87)
     for _=1,6 do f.drain()end
@@ -61,7 +63,8 @@ for _,platform in {'Windows','Android','IOS','WindowsTouch'}do
     check(saved.toggles.autocorneralign==false,'alignment can be disabled for comparison and saved normally')
     c.config.flush();c.unload();f.drain()
     local nextF,nextC=boot()
-    check(nextC.ui.options.autocornersharpdepth.Value==8.5 and nextC.ui.options.autocornerpartial.Value==45,'fresh session restores precise sharp controls')
+    check(nextC.ui.options.autocornersharpdepth.Value==8.5 and nextC.ui.options.autocornerpartial.Value==45,'profiles keep Sharp depth and retired partial values without reactivating old control')
+    check(nextC.ui.options.autocornerbackinset.Value==4.5,'fresh session restores independent Back inset')
     check(nextC.ui.toggles.autocorneralign.Value==false,'fresh session preserves the chosen alignment mode on desktop/mobile')
     check(nextC.ui.toggles.maxchargeminimum.Value and nextC.tshMinimumStats.enabled and nextC.tshMinimumStats.threshold==87,'threshold restores before Minimum enables')
     check(nextC.ui.options.autoreceivetrigger.Value=='Range'and nextC.ui.options.autoreceiveleadtime.Value==.3,'V82 receive defaults remain intact')

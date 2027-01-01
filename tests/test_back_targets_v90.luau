@@ -1,15 +1,15 @@
--- Shared placement with the original Back free-flight solver and native attack contract.
+-- Current Back targets at the far end, using the original solver and native attack contract.
 local setup=require('./support/sharp_wire_fixture')
 local checks,shots,assisted=0,0,0
 local function check(value,message)assert(value,message);checks+=1 end
 local function same(a,b)return(a-b).Magnitude<1e-8 end
 local function target(r,sign,side,depth,margin)
     local radius=1.2835
-    return r.Vector3.new(side*(20-math.max(margin,radius+.5)),radius,sign*math.clamp(depth,2.5335,40/3-radius-.25))
+    return r.Vector3.new(side*(20-math.max(margin,radius+.5)),radius,sign*(40-math.clamp(depth,radius+.5,40/3-radius-.25)))
 end
 local function net()return{x=0,z=0,halfWidth=21.2835,halfDepth=1.5335,top=11.2935}end
 local function configure(f,c,depth,margin)
-    f.fire('autocornerreach','Back corners');f.fire('autocornersharpdepth',depth);f.fire('autocornersharpmargin',margin)
+    f.fire('autocornerreach','Back corners');f.fire('autocornerbackinset',depth);f.fire('autocornersharpmargin',margin)
     f.fire('autocornersharptargets',true)
     c.LP:SetAttribute('Gameplay_Style','NonTSHStyle');f.frame(1/60)
 end
@@ -48,7 +48,7 @@ for _,team in {1,2}do for _,lane in {'Left','Right'}do for _,mobile in {false,tr
         shots+=1;c.maid:Clean();check(not folder.Parent,'shared previews are removed on unload')
     end end
 end end end
-check(assisted>0 and assisted<shots,'matrix exercises both solved shots and original native fallback')
+check(assisted==shots,'far-end Back placement matrix stays feasible with the unchanged solver')
 for _,team in {1,2}do for _,lane in {'Left','Right'}do
     local f,c,packet,part=setup({team=team,lane=lane,align=true})
     local r=f.runtime;local v=r.Vector3.new;local sign=team==1 and 1 or -1;local side=lane=='Right'and -sign or sign
@@ -56,7 +56,7 @@ for _,team in {1,2}do for _,lane in {'Left','Right'}do
     local oldTarget=target(r,sign,side,8.5,4);local heading=v(oldTarget.X-f.localRoot.Position.X,0,oldTarget.Z-f.localRoot.Position.Z).Unit
     check(same(f.localRoot.CFrame.LookVector,heading),'grounded Back alignment uses the shared target, including for a non-TSH style')
     f.lift();local aligned=f.localRoot.CFrame
-    f.fire('autocornersharpdepth',3);f.fire('autocornersharpmargin',6);f.frame(1/60)
+    f.fire('autocornerbackinset',3);f.fire('autocornersharpmargin',6);f.frame(1/60)
     local p=packet();p.BallId=7
     local expected=require('../luau/features/corner_trajectory')(r).solve(part.Position,oldTarget,100,17,1/60,net())
     f.invoke(p)
