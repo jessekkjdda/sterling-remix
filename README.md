@@ -2,7 +2,37 @@
 
 Hub em Luau com código organizado por módulo e um carregador fixo pelo GitHub.
 
-Esta pasta contém **V87_TESTE**, preparada sobre a V86 do loader normal.
+Esta pasta contém **V88_TESTE**, preparada sobre a V87 do loader normal.
+
+A atualização mantém a **UI Winds atual**: mesmas abas, fontes, cores, controles e
+estrutura. Os conceitos de redesenho apresentados anteriormente não foram usados
+como uma nova interface.
+
+Os cards têm cabeçalho ligeiramente menor e espaço consistente entre controles.
+O tamanho aberto é calculado pelas linhas reais, incluindo dropdowns abertos e
+campos com título, para que o conteúdo caiba sem ficar colado ou cortado.
+Sliders e checkboxes internos ganham espaço de toque no mobile. Os cabeçalhos
+compactos de utilidades continuam com seu estilo anterior.
+
+O botão mobile do menu usa agora um pequeno **símbolo geométrico branco**, formado
+por dois cantos opostos, com face de40px e área de toque de48px. Toque abre/fecha o
+mesmo menu; arrastar reposiciona e salva a posição. Um segundo dedo não interfere,
+e esconder/cancelar o gesto não abre nem fecha a UI. A opção Mobile Menu Button e o
+arquivo de posição existente continuam os mesmos. O botão aparece em Android/iOS,
+sem surgir em um PC apenas porque ele tem tela touch.
+
+Os seletores de **Jersey, Ball e PlayerCard**, incluindo pools aleatórios, têm busca
+por nome, resultados alfabéticos e lista com scroll. A busca de Score Effect passa
+a atualizar enquanto se digita. Nomes vêm dos metadados já lidos do jogo; os valores
+selecionados e salvos continuam sendo os IDs originais. Busca também por ID, ignora
+maiúsculas/acentos comuns e mantém escolhas que ficam fora do filtro. A linha No
+matches não apaga uma seleção. O texto temporário da busca não vai para o perfil.
+
+As rotinas de hitbox, dash Akari, Auto Receive, Auto Shift, Sharp e TSH são as daV87.
+Os corpos que aplicam os visuais também foram preservados; mudam seus seletores.
+Testes e limites desta atualização: validation/ui_refinement_v88.json. Engine,
+renderização, arquivos e eventos de toque foram simulados; falta playtest no Roblox.
+
 
 Em `Main > Hitbox Settings`, a hitbox acompanha a peça central nativa da bola,
 independentemente de cascas, enfeites e partes que se soltam. Se o centro for

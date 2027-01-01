@@ -1,7 +1,7 @@
 {
-  "version": "V87_TESTE",
+  "version": "V88_TESTE",
   "channel": "test",
-  "previous_version": "V86_TESTE",
+  "previous_version": "V87_TESTE",
   "loader_url": "https://raw.githubusercontent.com/jessekkjdda/sterling-remix/main/loader.lua",
   "entrypoint": "remix.lua",
   "modules": [
@@ -82,10 +82,13 @@
     "luau/features/sharp_pose.luau",
     "luau/features/ball_hitbox.luau",
     "luau/features/akari_dash.luau",
-    "luau/ui/floating_action.luau"
+    "luau/ui/floating_action.luau",
+    "luau/ui/control_spacing.luau",
+    "luau/ui/menu_launcher.luau",
+    "luau/features/visual_selector.luau"
   ],
-  "bundle_header": "-- sterling remix V87 TESTE | Stable ball hitboxes and native Akari dash aim with compact touch controls.",
-  "sha256": "d4ac16ac7ec27ad1e2ed1ea04cde347f6edbf5df7c6ec5ceab1aacb588c289c6",
+  "bundle_header": "-- sterling remix V88 TESTE | Current UI with balanced spacing, compact mobile symbol and searchable visual selectors.",
+  "sha256": "44b924913c805526944c75219d43b3c11f13e44686799873cd66e844486bcdaa",
   "historical_luau_checks": 17304,
   "historical_validation": "validation/V56_original.json",
   "release_date": "2027-01-01",

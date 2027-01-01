@@ -1,5 +1,5 @@
 local hub=(function()
--- sterling remix V87 TESTE | Stable ball hitboxes and native Akari dash aim with compact touch controls.
+-- sterling remix V88 TESTE | Current UI with balanced spacing, compact mobile symbol and searchable visual selectors.
 local modules,cache,loading={},{},{}
 local function requireBundled(name)
  if cache[name]~=nil then return cache[name] end
@@ -722,7 +722,7 @@ return function(runtime)
         local services = context.S
         local api = {
             lists = {Ball = {}, PlayerCard = {}, ScoreEffect = {}, Jersey = {}},
-            kindOf = {}, ready = false, _waiters = {},
+            kindOf = {}, names = {}, ready = false, _waiters = {},
         }
         local defaults = {
             Ball = {"ClassicBall", "ExtremeBall", "MediumBall"},
@@ -744,6 +744,8 @@ return function(runtime)
         function api.typeOf(name)
             return api.kindOf[name]
         end
+
+        function api.name(id)return api.names[id] or tostring(id or '')end
 
         local function scan()
             local storage = services.ReplicatedStorage
@@ -794,6 +796,10 @@ return function(runtime)
                         if processed % 25 == 0 then runtime.task.wait() end
                         local ok, definition = pcall(runtime.require, module)
                         local name = module.Name
+                        if ok and type(definition)=='table' and type(definition.DisplayName)=='string' then
+                            local label=definition.DisplayName:gsub('<.->',''):gsub('[\r\n\t]',' '):match('^%s*(.-)%s*$')
+                            if label~='' then api.names[name]=label;api.names[tostring(definition.Id or name)]=label end
+                        end
                         local kind = ok and type(definition) == "table" and definition.Type
                         if kind == "Ball" then
                             add("Ball", name)
@@ -1317,7 +1323,7 @@ return function(runtime)
                 TouchSafe = config.touchSafe == true, StableOptions = config.stableOptions == true,
                 MaxOptions = config.maxOptions, RowHeight = config.rowHeight, Scrollbar = config.scrollbar,
                 FormatLabel = config.formatLabel,
-                placeholder = config.placeholder, callback = changed(option, config)})
+                EmptyText = config.emptyText, placeholder = config.placeholder, callback = changed(option, config)})
             bind(option, config, control, true)
             function option:SetValues(values) control:SetOptions(values) end
             return save(api.options, id, config, option)
@@ -1325,7 +1331,7 @@ return function(runtime)
         function Group:AddInput(id, config)
             local option = state(id, config, config.default or '')
             local control = self.panel:CreateInput({id = id, name = config.text or id, description = config.tip,
-                value = option.Value, placeholder = config.placeholder or '', Height = config.height, callback = changed(option, config)})
+                value = option.Value, placeholder = config.placeholder or '', Height = config.height, Live = config.live == true, callback = changed(option, config)})
             bind(option, config, control, true)
             return save(api.options, id, config, option)
         end
@@ -2912,6 +2918,7 @@ end
 
 -- Module: features/ball
 modules["features/ball"]=function(__bundleRequire)
+local createVisualSelector=__bundleRequire("features/visual_selector")
 -- Initializer 649; helpers 1511-1525 and 5820-5824.
 return function(runtime)
     return function(context)
@@ -3016,7 +3023,7 @@ return function(runtime)
             if skin then state.skin=skin;if active then paintAll() end end
         end)
         local group=ui.group('Visuals','Ball Changer','Left')
-        local selected=group:AddDropdown('ballskinselect',{text='Select Ball Skin',values=items.lists.Ball,
+        local selected=createVisualSelector(runtime)(context,group,'ballskinselect',{searchId='ballsearch',searchText='Search balls',text='Select Ball Skin',values=items.lists.Ball,
             default=items.lists.Ball and items.lists.Ball[1] or 'ClassicBall',callback=function(value)
                 if not value then return end
                 state.skin=value;ui.notify('Selected Ball Skin: '..value,nil,'ball')
@@ -3024,9 +3031,8 @@ return function(runtime)
             end})
         group:AddToggle('autoapplyball',{text='Auto Apply Ball',tip='Automatically apply the selected ball skin',default=false,callback=function(value) state.auto=value;update() end})
         group:AddToggle('randomball',{text='Random Ball',tip='Pick a random ball skin every time a ball spawns',default=false,callback=function(value) state.random=value;update() end})
-        local pool=group:AddDropdown('randomballpool',{text='Random Ball: Selected Balls (empty = all)',values=items.lists.Ball,default={},multi=true,
+        local pool=createVisualSelector(runtime)(context,group,'randomballpool',{searchId='randomballsearch',searchText='Search random ball pool',text='Random Ball: Selected Balls (empty = all)',values=items.lists.Ball,default={},multi=true,
             callback=function(values) state.pool=util.toSet(values) end})
-        items.onReady(function() selected:SetValues(items.lists.Ball);pool:SetValues(items.lists.Ball) end)
     end
 end
 
@@ -4297,6 +4303,7 @@ end
 
 -- Module: features/jersey
 modules["features/jersey"]=function(__bundleRequire)
+local createVisualSelector=__bundleRequire("features/visual_selector")
 -- Initializer 660; helpers 1543-1554 and 5838-5839.
 return function(runtime)
     return function(context)
@@ -4379,7 +4386,7 @@ return function(runtime)
             end
         end)
         local group=ui.group('Visuals','Jersey Changer','Right')
-        local select=group:AddDropdown('jerseyselect',{text='Select Jersey',values=items.lists.Jersey,default=items.lists.Jersey[1] or state.jersey,
+        local select=createVisualSelector(runtime)(context,group,'jerseyselect',{searchId='jerseysearch',searchText='Search jerseys',text='Select Jersey',values=items.lists.Jersey,default=items.lists.Jersey[1] or state.jersey,
             callback=function(value)
                 if not value then return end
                 state.jersey=value;state.team=nil;ui.notify('Selected Jersey: '..value,nil,'jersey')
@@ -4388,7 +4395,6 @@ return function(runtime)
         group:AddToggle('unlockalljerseysinventory',{text='Unlock All Jerseys in Inventory',tip='Local view only. Does not equip or grant ownership.',default=false,
             callback=function(value) inventory.setUnlockJerseys(value) end})
         group:AddToggle('autoapplyjersey',{text='Auto Apply Jersey',tip='Applies the selected jersey (visual only)',default=false,callback=setAuto})
-        items.onReady(function() select:SetValues(items.lists.Jersey) end)
     end
 end
 
@@ -4763,6 +4769,7 @@ end
 
 -- Module: features/playercard
 modules["features/playercard"]=function(__bundleRequire)
+local createVisualSelector=__bundleRequire("features/visual_selector")
 -- Initializer 606; helpers 1292-1305 and 5683-5685.
 return function(runtime)
     local task=runtime.task
@@ -4839,7 +4846,7 @@ return function(runtime)
         context.maid:Give(function() maid:Clean() end)
         inventory.painter('PlayerCard',function(id) if id then state.card=id end end)
         local group=ui.group('Visuals','Player Card','Left')
-        local select=group:AddDropdown('cardselect',{text='Select Player Card',values=items.lists.PlayerCard,default=items.lists.PlayerCard[1] or state.card,
+        local select=createVisualSelector(runtime)(context,group,'cardselect',{searchId='cardsearch',searchText='Search player cards',text='Select Player Card',values=items.lists.PlayerCard,default=items.lists.PlayerCard[1] or state.card,
             callback=function(value)
                 if not value then return end
                 state.card=value;ui.notify('Selected Card: '..value,nil,'card')
@@ -4848,9 +4855,8 @@ return function(runtime)
         group:AddToggle('playercard',{text='PlayerCard Changer',default=false,callback=function(value) state.changer=value;refresh() end})
         group:AddToggle('randomcard',{text='Random Card',tip='Pick a random player card every time one appears',default=false,
             callback=function(value) state.random=value;refresh() end})
-        local pool=group:AddDropdown('randomcardpool',{text='Random Card Pool',tip='Empty means all cards',values=items.lists.PlayerCard,default={},multi=true,
+        local pool=createVisualSelector(runtime)(context,group,'randomcardpool',{searchId='randomcardsearch',searchText='Search random card pool',text='Random Card Pool',tip='Empty means all cards',values=items.lists.PlayerCard,default={},multi=true,
             callback=function(value) state.pool=util.toSet(value) end})
-        items.onReady(function() select:SetValues(items.lists.PlayerCard);pool:SetValues(items.lists.PlayerCard) end)
     end
 end
 
@@ -6150,7 +6156,7 @@ return function(runtime)
         local group=ui.group('Visuals','Score Effect','Left')
         local selected,pool
         local function refresh() local values=filtered();if selected then selected:SetValues(values) end;if pool then pool:SetValues(values) end end
-        group:AddInput('effectsearch',{text='Search effects',placeholder='Effect name',default='',noSave=true,
+        group:AddInput('effectsearch',{text='Search effects',placeholder='Effect name',default='',noSave=true,live=true,
             callback=function(value) search=tostring(value or '');refresh() end})
         selected=group:AddDropdown('effectselect',{text='Select Score Effect',values=filtered(),default=state.effect,
             formatLabel=catalog.name,stableOptions=true,scrollbar=true,maxOptions=8,rowHeight=22,callback=function(value)
@@ -8074,6 +8080,7 @@ end
 modules["features/uisettings"]=function(__bundleRequire)
 -- Initializer 591; controls 1204-1212; mobile button 5618-5628/7976-7981.
 local createPerformance=__bundleRequire("core/performance")
+local createMenuLauncher=__bundleRequire("ui/menu_launcher")
 return function(runtime)
     return function(context)
         local ui, window = context.ui, context.ui.window
@@ -8085,105 +8092,22 @@ return function(runtime)
                 local percent = tonumber((tostring(value):gsub('%%', '')))
                 if percent then pcall(function() window:SetScaleMultiplier(percent / 100) end) end
             end})
-        local inputService, http = context.S.UserInputService, context.S.HttpService
-        local fs = context.env.fs
-        local imageUrl = 'https://i.pinimg.com/736x/19/83/3f/19833f95c68c9fb02730cb65335ba603.jpg'
-        local imagePath, positionPath = context.base .. 'menu_button.jpg', context.base .. 'menu_button_pos.json'
-        local folder = (context.base:gsub('/$', ''))
-        local size, buttonMaid = 56, nil
-        local function createButton()
-            if buttonMaid then buttonMaid:Clean() end
-            buttonMaid = context.Maid.new()
-            local gui = runtime.Instance.new('ScreenGui')
-            gui.Name = context.tag .. '_MenuButton';gui.ResetOnSpawn = false;gui.IgnoreGuiInset = true;gui.DisplayOrder = 100
-            local parent = context.env.gethui and context.env.gethui()
-            gui.Parent = parent or context.LP:WaitForChild('PlayerGui')
-            buttonMaid:Give(gui)
-            local button = runtime.Instance.new('ImageButton')
-            button.Size = runtime.UDim2.fromOffset(size, size);button.BackgroundColor3 = runtime.Color3.fromRGB(15, 15, 17)
-            button.BackgroundTransparency = 0.1;button.BorderSizePixel = 0;button.AutoButtonColor = false;button.Image = '';button.ZIndex = 5;button.Parent = gui
-            runtime.Instance.new('UICorner', button).CornerRadius = runtime.UDim.new(1, 0)
-            local stroke = runtime.Instance.new('UIStroke', button)
-            stroke.Color = runtime.Color3.fromRGB(72, 72, 77);stroke.Thickness = 1.5
-            local image = runtime.Instance.new('ImageLabel')
-            image.Size = runtime.UDim2.fromScale(1, 1);image.BackgroundTransparency = 1;image.ScaleType = runtime.Enum.ScaleType.Crop;image.ZIndex = 6;image.Parent = button
-            runtime.Instance.new('UICorner', image).CornerRadius = runtime.UDim.new(1, 0)
-            local caption = runtime.Instance.new('TextLabel')
-            caption.Size = runtime.UDim2.fromScale(1, 1);caption.BackgroundTransparency = 1;caption.Font = runtime.Enum.Font.GothamBold
-            caption.TextSize = 13;caption.TextColor3 = runtime.Color3.fromRGB(250, 250, 252);caption.Text = 'MENU';caption.ZIndex = 7;caption.Parent = button
-            local function position(x, y)
-                local available = gui.AbsoluteSize
-                if available.X <= 0 or available.Y <= 0 then return end
-                button.Position = runtime.UDim2.fromOffset(math.clamp(x, 0, math.max(0, available.X - size)), math.clamp(y, 0, math.max(0, available.Y - size)))
-            end
-            local x, y = 12, 120
-            pcall(function()
-                if fs and fs.isfile and fs.isfile(positionPath) then
-                    local stored = http:JSONDecode(fs.read(positionPath))
-                    if type(stored) == 'table' and tonumber(stored.x) and tonumber(stored.y) then x, y = tonumber(stored.x), tonumber(stored.y) end
-                end
-            end)
-            position(x, y)
-            buttonMaid:Connect(gui:GetPropertyChangedSignal('AbsoluteSize'), function() position(button.Position.X.Offset, button.Position.Y.Offset) end)
-            local function savePosition()
-                pcall(function()
-                    if not fs then return end
-                    if fs.mkdir and fs.isfolder and not fs.isfolder(folder) then fs.mkdir(folder) end
-                    fs.write(positionPath, http:JSONEncode({x = button.Position.X.Offset, y = button.Position.Y.Offset}))
-                end)
-            end
-            local dragging, moved, startInput, startPosition = false, false, nil, nil
-            buttonMaid:Connect(button.InputBegan, function(input)
-                if input.UserInputType ~= runtime.Enum.UserInputType.MouseButton1 and input.UserInputType ~= runtime.Enum.UserInputType.Touch then return end
-                if dragging then return end
-                dragging, moved = true, false
-                startInput, startPosition = input.Position, runtime.Vector2.new(button.Position.X.Offset, button.Position.Y.Offset)
-                input.Changed:Connect(function()
-                    if input.UserInputState ~= runtime.Enum.UserInputState.End or not dragging then return end
-                    dragging = false
-                    if moved then savePosition() else pcall(function() window:Toggle() end) end
-                end)
-            end)
-            buttonMaid:Connect(inputService.InputChanged, function(input)
-                if not dragging then return end
-                if input.UserInputType ~= runtime.Enum.UserInputType.MouseMovement and input.UserInputType ~= runtime.Enum.UserInputType.Touch then return end
-                local delta = input.Position - startInput
-                if not moved and delta.Magnitude > 8 then moved = true end
-                if moved then position(startPosition.X + delta.X, startPosition.Y + delta.Y) end
-            end)
-            runtime.task.spawn(function()
-                local ok, asset = pcall(function()
-                    local getAsset = context.env.fn('getcustomasset') or context.env.fn('getsynasset')
-                    if not fs or not getAsset then error('asset API unavailable') end
-                    if not fs.isfile or not fs.isfile(imagePath) then
-                        local bytes = context.env.httpGet(imageUrl)
-                        if not bytes or #bytes < 1000 then error('download failed') end
-                        if fs.mkdir and fs.isfolder and not fs.isfolder(folder) then fs.mkdir(folder) end
-                        fs.write(imagePath, bytes)
-                    end
-                    return getAsset(imagePath)
-                end)
-                if ok and asset and gui.Parent then image.Image = asset;caption.Visible = false end
-            end)
-        end
-        menu:AddToggle('MobileMenuButton', {text = 'Mobile Menu Button', tip = 'Show a draggable button that opens and closes the menu', default = true,
-            callback = function(enabled)
-                if enabled then createButton()
-                elseif buttonMaid then buttonMaid:Clean();buttonMaid = nil end
-            end})
-        createButton()
-        context.maid:Give(function() if buttonMaid then buttonMaid:Clean();buttonMaid = nil end end)
+        local http=context.S.HttpService
+        local launcher=createMenuLauncher(runtime)(context,window)
+        menu:AddToggle('MobileMenuButton',{text='Mobile Menu Button',tip='Small draggable symbol that opens and closes the menu',default=true,
+            callback=function(value)launcher.SetEnabled(value)end})
+        launcher.SetEnabled(true)
         menu:AddKeybind('MenuKeybind', {text = 'Menu bind', default = 'RightShift', menuKey = true})
         menu:AddButton({label = 'Unload', text = 'Unload', tip = 'Remove the hub and undo all changes', callback = function() context.unload() end})
         menu:AddButton({label='Performance report',text='Save',tip='Save current FPS, ping and Auto Receive counters for this test build',callback=function()
-            local report={version='V87_TESTE',environment=createPerformance(runtime).snapshot(),
+            local report={version='V88_TESTE',environment=createPerformance(runtime).snapshot(),
                 receive=type(context.receivePerformance)=='function' and context.receivePerformance() or nil,
                 live_server_acceptance_verified=false,time=runtime.os.time()}
             local ok,body=pcall(http.JSONEncode,http,report)
             if not ok then ui.notify('Could not encode performance report.',5);return end
             local config=context.config
             if not config or type(config.writeSetting)~='function' then ui.notify('File saving is unavailable in this executor.',5);return end
-            local path=config.folder..'/performance_V87.json';local saved,message=config.writeSetting(path,body)
+            local path=config.folder..'/performance_V88.json';local saved,message=config.writeSetting(path,body)
             ui.notify(saved and ('Report saved: '..path) or ('Could not save report: '..tostring(message)),6)
         end})
         local keybinds = ui.group('UI Settings', 'Keybinds', 'Left')
@@ -8239,6 +8163,65 @@ return function(runtime)
         notifications:AddToggle('notif_master', {text = 'Show Notifications', default = true, tip = 'Turn off to hide every notification'})
         for _, category in ipairs(ui.categoryList) do notifications:AddToggle('notif_' .. category.id,
             {text = category.label, default = true, tip = 'Show notifications from ' .. category.label}) end
+    end
+end
+
+end
+
+-- Module: features/visual_selector
+modules["features/visual_selector"]=function(__bundleRequire)
+-- Search changes only visible choices; selections and callbacks continue to use native item IDs.
+local isMobile=__bundleRequire("ui/mobile_device")
+return function(runtime)
+    return function(context,group,id,config)
+        local items=context.items
+        local query=''
+        local selected
+        local values=config.values or {}
+        local folds={['á']='a',['à']='a',['ã']='a',['â']='a',['ä']='a',['Á']='a',['À']='a',['Ã']='a',['Â']='a',['Ä']='a',
+            ['é']='e',['è']='e',['ê']='e',['ë']='e',['É']='e',['È']='e',['Ê']='e',['Ë']='e',
+            ['í']='i',['ì']='i',['î']='i',['ï']='i',['Í']='i',['Ì']='i',['Î']='i',['Ï']='i',
+            ['ó']='o',['ò']='o',['õ']='o',['ô']='o',['ö']='o',['Ó']='o',['Ò']='o',['Õ']='o',['Ô']='o',['Ö']='o',
+            ['ú']='u',['ù']='u',['û']='u',['ü']='u',['Ú']='u',['Ù']='u',['Û']='u',['Ü']='u',['ç']='c',['Ç']='c'}
+        local function normalize(value)
+            value=string.lower(tostring(value or ''):gsub('<.->',''))
+            for from,to in pairs(folds)do value=value:gsub(from,to)end
+            return value:match('^%s*(.-)%s*$')
+        end
+        local function label(value)
+            if type(items.name)=='function'then return items.name(value)end
+            return tostring(value)
+        end
+        local ordered,keys={},{}
+        local function rebuild()
+            ordered=table.clone(values);table.clear(keys)
+            for _,value in ipairs(ordered)do keys[value]={name=normalize(label(value)),id=normalize(value)}end
+            table.sort(ordered,function(a,b)
+                local x,y=keys[a].name,keys[b].name
+                return x==y and tostring(a)<tostring(b)or x<y
+            end)
+        end
+        local function filtered()
+            local result={}
+            for _,value in ipairs(ordered)do
+                local key=keys[value]
+                if query=='' or key.name:find(query,1,true)or key.id:find(query,1,true)then result[#result+1]=value end
+            end
+            return result
+        end
+        rebuild()
+        group:AddInput(config.searchId,{text=config.searchText or 'Search by name',placeholder='Item name',default='',noSave=true,live=true,
+            height=isMobile(runtime) and 28 or 24,callback=function(value)
+                if context.unloaded then return end
+                query=normalize(value);if selected then selected:SetValues(filtered())end
+            end})
+        local options=table.clone(config);options.searchId=nil;options.searchText=nil
+        options.values=filtered();options.formatLabel=label;options.stableOptions=true;options.scrollbar=true
+        options.touchSafe=true;options.preserveSelection=true;options.maxOptions=5;options.rowHeight=isMobile(runtime) and 32 or 24
+        options.placeholder=config.multi and 'All items' or 'Select an item';options.emptyText='No matches'
+        selected=group:AddDropdown(id,options)
+        items.onReady(function()if context.unloaded then return end;rebuild();selected:SetValues(filtered())end)
+        return selected
     end
 end
 
@@ -8608,6 +8591,59 @@ end
 
 end
 
+-- Module: ui/control_spacing
+modules["ui/control_spacing"]=function(__bundleRequire)
+-- Fit the current Winds controls using their real rows, retaining its style and interaction model.
+local isMobile=__bundleRequire("ui/mobile_device")
+return function(runtime)
+    local mobile=isMobile(runtime)
+    local api={}
+    function api.Header(panel)
+        panel.HeaderHeight=84;panel.Header.Size=runtime.UDim2.new(1,0,0,84)
+        panel.Header.ModuleName.Position=runtime.UDim2.new(.073,0,0,22)
+        panel.Header.Description.Position=runtime.UDim2.new(.073,0,0,39)
+        panel.Header.Keybind.Position=runtime.UDim2.new(.052,0,0,63)
+        panel.Header.Toggle.Position=runtime.UDim2.new(.82,0,0,65)
+        local first=true
+        for _,child in ipairs(panel.Header:GetChildren())do if child.Name=='Divider'then
+            child.Position=runtime.UDim2.new(.5,0,0,first and 55 or 84);first=false
+        end end
+    end
+    function api.Input(panel,item,owner,height)
+        local field=item.Input;local title
+        for _,child in ipairs(panel.Options:GetChildren())do
+            if child:IsA('TextLabel') and child.LayoutOrder==field.LayoutOrder then title=child end
+        end
+        local minimum=height or(mobile and 28 or 24)
+        field.Size=runtime.UDim2.new(field.Size.X.Scale,field.Size.X.Offset,0,minimum)
+        if not title then return end
+        local row=runtime.Instance.new('Frame');row.Name='InputField';row.BackgroundTransparency=1;row.BorderSizePixel=0
+        row.LayoutOrder=field.LayoutOrder;row.Size=runtime.UDim2.fromOffset(207,13+4+minimum);row.Parent=panel.Options
+        owner.instances[#owner.instances+1]=row
+        title.Parent=row;title.Position=runtime.UDim2.fromOffset(0,0)
+        field.Parent=row;field.Position=runtime.UDim2.fromOffset(0,17)
+        item.Frame=row;item.Title=title
+    end
+    function api.Height(panel)
+        local list=panel.Options:FindFirstChildOfClass('UIListLayout')
+        if list then list.Padding=runtime.UDim.new(0,10)end
+        local padding=panel.Options:FindFirstChildOfClass('UIPadding')
+        if padding then padding.PaddingTop=runtime.UDim.new(0,12);padding.PaddingBottom=runtime.UDim.new(0,12)end
+        local total,count=0,0
+        for _,child in ipairs(panel.Options:GetChildren())do
+            if child:IsA('GuiObject') and child.Visible~=false then
+                local minimum=child.Name=='Slider' and(mobile and 40 or 32)or child.Name=='Checkbox' and(mobile and 32 or 24)
+                if minimum and child.Size.Y.Offset<minimum then child.Size=runtime.UDim2.new(child.Size.X.Scale,child.Size.X.Offset,0,minimum)end
+                total+=child.Size.Y.Offset;count+=1
+            end
+        end
+        return count>0 and total+(count-1)*10+24 or 0
+    end
+    return api
+end
+
+end
+
 -- Module: ui/floating_action
 modules["ui/floating_action"]=function(__bundleRequire)
 -- Compact action button. Only the owning finger can drag/release; a drag never taps.
@@ -8616,7 +8652,7 @@ return function(runtime)
     return function(context,config)
         local maid=context.Maid.new()
         local gui=runtime.Instance.new('ScreenGui')
-        gui.Name=context.tag..'_'..(config.name or 'Action');gui.ResetOnSpawn=false;gui.DisplayOrder=55
+        gui.Name=context.tag..'_'..(config.name or 'Action');gui.ResetOnSpawn=false;gui.DisplayOrder=config.displayOrder or 55
         gui.IgnoreGuiInset=false;gui.ZIndexBehavior=runtime.Enum.ZIndexBehavior.Sibling
         local root=runtime.Instance.new('Frame',gui)
         root.Name='Bounds';root.Size=runtime.UDim2.new(1,0,1,0);root.BackgroundTransparency=1
@@ -8629,7 +8665,7 @@ return function(runtime)
         button.AutoButtonColor=false;button.Selectable=false;button.Active=true
         local face=runtime.Instance.new('Frame',button)
         face.Name='Face';face.Size=runtime.UDim2.new(0,40,0,40);face.AnchorPoint=runtime.Vector2.new(.5,.5)
-        face.Position=runtime.UDim2.new(.5,0,.5,0);face.BackgroundColor3=runtime.Color3.fromRGB(22,23,28)
+        face.Position=runtime.UDim2.new(.5,0,.5,0);face.BackgroundColor3=config.background or runtime.Color3.fromRGB(22,23,28)
         face.BackgroundTransparency=.08;face.BorderSizePixel=0;face.Active=false
         local corner=runtime.Instance.new('UICorner',face);corner.CornerRadius=runtime.UDim.new(1,0)
         local stroke=runtime.Instance.new('UIStroke',face)
@@ -8658,7 +8694,7 @@ return function(runtime)
         end
         local function pressed(value)
             isPressed=value
-            face.BackgroundColor3=value and runtime.Color3.fromRGB(54,47,29) or runtime.Color3.fromRGB(22,23,28)
+            face.BackgroundColor3=value and(config.pressedBackground or runtime.Color3.fromRGB(54,47,29))or(config.background or runtime.Color3.fromRGB(22,23,28))
             stroke.Transparency=value and 0 or .12
         end
         maid:Give(button.InputBegan:Connect(function(input)
@@ -8708,6 +8744,68 @@ return function(runtime)
             if dead then return end;dead=true;visible=false;maid:Clean()
         end
         context.maid:Give(function()api:Destroy()end)
+        return api
+    end
+end
+
+end
+
+-- Module: ui/menu_launcher
+modules["ui/menu_launcher"]=function(__bundleRequire)
+-- Compact native menu launcher; the floating gesture controller owns one finger at a time.
+local createFloating=__bundleRequire("ui/floating_action")
+local isMobile=__bundleRequire("ui/mobile_device")
+return function(runtime)
+    return function(context,window)
+        local enabled,dead=true,false
+        local button
+        local path=context.base..'menu_button_pos.json'
+        local function savedPosition()
+            local fs=context.env.fs
+            if fs and type(fs.read)=='function'then
+                local ok,value=pcall(function()return context.S.HttpService:JSONDecode(fs.read(path))end)
+                if ok and type(value)=='table' and type(value.x)=='number' and type(value.y)=='number'
+                    and value.x==value.x and value.y==value.y and math.abs(value.x)<math.huge and math.abs(value.y)<math.huge then
+                    return runtime.UDim2.fromOffset(value.x,value.y)
+                end
+            end
+            return runtime.UDim2.fromOffset(12,120)
+        end
+        local function save(position)
+            local config=context.config
+            if not config or type(config.writeSetting)~='function'then return end
+            local ok,value=pcall(context.S.HttpService.JSONEncode,context.S.HttpService,{x=position.X.Offset,y=position.Y.Offset})
+            if ok then config.writeSetting(path,value)end
+        end
+        local function create()
+            button=createFloating(runtime)(context,{name='MenuButton',text='',color=runtime.Color3.fromRGB(205,205,205),
+                background=runtime.Color3.fromRGB(16,16,16),pressedBackground=runtime.Color3.fromRGB(42,42,42),displayOrder=100,
+                pos=savedPosition(),onMoved=save,onClick=function()if enabled and not dead then window:Toggle()end end})
+            local icon=runtime.Instance.new('Frame',button.face)
+            icon.Name='MenuSymbol';icon.BackgroundTransparency=1;icon.Active=false;icon.Size=runtime.UDim2.fromOffset(20,20)
+            icon.AnchorPoint=runtime.Vector2.new(.5,.5);icon.Position=runtime.UDim2.fromScale(.5,.5)
+            for index,geometry in ipairs({{0,0,9,2},{0,0,2,9},{11,18,9,2},{18,11,2,9}})do
+                local stroke=runtime.Instance.new('Frame',icon);stroke.Name='CornerStroke'..index
+                stroke.BorderSizePixel=0;stroke.BackgroundColor3=runtime.Color3.fromRGB(245,245,245)
+                stroke.Position=runtime.UDim2.fromOffset(geometry[1],geometry[2]);stroke.Size=runtime.UDim2.fromOffset(geometry[3],geometry[4])
+                stroke.Active=false
+            end
+        end
+        local function refresh()
+            if dead then return end
+            local visible=enabled and isMobile(runtime)
+            if visible and not button then create()end
+            if button then button:SetVisible(visible)end
+        end
+        local api={}
+        function api.SetEnabled(value)enabled=value==true;refresh()end
+        function api.Destroy()
+            if dead then return end;dead=true
+            if button then button:Destroy();button=nil end
+        end
+        context.maid:Connect(context.S.UserInputService:GetPropertyChangedSignal('TouchEnabled'),refresh)
+        context.maid:Connect(context.S.UserInputService:GetPropertyChangedSignal('KeyboardEnabled'),refresh)
+        context.maid:Give(api.Destroy)
         return api
     end
 end
@@ -8829,66 +8927,9 @@ end
 
 -- Module: ui/sterling_settings
 modules["ui/sterling_settings"]=function(__bundleRequire)
--- UI-only skin + mobile visibility. Original gameplay modules stay unchanged.
+-- Keep the current menu; the shared launcher owns mobile visibility and touch gestures.
 local createOriginal=__bundleRequire("features/uisettings")
-local isMobile=__bundleRequire("ui/mobile_device")
-return function(runtime)
-    return function(context)
-        local scoped=table.clone(context);scoped.env=table.clone(context.env)
-        scoped.env.fn=function(name)
-            if name=='getcustomasset' or name=='getsynasset' then return nil end
-            return context.env.fn(name)
-        end
-        local localRuntime=table.clone(runtime);local guis,buttons,tracked={},{},{}
-        localRuntime.Instance={new=function(class,parent)
-            local node=runtime.Instance.new(class,parent)
-            if class=='ScreenGui' then node.Enabled=isMobile(runtime);guis[#guis+1]=node end
-            if class=='ImageButton' then buttons[#buttons+1]=node end
-            return node
-        end}
-        local function paint()
-            local mobile=isMobile(runtime)
-            for _,gui in ipairs(guis) do if gui.Parent then gui.Enabled=mobile end end
-            for _,button in ipairs(buttons) do if button.Parent then
-                button.Visible=mobile;button.BackgroundColor3=runtime.Color3.fromRGB(25,27,30)
-                button.Size=runtime.UDim2.fromOffset(180,44)
-                button.BackgroundTransparency=.05;button.Image=''
-                for _,child in ipairs(button:GetChildren()) do
-                    if child:IsA('TextLabel') then
-                        child.Text='sterling remix';child.TextColor3=runtime.Color3.fromRGB(235,238,242)
-                        child.Size=runtime.UDim2.new(1,-16,1,0);child.Position=runtime.UDim2.fromOffset(8,0)
-                        child.TextSize=13;child.TextScaled=false;child.TextWrapped=false;child.TextTruncate=runtime.Enum.TextTruncate.None
-                    end
-                    if child:IsA('UICorner') then child.CornerRadius=runtime.UDim.new(0,12) end
-                    if child:IsA('UIStroke') then child.Color=runtime.Color3.fromRGB(184,190,198) end
-                end
-                if not tracked[button] then
-                    tracked[button]=true
-                    local fitting=false;local gui=button.Parent
-                    local function bounds()
-                        if fitting or not button.Parent then return end
-                        local available=gui.AbsoluteSize
-                        if not available or available.X<=0 or available.Y<=0 then return end
-                        local old=button.Position
-                        local x=math.clamp(old.X.Offset,0,math.max(0,available.X-button.Size.X.Offset))
-                        local y=math.clamp(old.Y.Offset,0,math.max(0,available.Y-button.Size.Y.Offset))
-                        if old.X.Scale==0 and old.Y.Scale==0 and old.X.Offset==x and old.Y.Offset==y then return end
-                        fitting=true;button.Position=runtime.UDim2.fromOffset(x,y);fitting=false
-                    end
-                    context.maid:Connect(button:GetPropertyChangedSignal('Position'),bounds)
-                    context.maid:Connect(gui:GetPropertyChangedSignal('AbsoluteSize'),bounds)
-                    bounds()
-                end
-            end end
-        end
-        createOriginal(localRuntime)(scoped);paint()
-        local option=context.ui.toggles.MobileMenuButton
-        if option then option:OnChanged(function() runtime.task.defer(paint) end) end
-        local input=context.S.UserInputService
-        context.maid:Connect(input:GetPropertyChangedSignal('TouchEnabled'),paint)
-        context.maid:Connect(input:GetPropertyChangedSignal('KeyboardEnabled'),paint)
-    end
-end
+return createOriginal
 
 end
 
@@ -8927,11 +8968,11 @@ children('scoreeffect',{'effectsearch','effectselect'},true)
 children('randomeffect',{'randomeffectpool'})
 children('supernovastick',{'supernovastickduration'})
 children('blockslowmo',{'slowmoduration','slowmodebug'})
-children('playercard',{'cardselect'})
-children('randomcard',{'randomcardpool'})
-children('autoapplyball',{'ballskinselect'})
-children('randomball',{'randomballpool'})
-children('autoapplyjersey',{'jerseyselect'})
+children('playercard',{'cardselect','cardsearch'})
+children('randomcard',{'randomcardpool','randomcardsearch'})
+children('autoapplyball',{'ballskinselect','ballsearch'})
+children('randomball',{'randomballpool','randomballsearch'})
+children('autoapplyjersey',{'jerseyselect','jerseysearch'})
 children('attributesenable',{'divespeed','jumppower','speed'})
 children('copyavatarenable',{'copyskinname'})
 for id,parent in pairs({autoreceivekey='autoreceive',autocornerbind='autocorner',autocounterbind='autocounter',
@@ -8976,8 +9017,10 @@ modules["ui/winds_original_menu"]=function(__bundleRequire)
 local createVendor=__bundleRequire("ui/winds_original_vendor")
 local layoutRules=__bundleRequire("ui/winds_control_layout")
 local isMobile=__bundleRequire("ui/mobile_device")
+local createSpacing=__bundleRequire("ui/control_spacing")
 return function(runtime)
  local input=runtime.game:GetService('UserInputService')
+ local spacing=createSpacing(runtime)
  local library={Windows={}}
  local function keyName(value)
   if runtime.typeof(value)=='EnumItem' then value=value.Name end
@@ -9090,6 +9133,9 @@ return function(runtime)
    local tab={Name=cfg.name,Description=cfg.description,Native=native,Button=find(start,'Tab','TextButton'),Panels={},Groups={},Window=self,
     Columns={Left=find(start,'LeftSection','ScrollingFrame'),Right=find(start,'RightSection','ScrollingFrame')}}
    self.Tabs[cfg.name]=tab;self.TabList[#self.TabList+1]=tab
+   for _,column in pairs(tab.Columns)do
+    local list=column:FindFirstChildOfClass('UIListLayout');if list then list.Padding=runtime.UDim.new(0,12)end
+   end
    self:_connect(tab.Button.MouseButton1Click,function() self.SelectedTab=tab end)
    if not self.SelectedTab then self:SelectTab(tab) end
    function tab:_CreateCard(cfg)
@@ -9100,17 +9146,14 @@ return function(runtime)
      if panel.Primary then emit(panel.Primary,value) end
     end})
     panel.Native=native;panel.Frame=find(start,'Module','Frame');panel.Header=panel.Frame.Header;panel.Options=panel.Frame.Options
+    spacing.Header(panel)
     panel.SearchEntry=vendor._all_modules[#vendor._all_modules]
     panel.SearchEntry.title=panel.SearchEntry.title..' '..string.lower(panel.GroupName)
     window._panelsByTarget[panel.Frame]=panel;window._panelsByTarget[panel.Options]=panel
     function panel:RefreshLayout()
      if self._fitting or owner.dead or not self.Frame.Parent then return end
      self._fitting=true
-     local height=self.Native._size+self.Native._multiplier
-     local list=self.Options:FindFirstChildOfClass('UIListLayout')
-     local measured=list and list.AbsoluteContentSize
-     if height>0 and measured then height=math.max(height,measured.Y+8) end
-     height=math.max(0,height)
+     local height=spacing.Height(self)
      local open=self.Utility or self.EditableWhenOff or self.Native._state==true
      self.Options.Visible=open and height>0
      local size=self.Options.Size
@@ -9183,15 +9226,26 @@ return function(runtime)
     end
     function panel:CreateInput(cfg)
      local item=control('Input',cfg);local start=#owner.instances
-     item.Native=native:create_textbox({title=cfg.name,placeholder=cfg.placeholder,flag=item.Flag,callback=function(value) emit(item,value) end})
+     item.Native=native:create_textbox({title=cfg.name,placeholder=cfg.placeholder,flag=item.Flag,callback=function(value)
+      if not cfg.Live or item.Value~=value then emit(item,value)end
+     end})
      item.Input=find(start,'Textbox','TextBox');item.Frame=item.Input
      if cfg.Height then
       native._size+=cfg.Height-item.Input.Size.Y.Offset
       item.Input.Size=runtime.UDim2.new(item.Input.Size.X.Scale,item.Input.Size.X.Offset,0,cfg.Height)
      end
+     spacing.Input(panel,item,owner,cfg.Height)
      function item:Set(value)
       value=tostring(value or '');self.Input.Text=value;self.Native:update_text(value)
      end
+     if cfg.Live then window:_connect(item.Input:GetPropertyChangedSignal('Text'),function()
+      if item._suppress or item._liveQueued then return end
+      item._liveQueued=true
+      runtime.task.defer(function()
+       item._liveQueued=false
+       if not owner.dead and item.Input.Parent and item.Value~=item.Input.Text then emit(item,item.Input.Text)end
+      end)
+     end)end
      item:Set(cfg.value);panel:RefreshLayout();item._suppress=false;return item
     end
     function panel:CreateDropdown(cfg)
@@ -9206,9 +9260,20 @@ return function(runtime)
       return table.concat(result,', ')
      end
      local function settings(values)
-      values=table.clone(values or {});if #values==0 then values={placeholder} end
+      values=table.clone(values or {});local empty=#values==0
+      if empty then values={cfg.EmptyText or placeholder}end
       visible={};labels={};for _,value in ipairs(values) do visible[value]=true;labels[value]=display(value) end
       return {title=cfg.name,flag=item.Flag,options=values,maximum_options=cfg.MaxOptions or 8,multi_dropdown=cfg.Multi==true,touch_safe=cfg.TouchSafe==true,format_label=cfg.FormatLabel,callback=function(value)
+       if empty then
+        if cfg.Multi then
+         local _,list=selected(item.Value);vendor._config._flags[item.Flag]=list
+         if item.Label then item.Label.Text=#list>0 and caption(list)or emptyLabel end
+        else
+         vendor._config._flags[item.Flag]=item.Value
+         if item.Label then item.Label.Text=item.Value and display(item.Value)or emptyLabel end
+        end
+        return
+       end
        if cfg.Multi then
         local map=selected(vendor._config._flags[item.Flag]);map[placeholder]=nil
         if cfg.PreserveSelection then
@@ -9230,6 +9295,10 @@ return function(runtime)
       else self.Native=native:create_dropdown(opts) end
       self.Frame=find(start,'Dropdown','TextButton');self.Button=self.Frame;self.OptionsFrame=self.Frame:FindFirstChild('Box',true).Options
       self.Label=self.Frame:FindFirstChild('CurrentOption',true)
+      local unfold=self.Native.unfold_settings
+      self.Native.unfold_settings=function(own,...)
+       local result=unfold(own,...);panel:RefreshLayout();return result
+      end
       if cfg.Scrollbar then
        local rows=0;local rowHeight=cfg.RowHeight or 16
        for _,button in ipairs(self.OptionsFrame:GetChildren()) do if button:IsA('TextButton') then
@@ -9248,16 +9317,16 @@ return function(runtime)
      construct(item,false)
      function item:Set(value)
       if cfg.Multi then
-       local map,list=selected(value);vendor._config._flags[self.Flag]=list
+       local map,list=selected(value);self.Value=map;vendor._config._flags[self.Flag]=list
        if cfg.PreserveSelection then self._requestedSelection=map end
       self.Label.Text=#list>0 and caption(list) or emptyLabel
        self.Native:update(list[1] or placeholder)
        self._requestedSelection=nil
-      else self.Native:update(value~=nil and value or placeholder) end
+      else self.Value=value;self.Native:update(value~=nil and value or placeholder) end
      end
      function item:SetOptions(values)
       if cfg.StableOptions then
-       local normalized=values or {};if #normalized==0 then normalized={placeholder} end
+       local normalized=values or {};if #normalized==0 then normalized={cfg.EmptyText or placeholder}end
        local same=#opts.options==#normalized
        if same then for index,value in ipairs(normalized) do if opts.options[index]~=value or labels[value]~=display(value) then same=false;break end end end
        if same then return end

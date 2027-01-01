@@ -1,3 +1,4 @@
+local createVisualSelector=require('./visual_selector')
 -- Initializer 660; helpers 1543-1554 and 5838-5839.
 return function(runtime)
     return function(context)
@@ -80,7 +81,7 @@ return function(runtime)
             end
         end)
         local group=ui.group('Visuals','Jersey Changer','Right')
-        local select=group:AddDropdown('jerseyselect',{text='Select Jersey',values=items.lists.Jersey,default=items.lists.Jersey[1] or state.jersey,
+        local select=createVisualSelector(runtime)(context,group,'jerseyselect',{searchId='jerseysearch',searchText='Search jerseys',text='Select Jersey',values=items.lists.Jersey,default=items.lists.Jersey[1] or state.jersey,
             callback=function(value)
                 if not value then return end
                 state.jersey=value;state.team=nil;ui.notify('Selected Jersey: '..value,nil,'jersey')
@@ -89,6 +90,5 @@ return function(runtime)
         group:AddToggle('unlockalljerseysinventory',{text='Unlock All Jerseys in Inventory',tip='Local view only. Does not equip or grant ownership.',default=false,
             callback=function(value) inventory.setUnlockJerseys(value) end})
         group:AddToggle('autoapplyjersey',{text='Auto Apply Jersey',tip='Applies the selected jersey (visual only)',default=false,callback=setAuto})
-        items.onReady(function() select:SetValues(items.lists.Jersey) end)
     end
 end

@@ -1,0 +1,109 @@
+{
+  "version": "V88_TESTE",
+  "passed": true,
+  "bundle_sha256": "44b924913c805526944c75219d43b3c11f13e44686799873cd66e844486bcdaa",
+  "design_scope": "Refine the CURRENT Winds UI. User explicitly rejected replacing it with generated redesign concepts.",
+  "native_vendor_library_unchanged": true,
+  "navigation_fonts_palette_and_control_families_retained": true,
+  "spacing": {
+    "default_header": 84,
+    "utility_headers": [
+      58,
+      44
+    ],
+    "between_cards": 12,
+    "between_control_rows": 10,
+    "top_bottom_padding": 12,
+    "textbox_label_gap": 4,
+    "sliders": {
+      "desktop": 32,
+      "mobile": 40
+    },
+    "derived_toggles": {
+      "desktop": 24,
+      "mobile": 32
+    },
+    "sizing": "Actual visible row sizes plus spacing/padding; label and textbox grouped; native dropdown open/filter/close resizes card"
+  },
+  "mobile_launcher": {
+    "visible_face": 40,
+    "touch_target": 48,
+    "symbol": "Four native white rectangles form two opposed open-square corners; no external asset or hub-name text",
+    "tap": "Toggle existing menu once",
+    "drag": "Owned finger only, clamped and saved to existing position file",
+    "platforms": "Android/iOS; Windows with touch stays desktop",
+    "cleanup": "Hide/focus/cancel/unload cancels gestures; reuse one launcher on repeated enable/disable"
+  },
+  "visual_search": {
+    "kinds": [
+      "Jersey",
+      "Ball",
+      "PlayerCard",
+      "Random Ball pool",
+      "Random PlayerCard pool",
+      "Existing Score Effect query"
+    ],
+    "behavior": [
+      "Live literal filter",
+      "Official display names from already-read metadata; ID fallback",
+      "Cached name/ID keys and A-Z order",
+      "Common accent/case folding",
+      "Native IDs and hidden multi-selections preserved",
+      "Empty row cannot clear chosen item",
+      "Profile/API selection works even with zero visible matches",
+      "Queries omitted from profiles",
+      "Late item callback does nothing after unload"
+    ],
+    "catalog_gameplay_discovery_unchanged": true,
+    "server_queries_per_keystroke": 0
+  },
+  "package_checks": {
+    "compiled": 177,
+    "loader": 48,
+    "public_features": 14874
+  },
+  "focused_suites": [
+    {
+      "name": "test_visual_search_v88",
+      "checks": 85,
+      "mismatches": 0
+    },
+    {
+      "name": "test_ui_spacing_v88",
+      "checks": 128,
+      "mismatches": 0
+    },
+    {
+      "name": "test_menu_launcher_v88",
+      "checks": 30,
+      "mismatches": 0
+    }
+  ],
+  "focused_checks": 243,
+  "protected_unchanged_modules": [
+    "luau/ui/winds_original_vendor.luau",
+    "luau/features/ball_hitbox.luau",
+    "luau/features/akari_dash.luau",
+    "luau/features/hitbox.luau",
+    "luau/features/movement.luau",
+    "luau/features/autoreceive.luau",
+    "luau/features/receive_native.luau",
+    "luau/features/autoshiftlock.luau",
+    "luau/features/sharp_pose.luau",
+    "luau/features/sharp_cut.luau",
+    "luau/features/tsh_bar_minimum.luau"
+  ],
+  "cosmetic_application_bodies_unchanged": [
+    "Ball",
+    "Jersey",
+    "PlayerCard"
+  ],
+  "baseline_user_feedback": "User reported V87 working, hitbox aligned and previous visual lag gone; this is historical feedback, not a live V88 test.",
+  "live_roblox_execution": false,
+  "real_mobile_device_test": false,
+  "live_performance_benchmark": false,
+  "limitations": [
+    "Engine/layout/input/files are mocked in local tests. Native renderer, final text metrics and device/executor behavior still need playtest.",
+    "No claim of a measured FPS gain or pixel-perfect Roblox rendering."
+  ]
+}

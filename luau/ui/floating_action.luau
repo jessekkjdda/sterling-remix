@@ -4,7 +4,7 @@ return function(runtime)
     return function(context,config)
         local maid=context.Maid.new()
         local gui=runtime.Instance.new('ScreenGui')
-        gui.Name=context.tag..'_'..(config.name or 'Action');gui.ResetOnSpawn=false;gui.DisplayOrder=55
+        gui.Name=context.tag..'_'..(config.name or 'Action');gui.ResetOnSpawn=false;gui.DisplayOrder=config.displayOrder or 55
         gui.IgnoreGuiInset=false;gui.ZIndexBehavior=runtime.Enum.ZIndexBehavior.Sibling
         local root=runtime.Instance.new('Frame',gui)
         root.Name='Bounds';root.Size=runtime.UDim2.new(1,0,1,0);root.BackgroundTransparency=1
@@ -17,7 +17,7 @@ return function(runtime)
         button.AutoButtonColor=false;button.Selectable=false;button.Active=true
         local face=runtime.Instance.new('Frame',button)
         face.Name='Face';face.Size=runtime.UDim2.new(0,40,0,40);face.AnchorPoint=runtime.Vector2.new(.5,.5)
-        face.Position=runtime.UDim2.new(.5,0,.5,0);face.BackgroundColor3=runtime.Color3.fromRGB(22,23,28)
+        face.Position=runtime.UDim2.new(.5,0,.5,0);face.BackgroundColor3=config.background or runtime.Color3.fromRGB(22,23,28)
         face.BackgroundTransparency=.08;face.BorderSizePixel=0;face.Active=false
         local corner=runtime.Instance.new('UICorner',face);corner.CornerRadius=runtime.UDim.new(1,0)
         local stroke=runtime.Instance.new('UIStroke',face)
@@ -46,7 +46,7 @@ return function(runtime)
         end
         local function pressed(value)
             isPressed=value
-            face.BackgroundColor3=value and runtime.Color3.fromRGB(54,47,29) or runtime.Color3.fromRGB(22,23,28)
+            face.BackgroundColor3=value and(config.pressedBackground or runtime.Color3.fromRGB(54,47,29))or(config.background or runtime.Color3.fromRGB(22,23,28))
             stroke.Transparency=value and 0 or .12
         end
         maid:Give(button.InputBegan:Connect(function(input)

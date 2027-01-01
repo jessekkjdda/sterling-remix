@@ -191,7 +191,7 @@ return function(runtime)
         local group=ui.group('Visuals','Score Effect','Left')
         local selected,pool
         local function refresh() local values=filtered();if selected then selected:SetValues(values) end;if pool then pool:SetValues(values) end end
-        group:AddInput('effectsearch',{text='Search effects',placeholder='Effect name',default='',noSave=true,
+        group:AddInput('effectsearch',{text='Search effects',placeholder='Effect name',default='',noSave=true,live=true,
             callback=function(value) search=tostring(value or '');refresh() end})
         selected=group:AddDropdown('effectselect',{text='Select Score Effect',values=filtered(),default=state.effect,
             formatLabel=catalog.name,stableOptions=true,scrollbar=true,maxOptions=8,rowHeight=22,callback=function(value)

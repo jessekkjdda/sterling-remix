@@ -101,7 +101,7 @@ return function(runtime)
                 TouchSafe = config.touchSafe == true, StableOptions = config.stableOptions == true,
                 MaxOptions = config.maxOptions, RowHeight = config.rowHeight, Scrollbar = config.scrollbar,
                 FormatLabel = config.formatLabel,
-                placeholder = config.placeholder, callback = changed(option, config)})
+                EmptyText = config.emptyText, placeholder = config.placeholder, callback = changed(option, config)})
             bind(option, config, control, true)
             function option:SetValues(values) control:SetOptions(values) end
             return save(api.options, id, config, option)
@@ -109,7 +109,7 @@ return function(runtime)
         function Group:AddInput(id, config)
             local option = state(id, config, config.default or '')
             local control = self.panel:CreateInput({id = id, name = config.text or id, description = config.tip,
-                value = option.Value, placeholder = config.placeholder or '', Height = config.height, callback = changed(option, config)})
+                value = option.Value, placeholder = config.placeholder or '', Height = config.height, Live = config.live == true, callback = changed(option, config)})
             bind(option, config, control, true)
             return save(api.options, id, config, option)
         end

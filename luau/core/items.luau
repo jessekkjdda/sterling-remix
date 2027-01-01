@@ -5,7 +5,7 @@ return function(runtime)
         local services = context.S
         local api = {
             lists = {Ball = {}, PlayerCard = {}, ScoreEffect = {}, Jersey = {}},
-            kindOf = {}, ready = false, _waiters = {},
+            kindOf = {}, names = {}, ready = false, _waiters = {},
         }
         local defaults = {
             Ball = {"ClassicBall", "ExtremeBall", "MediumBall"},
@@ -27,6 +27,8 @@ return function(runtime)
         function api.typeOf(name)
             return api.kindOf[name]
         end
+
+        function api.name(id)return api.names[id] or tostring(id or '')end
 
         local function scan()
             local storage = services.ReplicatedStorage
@@ -77,6 +79,10 @@ return function(runtime)
                         if processed % 25 == 0 then runtime.task.wait() end
                         local ok, definition = pcall(runtime.require, module)
                         local name = module.Name
+                        if ok and type(definition)=='table' and type(definition.DisplayName)=='string' then
+                            local label=definition.DisplayName:gsub('<.->',''):gsub('[\r\n\t]',' '):match('^%s*(.-)%s*$')
+                            if label~='' then api.names[name]=label;api.names[tostring(definition.Id or name)]=label end
+                        end
                         local kind = ok and type(definition) == "table" and definition.Type
                         if kind == "Ball" then
                             add("Ball", name)

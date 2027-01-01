@@ -1,3 +1,4 @@
+local createVisualSelector=require('./visual_selector')
 -- Initializer 649; helpers 1511-1525 and 5820-5824.
 return function(runtime)
     return function(context)
@@ -102,7 +103,7 @@ return function(runtime)
             if skin then state.skin=skin;if active then paintAll() end end
         end)
         local group=ui.group('Visuals','Ball Changer','Left')
-        local selected=group:AddDropdown('ballskinselect',{text='Select Ball Skin',values=items.lists.Ball,
+        local selected=createVisualSelector(runtime)(context,group,'ballskinselect',{searchId='ballsearch',searchText='Search balls',text='Select Ball Skin',values=items.lists.Ball,
             default=items.lists.Ball and items.lists.Ball[1] or 'ClassicBall',callback=function(value)
                 if not value then return end
                 state.skin=value;ui.notify('Selected Ball Skin: '..value,nil,'ball')
@@ -110,8 +111,7 @@ return function(runtime)
             end})
         group:AddToggle('autoapplyball',{text='Auto Apply Ball',tip='Automatically apply the selected ball skin',default=false,callback=function(value) state.auto=value;update() end})
         group:AddToggle('randomball',{text='Random Ball',tip='Pick a random ball skin every time a ball spawns',default=false,callback=function(value) state.random=value;update() end})
-        local pool=group:AddDropdown('randomballpool',{text='Random Ball: Selected Balls (empty = all)',values=items.lists.Ball,default={},multi=true,
+        local pool=createVisualSelector(runtime)(context,group,'randomballpool',{searchId='randomballsearch',searchText='Search random ball pool',text='Random Ball: Selected Balls (empty = all)',values=items.lists.Ball,default={},multi=true,
             callback=function(values) state.pool=util.toSet(values) end})
-        items.onReady(function() selected:SetValues(items.lists.Ball);pool:SetValues(items.lists.Ball) end)
     end
 end

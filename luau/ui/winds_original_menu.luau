@@ -2,8 +2,10 @@
 local createVendor=require('./winds_original_vendor')
 local layoutRules=require('./winds_control_layout')
 local isMobile=require('./mobile_device')
+local createSpacing=require('./control_spacing')
 return function(runtime)
  local input=runtime.game:GetService('UserInputService')
+ local spacing=createSpacing(runtime)
  local library={Windows={}}
  local function keyName(value)
   if runtime.typeof(value)=='EnumItem' then value=value.Name end
@@ -116,6 +118,9 @@ return function(runtime)
    local tab={Name=cfg.name,Description=cfg.description,Native=native,Button=find(start,'Tab','TextButton'),Panels={},Groups={},Window=self,
     Columns={Left=find(start,'LeftSection','ScrollingFrame'),Right=find(start,'RightSection','ScrollingFrame')}}
    self.Tabs[cfg.name]=tab;self.TabList[#self.TabList+1]=tab
+   for _,column in pairs(tab.Columns)do
+    local list=column:FindFirstChildOfClass('UIListLayout');if list then list.Padding=runtime.UDim.new(0,12)end
+   end
    self:_connect(tab.Button.MouseButton1Click,function() self.SelectedTab=tab end)
    if not self.SelectedTab then self:SelectTab(tab) end
    function tab:_CreateCard(cfg)
@@ -126,17 +131,14 @@ return function(runtime)
      if panel.Primary then emit(panel.Primary,value) end
     end})
     panel.Native=native;panel.Frame=find(start,'Module','Frame');panel.Header=panel.Frame.Header;panel.Options=panel.Frame.Options
+    spacing.Header(panel)
     panel.SearchEntry=vendor._all_modules[#vendor._all_modules]
     panel.SearchEntry.title=panel.SearchEntry.title..' '..string.lower(panel.GroupName)
     window._panelsByTarget[panel.Frame]=panel;window._panelsByTarget[panel.Options]=panel
     function panel:RefreshLayout()
      if self._fitting or owner.dead or not self.Frame.Parent then return end
      self._fitting=true
-     local height=self.Native._size+self.Native._multiplier
-     local list=self.Options:FindFirstChildOfClass('UIListLayout')
-     local measured=list and list.AbsoluteContentSize
-     if height>0 and measured then height=math.max(height,measured.Y+8) end
-     height=math.max(0,height)
+     local height=spacing.Height(self)
      local open=self.Utility or self.EditableWhenOff or self.Native._state==true
      self.Options.Visible=open and height>0
      local size=self.Options.Size
@@ -209,15 +211,26 @@ return function(runtime)
     end
     function panel:CreateInput(cfg)
      local item=control('Input',cfg);local start=#owner.instances
-     item.Native=native:create_textbox({title=cfg.name,placeholder=cfg.placeholder,flag=item.Flag,callback=function(value) emit(item,value) end})
+     item.Native=native:create_textbox({title=cfg.name,placeholder=cfg.placeholder,flag=item.Flag,callback=function(value)
+      if not cfg.Live or item.Value~=value then emit(item,value)end
+     end})
      item.Input=find(start,'Textbox','TextBox');item.Frame=item.Input
      if cfg.Height then
       native._size+=cfg.Height-item.Input.Size.Y.Offset
       item.Input.Size=runtime.UDim2.new(item.Input.Size.X.Scale,item.Input.Size.X.Offset,0,cfg.Height)
      end
+     spacing.Input(panel,item,owner,cfg.Height)
      function item:Set(value)
       value=tostring(value or '');self.Input.Text=value;self.Native:update_text(value)
      end
+     if cfg.Live then window:_connect(item.Input:GetPropertyChangedSignal('Text'),function()
+      if item._suppress or item._liveQueued then return end
+      item._liveQueued=true
+      runtime.task.defer(function()
+       item._liveQueued=false
+       if not owner.dead and item.Input.Parent and item.Value~=item.Input.Text then emit(item,item.Input.Text)end
+      end)
+     end)end
      item:Set(cfg.value);panel:RefreshLayout();item._suppress=false;return item
     end
     function panel:CreateDropdown(cfg)
@@ -232,9 +245,20 @@ return function(runtime)
       return table.concat(result,', ')
      end
      local function settings(values)
-      values=table.clone(values or {});if #values==0 then values={placeholder} end
+      values=table.clone(values or {});local empty=#values==0
+      if empty then values={cfg.EmptyText or placeholder}end
       visible={};labels={};for _,value in ipairs(values) do visible[value]=true;labels[value]=display(value) end
       return {title=cfg.name,flag=item.Flag,options=values,maximum_options=cfg.MaxOptions or 8,multi_dropdown=cfg.Multi==true,touch_safe=cfg.TouchSafe==true,format_label=cfg.FormatLabel,callback=function(value)
+       if empty then
+        if cfg.Multi then
+         local _,list=selected(item.Value);vendor._config._flags[item.Flag]=list
+         if item.Label then item.Label.Text=#list>0 and caption(list)or emptyLabel end
+        else
+         vendor._config._flags[item.Flag]=item.Value
+         if item.Label then item.Label.Text=item.Value and display(item.Value)or emptyLabel end
+        end
+        return
+       end
        if cfg.Multi then
         local map=selected(vendor._config._flags[item.Flag]);map[placeholder]=nil
         if cfg.PreserveSelection then
@@ -256,6 +280,10 @@ return function(runtime)
       else self.Native=native:create_dropdown(opts) end
       self.Frame=find(start,'Dropdown','TextButton');self.Button=self.Frame;self.OptionsFrame=self.Frame:FindFirstChild('Box',true).Options
       self.Label=self.Frame:FindFirstChild('CurrentOption',true)
+      local unfold=self.Native.unfold_settings
+      self.Native.unfold_settings=function(own,...)
+       local result=unfold(own,...);panel:RefreshLayout();return result
+      end
       if cfg.Scrollbar then
        local rows=0;local rowHeight=cfg.RowHeight or 16
        for _,button in ipairs(self.OptionsFrame:GetChildren()) do if button:IsA('TextButton') then
@@ -274,16 +302,16 @@ return function(runtime)
      construct(item,false)
      function item:Set(value)
       if cfg.Multi then
-       local map,list=selected(value);vendor._config._flags[self.Flag]=list
+       local map,list=selected(value);self.Value=map;vendor._config._flags[self.Flag]=list
        if cfg.PreserveSelection then self._requestedSelection=map end
       self.Label.Text=#list>0 and caption(list) or emptyLabel
        self.Native:update(list[1] or placeholder)
        self._requestedSelection=nil
-      else self.Native:update(value~=nil and value or placeholder) end
+      else self.Value=value;self.Native:update(value~=nil and value or placeholder) end
      end
      function item:SetOptions(values)
       if cfg.StableOptions then
-       local normalized=values or {};if #normalized==0 then normalized={placeholder} end
+       local normalized=values or {};if #normalized==0 then normalized={cfg.EmptyText or placeholder}end
        local same=#opts.options==#normalized
        if same then for index,value in ipairs(normalized) do if opts.options[index]~=value or labels[value]~=display(value) then same=false;break end end end
        if same then return end

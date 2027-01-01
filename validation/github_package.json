@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "version": "V87_TESTE",
+  "version": "V88_TESTE",
   "compiled": [
     "luau/core/config.luau",
     "luau/core/env.luau",
@@ -67,12 +67,15 @@
     "luau/features/tsh_bar_minimum.luau",
     "luau/features/tsh_bar_visual.luau",
     "luau/features/uisettings.luau",
+    "luau/features/visual_selector.luau",
     "luau/features/visuallevel.luau",
     "luau/main.luau",
     "luau/module_loader.luau",
     "luau/runtime_bindings.luau",
     "luau/sterling_main.luau",
+    "luau/ui/control_spacing.luau",
     "luau/ui/floating_action.luau",
+    "luau/ui/menu_launcher.luau",
     "luau/ui/mobile_device.luau",
     "luau/ui/pointer_drag.luau",
     "luau/ui/sterling_bindings.luau",
@@ -123,6 +126,7 @@
     "tests/support/test_winds_original_fixture.luau",
     "tests/support/tsh_loss_fixture.luau",
     "tests/support/tsh_visual_fixture.luau",
+    "tests/support/ui_v88_fixture.luau",
     "tests/test_akari_dash_v87.luau",
     "tests/test_auto_spin_v68.luau",
     "tests/test_autoreceive_v60.luau",
@@ -130,6 +134,7 @@
     "tests/test_data_layout_v72.luau",
     "tests/test_data_rollback_v68.luau",
     "tests/test_floating_action_v87.luau",
+    "tests/test_menu_launcher_v88.luau",
     "tests/test_mouse_ui_v81.luau",
     "tests/test_native_tilt_v86.luau",
     "tests/test_original_shift_v66.luau",
@@ -171,11 +176,28 @@
     "tests/test_tsh_minimum_v83.luau",
     "tests/test_tsh_visual_v64.luau",
     "tests/test_ui_clicks_v57.luau",
+    "tests/test_ui_spacing_v88.luau",
+    "tests/test_visual_search_v88.luau",
     "tools/test_loader.luau"
   ],
-  "compiled_count": 170,
+  "compiled_count": 177,
   "loader_checks": 48,
   "feature_suites": [
+    {
+      "name": "test_visual_search_v88",
+      "checks": 85,
+      "mismatches": 0
+    },
+    {
+      "name": "test_ui_spacing_v88",
+      "checks": 128,
+      "mismatches": 0
+    },
+    {
+      "name": "test_menu_launcher_v88",
+      "checks": 30,
+      "mismatches": 0
+    },
     {
       "name": "test_ball_hitbox_v87",
       "checks": 39,
@@ -417,10 +439,10 @@
       "mismatches": 0
     }
   ],
-  "feature_checks": 14631,
+  "feature_checks": 14874,
   "mismatches": 0,
   "bundle_matches_source": true,
-  "bundle_sha256": "d4ac16ac7ec27ad1e2ed1ea04cde347f6edbf5df7c6ec5ceab1aacb588c289c6",
+  "bundle_sha256": "44b924913c805526944c75219d43b3c11f13e44686799873cd66e844486bcdaa",
   "historical_checks": 17304,
   "historical_checks_rerun": false,
   "live_roblox_execution": false,

@@ -1,5 +1,14 @@
 # Atualizações
 
+## V88_TESTE — 2027-01-01
+
+- Mantém a UI Winds atual e calcula a altura dos cards pelas linhas reais. Padroniza margem/gap e agrupa títulos com seus campos, com mais espaço em sliders/toggles no mobile.
+- Substitui o retângulo do menu mobile por um símbolo geométrico branco, com face40px/alvo48px, gesto de um dedo, cancelamento seguro e posição salva pelo mesmo arquivo.
+- Adiciona busca por nome nos seletores e pools de bolas, camisas e PlayerCards. Mantém IDs, callbacks e seleções fora do filtro; permite digitar a busca sem perder o foco.
+- Cacheia nomes dos metadados durante a leitura já existente e mantém a busca do Score Effect ao vivo. Nenhuma consulta ao servidor por tecla.
+- Preserva a biblioteca visual nativa e os algoritmos daV87. Verificação com fixtures locais; sem execução real no Roblox/executor.
+
+
 ## V87_TESTE — 2027-01-01
 
 - Centraliza a hitbox na PrimaryPart nativa e recupera o acompanhamento quando o centro é substituído, desaparece ou aparece depois do modelo. Partes decorativas que caem deixam de ser usadas como referência.

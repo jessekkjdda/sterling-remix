@@ -1,3 +1,4 @@
+local createVisualSelector=require('./visual_selector')
 -- Initializer 606; helpers 1292-1305 and 5683-5685.
 return function(runtime)
     local task=runtime.task
@@ -74,7 +75,7 @@ return function(runtime)
         context.maid:Give(function() maid:Clean() end)
         inventory.painter('PlayerCard',function(id) if id then state.card=id end end)
         local group=ui.group('Visuals','Player Card','Left')
-        local select=group:AddDropdown('cardselect',{text='Select Player Card',values=items.lists.PlayerCard,default=items.lists.PlayerCard[1] or state.card,
+        local select=createVisualSelector(runtime)(context,group,'cardselect',{searchId='cardsearch',searchText='Search player cards',text='Select Player Card',values=items.lists.PlayerCard,default=items.lists.PlayerCard[1] or state.card,
             callback=function(value)
                 if not value then return end
                 state.card=value;ui.notify('Selected Card: '..value,nil,'card')
@@ -83,8 +84,7 @@ return function(runtime)
         group:AddToggle('playercard',{text='PlayerCard Changer',default=false,callback=function(value) state.changer=value;refresh() end})
         group:AddToggle('randomcard',{text='Random Card',tip='Pick a random player card every time one appears',default=false,
             callback=function(value) state.random=value;refresh() end})
-        local pool=group:AddDropdown('randomcardpool',{text='Random Card Pool',tip='Empty means all cards',values=items.lists.PlayerCard,default={},multi=true,
+        local pool=createVisualSelector(runtime)(context,group,'randomcardpool',{searchId='randomcardsearch',searchText='Search random card pool',text='Random Card Pool',tip='Empty means all cards',values=items.lists.PlayerCard,default={},multi=true,
             callback=function(value) state.pool=util.toSet(value) end})
-        items.onReady(function() select:SetValues(items.lists.PlayerCard);pool:SetValues(items.lists.PlayerCard) end)
     end
 end
